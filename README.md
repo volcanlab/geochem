@@ -34,6 +34,15 @@ tutorial with a short description and an example of each plot.
 - Low-level plotting helpers for building customized figures.
 - Compositional data analysis utilities in `geochem.coda`.
 
+## Use geochem With an AI Assistant
+
+The folder [`skills/geochem`](https://github.com/volcanlab/geochem/tree/main/skills/geochem)
+is an [Agent Skill](https://agentskills.io): instructions that teach an AI assistant
+(Claude Code, Codex, Gemini CLI, and others) to choose, plot and customize the diagrams
+of `geochem`. It is not included in the PyPI package. See
+[skills/README.md](https://github.com/volcanlab/geochem/blob/main/skills/README.md) to
+install and update it.
+
 ## Installation
 
 `geochem` requires Python 3.9 or newer. To install the released package from PyPI:

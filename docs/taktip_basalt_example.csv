@@ -1,0 +1,20 @@
+SampleID,Sample,Setting,Reference,DOI,SiO2,TiO2,P2O5,K2O,Na2O,LOI
+Gard:150806,b4,Afar rift,Ferguson et al. (2010),10.1016/j.epsl.2010.02.010,48.53,3.03,0.483,0.673,2.99,-0.64
+Gard:150807,a3,Afar rift,Ferguson et al. (2010),10.1016/j.epsl.2010.02.010,48.38,3.2,0.514,0.726,3.03,-0.82
+Gard:150808,a2,Afar rift,Ferguson et al. (2010),10.1016/j.epsl.2010.02.010,48.34,3.2,0.505,0.754,3.04,-1.09
+Gard:150809,b1,Afar rift,Ferguson et al. (2010),10.1016/j.epsl.2010.02.010,48.18,2.98,0.474,0.682,3.05,-0.37
+Gard:150810,a1,Afar rift,Ferguson et al. (2010),10.1016/j.epsl.2010.02.010,48.49,3.21,0.518,0.718,3.01,-0.77
+Gard:150811,b3,Afar rift,Ferguson et al. (2010),10.1016/j.epsl.2010.02.010,48.65,3.03,0.483,0.671,2.97,-0.57
+Gard:150812,b2,Afar rift,Ferguson et al. (2010),10.1016/j.epsl.2010.02.010,48.09,3.0,0.477,0.688,3.03,-0.42
+Gard:345436,hrs010,Columbia River flood basalts,Hooper (2000),10.1029/2000gc000040,51.72,1.771,0.254,0.44,2.98,
+Gard:347403,i27r,Columbia River flood basalts,Hooper (2000),10.1029/2000gc000040,51.93,2.608,0.386,1.16,2.71,
+Gard:347405,iec07,Columbia River flood basalts,Hooper (2000),10.1029/2000gc000040,50.68,2.078,0.307,0.86,3.13,
+Gard:347406,iec08,Columbia River flood basalts,Hooper (2000),10.1029/2000gc000040,50.98,2.242,0.336,0.72,3.08,
+Gard:347407,mlc01r,Columbia River flood basalts,Hooper (2000),10.1029/2000gc000040,51.48,2.097,0.319,0.86,2.91,
+Gard:347408,mlc02r,Columbia River flood basalts,Hooper (2000),10.1029/2000gc000040,51.28,2.104,0.317,0.82,2.72,
+Gard:347409,mlc03r,Columbia River flood basalts,Hooper (2000),10.1029/2000gc000040,51.59,2.081,0.317,0.86,2.74,
+Gard:347410,mlc04r,Columbia River flood basalts,Hooper (2000),10.1029/2000gc000040,51.48,2.103,0.317,0.83,2.73,
+Gard:347413,rc03,Columbia River flood basalts,Hooper (2000),10.1029/2000gc000040,51.61,2.12,0.302,0.6,3.03,
+Gard:347414,wo02,Columbia River flood basalts,Hooper (2000),10.1029/2000gc000040,51.27,2.446,0.371,0.89,3.08,
+Gard:347415,rc04,Columbia River flood basalts,Hooper (2000),10.1029/2000gc000040,51.66,2.053,0.29,0.57,2.96,
+Gard:347416,wo72,Columbia River flood basalts,Hooper (2000),10.1029/2000gc000040,50.7,1.963,0.282,0.59,2.84,

@@ -53,6 +53,9 @@ lower-level workflow.
   - oceanic vs. continental basalts (Pearce et al., 1975): TiO2-K2O-P2O5
     (`tkp_diagram` and `tkp`); not recommended for altered, fractionated or alkaline
     basalts;
+  - continental rift vs. plateau volcanic rocks (Chandrasekharam and Parthasarthy,
+    1978; Rickwood, 1989, fig. 7): TAKTIP, K2O/(Na2O+K2O) vs. TiO2/P2O5
+    (`taktip_diagram` and `taktip`);
   - adakites and classical arc rocks: (La/Yb)N-YbN (Martin, 1986) and Sr/Y-Y (Defant
     and Drummond, 1990);
   - normative An-Ab-Or diagram of granitoids (Barker, 1979, after O'Connor, 1965);
@@ -288,7 +291,8 @@ Zr-Nb-Y diagram of Meschede (1986), the Ti-V diagram of Shervais (1982), the
 La-Y-Nb diagram of Cabanis and Lecolle (1989), the MnO-TiO2-P2O5 diagram of
 Mullen (1983), the Cr-Y diagram of Pearce (1982), the
 Hf-Rb-Ta diagram of Harris et al. (1986), the
-[TiO2-K2O-P2O5 diagram of Pearce et al. (1975)](docs/64%20Pearce%20TiO2-K2O-P2O5%20diagram.ipynb), adakite
+[TiO2-K2O-P2O5 diagram of Pearce et al. (1975)](docs/64%20Pearce%20TiO2-K2O-P2O5%20diagram.ipynb),
+the [TAKTIP diagram](docs/66%20TAKTIP%20diagram.ipynb), adakite
 diagrams ((La/Yb)N-YbN and Sr/Y-Y), spider
 diagrams (with a separate notebook for the OIB normalization), the CIPW norm, the
 normative An-Ab-Or diagram of Barker (1979), CMAS projections, the basalt tetrahedron of
@@ -305,7 +309,9 @@ compilation of Gard et al. (2019,
 under CC BY 4.0. `docs/basalt_example_v2.csv` has basalts from that compilation and from
 Stracke et al. (2022, [doi:10.5880/digis.e.2024.008](https://doi.org/10.5880/digis.e.2024.008)),
 also under CC BY 4.0. It corrects errors of `docs/basalt_example.csv`, described in the
-notebook of the Pearce and Cann diagrams.
+notebook of the Pearce and Cann diagrams. `docs/taktip_basalt_example.csv` is a separate
+CC BY 4.0 selection from Gard et al. (2019) with Afar rift and Columbia River flood
+basalts; see the TAKTIP notebook for sample selection and original study references.
 
 ## Package Structure
 

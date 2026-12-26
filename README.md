@@ -310,6 +310,7 @@ Each adjustment has its own key in `opt`:
 | `drop_nonpositive` | `True` | Takes zero and negative values as missing: a logarithmic axis cannot show them. |
 | `drop_empty` | `True` | Leaves out of the axis the elements without any valid value. Their neighbors become contiguous. |
 | `bridge_gaps` | `True` | Joins the values at both sides of a gap with a **dashed** line (dotted if the line of the user is not solid). Solid lines join only contiguous elements with a value. |
+| `max_gap` | `None` | Maximum number of consecutive missing elements that `bridge_gaps` joins. `None` joins all the gaps; `2` leaves open those of three or more elements; `0` leaves all of them open. Elements left out by `drop_empty` do not count. |
 | `calc_from_oxides` | `False` | Calculates K, Ti and P (ppm) from `K2O`, `TiO2` and `P2O5` (wt%), only where there is no valid measured value (a zero discarded by `drop_nonpositive` is not valid), and draws them with **hollow** markers. The factors are 8302, 5995 and 4364. These estimates can be unrealistic. In `spiderplot`, use it only with data in ppm. |
 | `dropna` | `False` | Plots only the samples with a value for every element left on the axis. |
 | `as_reported` | `False` | Turns off all the options above, even if they are given: the values of the table are plotted without changes, except the infinite ones. |
@@ -322,6 +323,7 @@ the axes, also that of a previous call on the same `ax`.
 elements = gc.getnames_trace()
 gc.spider(df, elements, opt={"as_reported": True})       # no adjustments
 gc.spider(df, elements, opt={"bridge_gaps": False})      # leave the gaps open
+gc.spider(df, elements, opt={"max_gap": 2})              # join only the short gaps
 gc.spider(df, elements, opt={"calc_from_oxides": True})  # estimate K, Ti and P
 ```
 

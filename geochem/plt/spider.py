@@ -2,6 +2,7 @@
 """Spider diagrams: normalized multi-element patterns on a logarithmic axis."""
 
 import textwrap
+from numbers import Integral
 
 import numpy as np
 import pandas as pd
@@ -26,7 +27,7 @@ _OXIDE_FACTORS = {"K": ("K2O", 8302), "Ti": ("TiO2", _TI_PPM), "P": ("P2O5", 436
 _ADJUSTMENTS = ("dropna", "drop_nonpositive", "drop_empty", "bridge_gaps",
                 "calc_from_oxides")
 _OPT_DEFAULT = {"dropna": False, "drop_nonpositive": True, "drop_empty": True,
-                "bridge_gaps": True, "calc_from_oxides": False,
+                "bridge_gaps": True, "max_gap": None, "calc_from_oxides": False,
                 "as_reported": False, "report": True}
 
 _NOTE_GID = "spider_note"
@@ -43,15 +44,27 @@ def _counts(table: pd.DataFrame) -> str:
 
 
 def _spider_options(opt: Optional[Dict[str, Any]]) -> Tuple[Dict[str, Any], List[str]]:
-    """Return the complete options, and the messages about them."""
+    """
+    Return the complete options, and the messages about them.
+
+    Raises:
+        ValueError: If 'max_gap' is neither None nor an integer of 0 or more.
+    """
     user = opt or {}
     opt = {**_OPT_DEFAULT, **user}
+    max_gap = opt["max_gap"]
+    if max_gap is not None and (isinstance(max_gap, bool)
+                                or not isinstance(max_gap, Integral) or max_gap < 0):
+        raise ValueError("opt['max_gap'] must be None or an integer of 0 or more, not "
+                         f"{max_gap!r}")
     messages = []
     unknown = [str(name) for name in user if name not in _OPT_DEFAULT]
     if unknown:
         messages.append(f"Warning: unknown options ignored: {', '.join(unknown)}. The "
                         f"options are {', '.join(_OPT_DEFAULT)}.")
     if not opt["as_reported"]:
+        if max_gap is not None and not opt["bridge_gaps"]:
+            messages.append("Option ignored because of 'bridge_gaps': False: max_gap.")
         return opt, messages
     messages.append("Data plotted as reported, without the adjustments of this "
                     "function: zeros and negative values are kept, nothing is "
@@ -60,6 +73,8 @@ def _spider_options(opt: Optional[Dict[str, Any]]) -> Tuple[Dict[str, Any], List
                     "made before are part of the data, for example those of "
                     "preproc(), which replaces '<x' with x/2.")
     ignored = [name for name in _ADJUSTMENTS if user.get(name)]
+    if max_gap is not None:
+        ignored.append("max_gap")
     if ignored:
         messages.append(f"Options ignored because of 'as_reported': "
                         f"{', '.join(ignored)}.")
@@ -325,21 +340,19 @@ def _calculated_marker(line: Line2D) -> str:
     return "D" if marker == "o" else "o"
 
 
-def _update_sample(record: Dict[str, Any], on_axis: List[str]) -> int:
+def _update_sample(record: Dict[str, Any], on_axis: List[str]) -> None:
     """
     Draw a sample with the elements that are now on the axis.
 
     Args:
-        record: Sample from _draw_sample.
+        record: Sample from _draw_sample. Its lines, 'joined' and 'cut' are updated.
         on_axis: Elements on the axis, in order.
-
-    Returns:
-        Number of gaps joined.
     """
+    record["joined"], record["cut"] = set(), set()
     line = record["line"]
     ax = line.axes
     if ax is None:
-        return 0  # Removed by the user
+        return  # Removed by the user
     values = np.array([record["values"].get(name, np.nan) for name in on_axis])
     line.set_data(on_axis, values)
     calculated = [i for i, name in enumerate(on_axis) if name in record["calculated"]]
@@ -360,9 +373,23 @@ def _update_sample(record: Dict[str, Any], on_axis: List[str]) -> int:
             record["points"].set_data(*points)
 
     if not record["bridge"]:
-        return 0
+        return
     valid = np.flatnonzero(~np.isnan(values))
-    gaps = [(i, j) for i, j in zip(valid[:-1], valid[1:]) if j - i > 1]
+    gaps = []
+    for i, j in zip(valid[:-1], valid[1:]):
+        missing = j - i - 1
+        if missing == 0:
+            continue
+        if record["max_gap"] is None or missing <= record["max_gap"]:
+            gaps.append((i, j))
+            record["joined"].add((on_axis[i], on_axis[j]))
+        else:
+            record["cut"].add((on_axis[i], on_axis[j]))
+    if not gaps and record["gaps"] is not None:
+        # New elements made the gaps longer than max_gap
+        if record["gaps"].axes is not None:
+            record["gaps"].remove()
+        record["gaps"] = None
     if gaps:
         # One line for all the gaps of the sample, with a NaN between them
         names = [on_axis[i] for i, j in gaps for i in (i, j, j)]
@@ -376,12 +403,11 @@ def _update_sample(record: Dict[str, Any], on_axis: List[str]) -> int:
                 zorder=line.get_zorder() - 0.1, gid="spider_gaps", **style)
         else:
             record["gaps"].set_data(names, heights)
-    return len(gaps)
 
 
 def _draw_sample(ax: plt.Axes, on_axis: List[str], values: pd.Series,
-                 calculated: pd.Series, bridge: bool, style: Dict[str, Any]
-                 ) -> Dict[str, Any]:
+                 calculated: pd.Series, bridge: bool, max_gap: Optional[int],
+                 style: Dict[str, Any]) -> Dict[str, Any]:
     """
     Draw one sample.
 
@@ -391,21 +417,24 @@ def _draw_sample(ax: plt.Axes, on_axis: List[str], values: pd.Series,
         values: Values of the sample, with the elements in the index.
         calculated: True for the elements calculated from an oxide.
         bridge: Whether to join the gaps.
+        max_gap: Maximum number of consecutive missing elements to join, or None.
         style: Arguments of ax.plot for the measured values.
 
     Returns:
         Record of the sample, which lets a later call on the same axes insert more
         elements: 'line' (Line2D of the measured values), 'gaps' and 'points' (those
         of the gaps and of the calculated values, or None), 'values', 'calculated',
-        'bridge' and 'joined' (number of gaps joined, updated by later calls).
+        'bridge', 'max_gap', and the gaps that are 'joined' and 'cut' (longer than
+        'max_gap'), as sets with the elements at both sides of each one.
     """
     line, = ax.plot(on_axis, values.reindex(on_axis).to_numpy(), **style)
     record = {"line": line, "gaps": None, "points": None,
               "values": values.dropna().to_dict(),
               "calculated": set(calculated.index[calculated]),
               # Without a line between contiguous elements, there is none in the gaps
-              "bridge": bridge and line.get_linestyle() not in ("None", "", " ")}
-    record["joined"] = _update_sample(record, on_axis)
+              "bridge": bridge and line.get_linestyle() not in ("None", "", " "),
+              "max_gap": max_gap}
+    _update_sample(record, on_axis)
     return record
 
 
@@ -651,12 +680,15 @@ def _draw_patterns(values: pd.DataFrame, calculated: pd.DataFrame,
     if styles:
         on_axis, records, added = _set_elements(ax, elements, shown)
         new_gaps = []
+        new_cuts = []
         for record in records:
-            before = record["joined"]
-            record["joined"] = _update_sample(record, on_axis)
-            if record["joined"] > before:
-                new_gaps.append(record["joined"] - before)
+            joined, cut = record["joined"], record["cut"]
+            _update_sample(record, on_axis)
+            if record["joined"] - joined:
+                new_gaps.append(len(record["joined"] - joined))
                 symbol_axes.append(record["line"].axes)
+            if record["cut"] - cut:
+                new_cuts.append(len(record["cut"] - cut))
         if added:
             text = (f"{', '.join(added)} added to the axis. The samples drawn before, "
                     "here or in axes that share the x-axis, have no value for them, "
@@ -664,21 +696,31 @@ def _draw_patterns(values: pd.DataFrame, calculated: pd.DataFrame,
             if new_gaps:
                 text += (f" {sum(new_gaps)} new gaps joined with dashed (or dotted) "
                          f"lines, in {len(new_gaps)} of those samples.")
+            if new_cuts:
+                text += (f" {sum(new_cuts)} gaps are now left open, in {len(new_cuts)} "
+                         "of those samples, because they are longer than the 'max_gap' "
+                         "of their call.")
             messages.append(text)
         drawn = [_draw_sample(ax, on_axis, values.iloc[i], calculated.iloc[i],
-                              opt["bridge_gaps"], style)
+                              opt["bridge_gaps"], opt["max_gap"], style)
                  for i, style in styles.items()]
         records.extend(drawn)
         # Show the complete axis, also if the elements at its ends have no value
         ends = [(0, 1), (len(on_axis) - 1, 1)]
         ax.update_datalim(ends, updatey=False)
         ax.autoscale_view()
-        joined = [record["joined"] for record in drawn if record["joined"]]
+        joined = [len(record["joined"]) for record in drawn if record["joined"]]
         if joined:
             messages.append(
                 f"{sum(joined)} gaps joined with dashed (or dotted) lines, in "
                 f"{len(joined)} samples. The lines are not data. "
                 f"{_off('bridge_gaps')}")
+        cut = [len(record["cut"]) for record in drawn if record["cut"]]
+        if cut:
+            messages.append(
+                f"{sum(cut)} gaps left open, in {len(cut)} samples, because they have "
+                f"more than {opt['max_gap']} consecutive elements of the axis without a "
+                "value. To join all the gaps: opt={'max_gap': None}.")
         if any(record["calculated"] or record["joined"] for record in drawn):
             symbol_axes.append(ax)
     else:
@@ -784,6 +826,13 @@ def spiderplot(data: Union[pd.DataFrame, np.ndarray],
             'bridge_gaps': join with a dashed line the values at both sides of one or
                 more missing elements (True). It is dotted if the line in 'fmt_plt' is
                 not solid, and is not drawn if 'fmt_plt' has no line.
+            'max_gap': maximum number of consecutive missing elements that
+                'bridge_gaps' joins: None for all the gaps, or an integer (None).
+                Longer gaps are left open; 0 leaves all of them open. Only the
+                elements on the axis count, not those that 'drop_empty' leaves out.
+                Each sample keeps the value of its call, also if a later call on the
+                same axes adds elements that make its gaps longer. It has no effect
+                if 'bridge_gaps' is False.
             'calc_from_oxides': estimate K, Ti and P, in ppm, from K2O, TiO2 and P2O5,
                 in wt%, only where there is no valid measured value (False). A zero or
                 a negative value is not valid if 'drop_nonpositive' is on. The markers
@@ -792,7 +841,7 @@ def spiderplot(data: Union[pd.DataFrame, np.ndarray],
                 estimates in ppm cannot be in the same diagram.
             'dropna': plot only the samples with a value for every element that this
                 call leaves on the axis (False).
-            'as_reported': turn off the five options above, even if they are given
+            'as_reported': turn off all the options above, even if they are given
                 (False). Missing and infinite values leave a gap, and the line of a
                 zero or a negative value goes down to the edge of the plot. It does not
                 undo previous changes of the data, such as those of preproc().
@@ -903,10 +952,10 @@ def spider(data: Union[pd.DataFrame, np.ndarray],
             (average ocean island basalt).
         fmt: Overrides for the formats of spiderplot. It is not modified.
         opt: Overrides for the options of spiderplot: 'drop_nonpositive' (True),
-            'drop_empty' (True), 'bridge_gaps' (True), 'calc_from_oxides' (False),
-            'dropna' (False), 'as_reported' (False) and 'report' (True). With
-            'calc_from_oxides', K, Ti and P are estimated in ppm before normalizing.
-            It is not modified.
+            'drop_empty' (True), 'bridge_gaps' (True), 'max_gap' (None),
+            'calc_from_oxides' (False), 'dropna' (False), 'as_reported' (False) and
+            'report' (True). With 'calc_from_oxides', K, Ti and P are estimated in ppm
+            before normalizing. It is not modified.
         ax: Axes to draw on, as in spiderplot. A new figure is created if None.
 
     Returns:

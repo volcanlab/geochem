@@ -24,6 +24,7 @@ from .shervais import shervais_diagram, shervais
 from .cabanis import cabanis_diagram, cabanis
 from .mullen import mullen_diagram, mullen
 from .cr_y import cr_y_diagram, cr_y
+from .harris import harris_diagram, harris
 from .adakite import la_yb_diagram, la_yb, sr_y_diagram, sr_y
 from .barker import barker_diagram, barker
 from .cmas import cmas_diagram, cmas

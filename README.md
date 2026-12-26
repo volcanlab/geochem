@@ -48,6 +48,8 @@ lower-level workflow.
   - tectonic setting of basalts and basaltic andesites (Mullen, 1983):
     MnO*10-TiO2-P2O5*10;
   - tectonic setting of basalts (Pearce, 1982): Cr-Y;
+  - tectonic setting of granites, with two fields of collisional granites (Harris et
+    al., 1986): Hf-Rb/30-Ta*3;
   - adakites and classical arc rocks: (La/Yb)N-YbN (Martin, 1986) and Sr/Y-Y (Defant
     and Drummond, 1990);
   - normative An-Ab-Or diagram of granitoids (Barker, 1979, after O'Connor, 1965);
@@ -177,6 +179,9 @@ gc.mullen(df)
 # Tectonic setting of basalts with Cr and Y
 gc.cr_y(df)
 
+# Tectonic setting of granites with Hf, Rb/30 and Ta*3
+gc.harris(df)
+
 # Adakites. La and Yb are normalized to the chondrite of Nakamura (1974), as the
 # fields are; "SM89", "MS95" or a dictionary with other values can be used
 gc.la_yb(df, opt={"normalization": "N74"})
@@ -278,7 +283,8 @@ diagrams of Pearce et al. (1984), diagrams of Winchester and Floyd (1977), basal
 diagrams of Pearce and Cann (1973), the Th-Hf-Ta diagram of Wood (1980), the
 Zr-Nb-Y diagram of Meschede (1986), the Ti-V diagram of Shervais (1982), the
 La-Y-Nb diagram of Cabanis and Lecolle (1989), the MnO-TiO2-P2O5 diagram of
-Mullen (1983), the Cr-Y diagram of Pearce (1982), adakite
+Mullen (1983), the Cr-Y diagram of Pearce (1982), the
+Hf-Rb-Ta diagram of Harris et al. (1986), adakite
 diagrams ((La/Yb)N-YbN and Sr/Y-Y), spider
 diagrams (with a separate notebook for the OIB normalization), the CIPW norm, the
 normative An-Ab-Or diagram of Barker (1979), CMAS projections, the basalt tetrahedron of
@@ -288,7 +294,8 @@ The notebooks are being revised to replace local `sys.path` hacks with normal
 package installation.
 
 Example datasets are also included in `docs/`. `docs/plutonic_example.csv`,
-`docs/granite_example.csv` and `docs/adakite_example.csv` are selections from the
+`docs/granite_example.csv`, `docs/granite_hf_example.csv` and
+`docs/adakite_example.csv` are selections from the
 compilation of Gard et al. (2019,
 [doi:10.5281/zenodo.3359791](https://doi.org/10.5281/zenodo.3359791)), distributed
 under CC BY 4.0. `docs/basalt_example_v2.csv` has basalts from that compilation and from

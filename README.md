@@ -40,6 +40,8 @@ lower-level workflow.
     Zr/TiO2-Nb/Y, SiO2-Nb/Y and SiO2-Zr/TiO2;
   - tectonic setting of basalts (Pearce and Cann, 1973): Ti-Zr-Y, Ti-Zr-Sr and
     Ti-Zr;
+  - tectonic setting of volcanic rocks (Wood, 1980): Th-Hf-Ta, or Th-Zr-Nb if there are
+    no reliable analyses of Hf and Ta;
   - adakites and classical arc rocks: (La/Yb)N-YbN (Martin, 1986) and Sr/Y-Y (Defant
     and Drummond, 1990);
   - normative An-Ab-Or diagram of granitoids (Barker, 1979, after O'Connor, 1965);
@@ -150,6 +152,9 @@ gc.winchester_floyd(df, "Zr/TiO2-Nb/Y")
 # only the samples with 12 < CaO + MgO < 20 wt%
 gc.pearce_cann(df, "Ti-Zr-Y", opt={"basalt_range": True})
 
+# Tectonic setting with Th, Hf/3 and Ta; "Th-Zr-Nb" uses Zr/117 and Nb/16 instead
+gc.wood(df, "Th-Hf-Ta")
+
 # Adakites. La and Yb are normalized to the chondrite of Nakamura (1974), as the
 # fields are; "SM89", "MS95" or a dictionary with other values can be used
 gc.la_yb(df, opt={"normalization": "N74"})
@@ -248,7 +253,8 @@ preprocessing, TAS diagrams (Le Maitre and Cox), AFM diagrams, generic ternary
 diagrams, K2O-SiO2 diagrams, FeO*/MgO-SiO2 (Miyashiro) diagrams, Jensen cation
 plots, Shand (A/CNK-A/NK) diagrams, R1-R2 (De la Roche) diagrams, granite
 diagrams of Pearce et al. (1984), diagrams of Winchester and Floyd (1977), basalt
-diagrams of Pearce and Cann (1973), adakite diagrams ((La/Yb)N-YbN and Sr/Y-Y), spider
+diagrams of Pearce and Cann (1973), the Th-Hf-Ta diagram of Wood (1980), adakite
+diagrams ((La/Yb)N-YbN and Sr/Y-Y), spider
 diagrams (with a separate notebook for the OIB normalization), the CIPW norm, the
 normative An-Ab-Or diagram of Barker (1979), CMAS projections, the basalt tetrahedron of
 Yoder and Tilley (1962), the normative Q-Ab-Or and Q'(F')-ANOR diagrams, and custom

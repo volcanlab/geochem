@@ -465,6 +465,8 @@ def ternary(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             'dropna': drop samples with missing values (True). Samples with
                 negative values, or with the three components equal to zero, are
                 never plotted.
+            'report': print how many samples have missing or invalid values (True).
+                Use False if the caller already reports them.
         ax: Axes to draw on. If None, a new figure is created, always with the
             triangle.
 
@@ -481,7 +483,7 @@ def ternary(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     fmt_default = {"title": "", "verts": None, "vertsize": 12, "triangle": True,
                    "groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
-    opt_default = {"factors": (1, 1, 1), "dropna": True}
+    opt_default = {"factors": (1, 1, 1), "dropna": True, "report": True}
     fmt = {**fmt_default, **(fmt or {})}
     opt = {**opt_default, **(opt or {})}
 
@@ -514,9 +516,9 @@ def ternary(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     missing = values.isnull().any(axis=1)
     # Otherwise they would be drawn outside the triangle or divided by zero
     invalid = ~missing & ((values < 0).any(axis=1) | (values.sum(axis=1) <= 0))
-    if missing.any():
+    if missing.any() and opt["report"]:
         print(_missing_message(missing.sum(), total, columns, opt["dropna"]))
-    if invalid.any():
+    if invalid.any() and opt["report"]:
         print(f"{invalid.sum()} samples out of {total} have negative values, or only "
               "zeros, and are not plotted.")
     values = values[~(invalid | missing) if opt["dropna"] else ~invalid] * factors

@@ -17,6 +17,7 @@ from .shand import shand_diagram, shand
 from .delaroche import R1R2_diagram, R1R2
 from .pearce_granite import pearce_granite_diagram, pearce_granite
 from .winchester_floyd import winchester_floyd_diagram, winchester_floyd
+from .pearce_cann import pearce_cann_diagram, pearce_cann
 
 #Import common utilities from the main path
 from ..utils import closure, calculate_FeOT, molar_proportions, cation_percent

@@ -36,6 +36,8 @@ lower-level workflow.
     Rb-(Yb+Ta);
   - classification of altered volcanic rocks (Winchester and Floyd, 1977):
     Zr/TiO2-Nb/Y, SiO2-Nb/Y and SiO2-Zr/TiO2;
+  - tectonic setting of basalts (Pearce and Cann, 1973): Ti-Zr-Y, Ti-Zr-Sr and
+    Ti-Zr;
   - spider diagrams;
   - Harker diagrams;
   - generic scatter plots.
@@ -118,6 +120,10 @@ gc.pearce_granite(df, "Rb-(Y+Nb)")
 
 # Altered volcanic rocks: "Zr/TiO2-Nb/Y", "SiO2-Nb/Y" or "SiO2-Zr/TiO2"
 gc.winchester_floyd(df, "Zr/TiO2-Nb/Y")
+
+# Tectonic setting of basalts: "Ti-Zr-Y", "Ti-Zr-Sr" or "Ti-Zr". The option plots
+# only the samples with 12 < CaO + MgO < 20 wt%
+gc.pearce_cann(df, "Ti-Zr-Y", opt={"basalt_range": True})
 ```
 
 ## Data Model
@@ -188,8 +194,8 @@ Tutorial notebooks live in `docs/`. They demonstrate loading data,
 preprocessing, TAS diagrams (Le Maitre and Cox), AFM diagrams, generic ternary
 diagrams, K2O-SiO2 diagrams, FeO*/MgO-SiO2 (Miyashiro) diagrams, Jensen cation
 plots, Shand (A/CNK-A/NK) diagrams, R1-R2 (De la Roche) diagrams, granite
-diagrams of Pearce et al. (1984), diagrams of Winchester and Floyd (1977), spider
-diagrams, and custom plotting workflows.
+diagrams of Pearce et al. (1984), diagrams of Winchester and Floyd (1977), basalt
+diagrams of Pearce and Cann (1973), spider diagrams, and custom plotting workflows.
 The notebooks are being revised to replace local `sys.path` hacks with normal
 package installation.
 

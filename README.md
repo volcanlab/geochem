@@ -30,6 +30,7 @@ lower-level workflow.
   - FeO*/MgO-SiO2 diagram (Miyashiro, 1974);
   - Al-(Fe+Ti)-Mg cation plot (Jensen, 1976);
   - Shand diagram of alumina saturation (A/CNK-A/NK);
+  - R1-R2 diagram (De la Roche et al., 1980) for volcanic or plutonic rocks;
   - spider diagrams;
   - Harker diagrams;
   - generic scatter plots.
@@ -172,8 +173,9 @@ gc.closure(arr, total=100)
 Tutorial notebooks live in `docs/`. They demonstrate loading data,
 preprocessing, TAS diagrams (Le Maitre and Cox), AFM diagrams, K2O-SiO2 diagrams,
 FeO*/MgO-SiO2 (Miyashiro) diagrams, Jensen cation plots, Shand (A/CNK-A/NK)
-diagrams, spider diagrams, and custom plotting workflows. The notebooks are being
-revised to replace local `sys.path` hacks with normal package installation.
+diagrams, R1-R2 (De la Roche) diagrams, spider diagrams, and custom plotting
+workflows. The notebooks are being revised to replace local `sys.path` hacks with
+normal package installation.
 
 Example datasets are also included in `docs/`. `docs/plutonic_example.csv` is a
 selection from the compilation of Gard et al. (2019,

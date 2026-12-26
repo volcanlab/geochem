@@ -13,6 +13,7 @@ from .k2o import k2o_diagram, K2O_SiO2
 from .miyashiro import miyashiro_diagram, miyashiro
 from .jensen import jensen_diagram, jensen
 from .shand import shand_diagram, shand
+from .delaroche import R1R2_diagram, R1R2
 
 #Import common utilities from the main path
 from ..utils import closure, calculate_FeOT, molar_proportions, cation_percent

@@ -1,5 +1,8 @@
 # geochem
 
+[![PyPI](https://img.shields.io/pypi/v/geochem)](https://pypi.org/project/geochem/)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25668593.svg)](https://doi.org/10.5281/zenodo.25668593)
+
 `geochem` is a small Python package for exploring, preprocessing, plotting, and
 analyzing geochemical data. It is designed for notebook-based work with
 volcanic and igneous geochemical datasets, while still exposing reusable
@@ -486,11 +489,12 @@ docs/                Tutorial notebooks and example data
 
 If you use this software, cite the version you used. For version 0.8.0:
 
-> Palma, J. L. *geochem* (Version 0.8.0) [Software].
-> [GitHub](https://github.com/volcanlab/geochem).
+> Palma, J. L. (2026). *geochem* (Version 0.8.0) [Software]. Zenodo.
+> [doi:10.5281/zenodo.25668594](https://doi.org/10.5281/zenodo.25668594)
 
-Machine-readable citation metadata are in `CITATION.cff`. The Zenodo DOI for
-this release is pending; it will be added after Zenodo archives the release.
+Machine-readable citation metadata are in `CITATION.cff`. The DOI above identifies
+version 0.8.0; [10.5281/zenodo.25668593](https://doi.org/10.5281/zenodo.25668593)
+always points to the latest version.
 
 ## Author
 

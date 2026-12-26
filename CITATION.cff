@@ -3,6 +3,15 @@ message: "If you use this software, please cite it using these metadata."
 title: geochem
 type: software
 version: "0.8.0"
+date-released: "2026-12-26"
+doi: 10.5281/zenodo.25668594
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25668594
+    description: "Version 0.8.0"
+  - type: doi
+    value: 10.5281/zenodo.25668593
+    description: "All versions"
 authors:
   - given-names: Jose Luis
     family-names: Palma

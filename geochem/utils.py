@@ -20,20 +20,9 @@ def closure(data: Union[pd.DataFrame, np.ndarray] = None, total: float = 100.) -
     Returns a new DataFrame or numpy array with every row summing to 'total'
     """
     if isinstance(data, pd.DataFrame):
-        df_closed = data.copy()
-        #get a list with the names of all the original columns
-        columns = df_closed.columns.to_list()
-
-        #create a column with the sum of all the original columns
-        df_closed['Sum'] = df_closed.sum(axis=1)
-
-        #normalize all the original columns
-        for col in columns:
-            df_closed[df_closed['Sum']<=0] = np.nan
-            df_closed[col] = df_closed[col]/df_closed['Sum'] * total
-        
-        df_closed = df_closed[columns]
-        return df_closed
+        #the sum is not a column of the DataFrame: data can have one named 'Sum'
+        row_sum = data.sum(axis=1)
+        return data.div(row_sum.where(row_sum > 0), axis=0) * total
     elif isinstance(data, np.ndarray):
         arr = np.array(data, dtype=float)
         if arr.ndim == 1:

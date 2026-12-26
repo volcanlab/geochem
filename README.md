@@ -42,6 +42,7 @@ lower-level workflow.
     Ti-Zr;
   - adakites and classical arc rocks: (La/Yb)N-YbN (Martin, 1986) and Sr/Y-Y (Defant
     and Drummond, 1990);
+  - normative An-Ab-Or diagram of granitoids (Barker, 1979, after O'Connor, 1965);
   - spider diagrams, normalized to the C1 chondrite, primitive mantle, N-MORB or OIB
     of Sun and McDonough (1989);
   - Harker diagrams;
@@ -148,6 +149,10 @@ gc.pearce_cann(df, "Ti-Zr-Y", opt={"basalt_range": True})
 gc.la_yb(df, opt={"normalization": "N74"})
 gc.sr_y(df)
 
+# Normative An-Ab-Or of rocks with more than 10 % of normative quartz. The example
+# data report total iron only, so "iron" is necessary, as in cipw
+gc.barker(df, opt={"iron": "lemaitre_volcanic", "quartz_rich": True})
+
 # Spider diagram: norm is "chondrite", "mantle", "nmorb" or "oib"
 gc.spider(df, elements=gc.getnames_trace(), norm="oib")
 ```
@@ -222,8 +227,8 @@ diagrams, K2O-SiO2 diagrams, FeO*/MgO-SiO2 (Miyashiro) diagrams, Jensen cation
 plots, Shand (A/CNK-A/NK) diagrams, R1-R2 (De la Roche) diagrams, granite
 diagrams of Pearce et al. (1984), diagrams of Winchester and Floyd (1977), basalt
 diagrams of Pearce and Cann (1973), adakite diagrams ((La/Yb)N-YbN and Sr/Y-Y), spider
-diagrams (with a separate notebook for the OIB normalization), the CIPW norm, and
-custom plotting workflows.
+diagrams (with a separate notebook for the OIB normalization), the CIPW norm, the
+normative An-Ab-Or diagram of Barker (1979), and custom plotting workflows.
 The notebooks are being revised to replace local `sys.path` hacks with normal
 package installation.
 

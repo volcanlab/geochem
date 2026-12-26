@@ -233,8 +233,9 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
 
         if fmt['groupby'] is not None:
             if fmt['groupby'] in data.columns:
-                column_label = fmt['groupby']
-                df_major[column_label] = data[column_label]
+                # Its own name could be that of an oxide, already closed, or 'alcalis'
+                column_label = '_group'
+                df_major[column_label] = data[fmt['groupby']]
             else:
                 print(f"No column with the name {fmt['groupby']}")
                 fmt['groupby'] = None
@@ -263,7 +264,8 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
                 cmap = plt.colormaps['tab10'] if len(unique_groups) <= 10 else plt.colormaps['viridis']
             colors = cmap(np.linspace(0, 1, len(unique_groups)))
             
-            for i, (name, group) in enumerate(df_major.groupby(column_label)):
+            # Group by the Series: the index could have the same name as the column
+            for i, (name, group) in enumerate(df_major.groupby(df_major[column_label])):
                 A = group.alcalis
                 F = group.FeOT
                 M = group.MgO

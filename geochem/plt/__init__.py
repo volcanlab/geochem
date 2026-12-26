@@ -19,6 +19,7 @@ from .pearce_granite import pearce_granite_diagram, pearce_granite
 from .winchester_floyd import winchester_floyd_diagram, winchester_floyd
 from .pearce_cann import pearce_cann_diagram, pearce_cann
 from .adakite import la_yb_diagram, la_yb, sr_y_diagram, sr_y
+from .barker import barker_diagram, barker
 
 #Import common utilities from the main path
 from ..utils import closure, calculate_FeOT, molar_proportions, cation_percent

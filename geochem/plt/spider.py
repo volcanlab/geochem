@@ -63,11 +63,8 @@ def spiderplot(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = None
 
         if (fmt['groupby'] is not None) and (fmt['fmt_plt'] is None):
             if fmt['groupby'] in data.columns:
-                column_label = fmt['groupby']
-                df[column_label] = data[column_label]
-                df = df.set_index(column_label)
-
-                grouped = df.groupby(column_label)
+                # Not as a column of df, where it could replace an element
+                grouped = df.groupby(data[fmt['groupby']])
                 num_groups = len(grouped)
                 try:
                     cmap = cm.get_cmap('tab10') if num_groups <= 10 else cm.get_cmap('viridis')
@@ -211,14 +208,14 @@ def spider(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = None, no
 
     if norm_data is not None:
         if isinstance(norm_data, pd.DataFrame):
-            # Maintain groupby column if present and needed
-            if isinstance(data, pd.DataFrame) and fmt is not None and fmt.get('groupby') is not None:
-                if fmt['groupby'] in data.columns:
-                    norm_data[fmt['groupby']] = data[fmt['groupby']]
             # Only keep elements that successfully normalized
             elements = list(norm_data.columns)
-            if fmt is not None and fmt.get('groupby') in elements:
-                elements.remove(fmt['groupby'])
+            # Maintain groupby column if present and needed. Its own name could be
+            # that of an element, already normalized
+            if fmt is not None and fmt.get('groupby') is not None:
+                if fmt['groupby'] in data.columns:
+                    norm_data['_group'] = data[fmt['groupby']]
+                    fmt = {**fmt, 'groupby': '_group'}
 
         if norm == 'mantle':
             normalization = 'Primitive Mantle'

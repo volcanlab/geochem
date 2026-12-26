@@ -33,13 +33,15 @@ def spiderplot(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = None
                     'label': None,
                     'show':True
                     }
-    if fmt is None: fmt = {}
+    if fmt is None:
+        fmt = {}
     for key in fmt_default:
         if key not in fmt:
             fmt[key] = fmt_default[key]
 
     opt_default =  {'dropna':False}
-    if opt is None: opt = {}
+    if opt is None:
+        opt = {}
     for key in opt_default:
         if key not in opt:
             opt[key] = opt_default[key]
@@ -195,7 +197,7 @@ def spider(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = None, no
     - elements is the list of column names (elements) that will be plotted
     - normalize options from the Sun and McDonough (1989) dataset
         "chondrite" -> C1 chondrite
-        "mantle"    -> Primtive Mantle
+        "mantle"    -> Primitive Mantle
         "nmorb"     -> N-type MORB
         "oib"       -> Average ocean island basalt (alkali basalt)
     """
@@ -203,6 +205,8 @@ def spider(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = None, no
         raise ValueError("elements must be provided")
 
     values = getvalues_SM89(norm)
+    if not values:
+        raise ValueError(f"Unknown normalization {norm!r}")
 
     norm_data = spider_norm(data, elements, values)
 

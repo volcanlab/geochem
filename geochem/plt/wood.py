@@ -25,6 +25,12 @@ WOOD_LINES = (
     ((57, 20, 23), (27, 33, 40)),
 )
 
+# Intersect Th = Hf/3 with the segment between points 5 and 4, without rounding.
+_p5, _p4 = WOOD_LINES[0][1:3]
+_d5, _d4 = _p5[0] - _p5[1], _p4[0] - _p4[1]
+_fraction = _d5 / (_d5 - _d4)
+WOOD_ARC_INTERSECTION = tuple(a + _fraction * (b - a) for a, b in zip(_p5, _p4))
+
 # Broken lines of the same figure. The first one is calculated: Hf/Th = 3 is the line
 # Th = Hf/3, from the side of the triangle to the line between points 5 and 4. The others
 # are not listed, so they are approximate: they were measured on the scanned page, with
@@ -32,7 +38,7 @@ WOOD_LINES = (
 # list by up to 1 %.
 WOOD_BROKEN_LINES = (
     # Island-arc tholeiites - calc-alkaline basalts
-    ((50, 50, 0), (42.08, 42.08, 15.84)),
+    ((50, 50, 0), WOOD_ARC_INTERSECTION),
     # Transitional zone on both sides of the line between points 6 and 15
     ((31, 52, 17), (6, 70.5, 23.5)),
     ((37.5, 43.5, 19), (6, 60.5, 33.5)),

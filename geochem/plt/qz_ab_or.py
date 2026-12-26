@@ -11,7 +11,7 @@ from .scatter import scatter
 from .trivar import convert_abc_to_xy, ternary, triangle, triangle_boundary
 from ..norms import cipw
 
-# Minima and eutectics of the granite system, (name, Ab, Q, Or) in wt%, from table 3.6
+# Published experimental points (name, Ab, Q, Or) in wt%, from table 3.6
 # of Rollinson (1993, p. 87), which gives them as Ab, Or, Q. The names of "H2O" and
 # "dry" are pressures in kb, rounded as in his fig. 3.23. His sources are Tuttle and
 # Bowen (1958) for 0.5-3 kb; Steiner et al. (1975), 4 kb; Luth et al. (1964), 5 and
@@ -33,7 +33,7 @@ GRANITE_MINIMA = {
 _MINIMA_STYLE = {
     "H2O": ("tab:red", "-", (-4, 2, "right"), "with H$_2$O (kb)"),
     "dry": ("tab:blue", "", (4, -7, "left"), "dry (kb)"),
-    "An": ("tab:green", "", (4, 2, "left"), "with H$_2$O and An (1 kb)"),
+    "An": ("tab:green", "", (4, 2, "left"), "An piercing points, with H$_2$O (1 kb)"),
     "F": ("tab:purple", "", (4, -7, "left"), "with H$_2$O and F (1 kb)"),
 }
 
@@ -175,12 +175,12 @@ def _minima_systems(minima: Union[None, str, Sequence[str]]) -> Sequence[str]:
 def qz_ab_or_diagram(fmt: Optional[Dict[str, Any]] = None,
                      ax: Optional[plt.Axes] = None) -> plt.Axes:
     """
-    Draw the Q-Ab-Or diagram (granite system) with its minima, without data.
+    Draw the Q-Ab-Or diagram (granite system) with experimental points, without data.
 
     The vertices are the normative Ab (left), Q (top) and Or (right), in wt%. It has no
-    fields. The points are the minima and eutectics of experiments, projected from H2O,
-    that Rollinson (1993, table 3.6, p. 87) compiled from Tuttle and Bowen (1958) and
-    others. The numbers are pressures in kb.
+    fields. Rollinson (1993, table 3.6, p. 87) compiled these points, projected from
+    H2O, from Tuttle and Bowen (1958) and others. The points with An are piercing
+    points, not minima or eutectics. Pressure labels are in kb unless noted.
 
     Args:
         fmt: Overrides for these keys. It is not modified.
@@ -212,7 +212,8 @@ def qz_ab_or_diagram(fmt: Optional[Dict[str, Any]] = None,
     triangle(fmt={"title": fmt["title"], "verts": _VERTICES,
                   "vertsize": fmt["vertsize"], "show": False}, ax=ax)
     if systems:
-        ax.text(-0.09, 0.95, "Minima and eutectics", fontsize=8)
+        ax.text(-0.09, 0.95, "Experimental points" if "An" in systems
+                else "Minima and eutectics", fontsize=8)
     for row, system in enumerate(systems, start=1):
         color, linestyle, position, description = _MINIMA_STYLE[system]
         names, *components = zip(*GRANITE_MINIMA[system])

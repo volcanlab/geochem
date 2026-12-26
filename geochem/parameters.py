@@ -58,7 +58,7 @@ def getvalues_SM89(source='chondrite'):
 
     Sun and McDonough (1989) dataset
     source = "chondrite" -> C1 chondrite
-    source = "mantle"    -> Primtive Mantle
+    source = "mantle"    -> Primitive Mantle
     source = "nmorb"     -> N-type MORB
     source = "oib"       -> Average ocean island basalt (alkali basalt)
 

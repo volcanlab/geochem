@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Any, Dict, Optional, Sequence, Union
 
-from ._common import _arrays_to_frame, _check_unique, _finite, _missing_message
+from ._common import _arrays_to_frame, _check_unique, _finite
 from .trivar import ternary, triangle, triangle_boundary
 
 # Closed percentages (K2O, TiO2, P2O5), left/top/right. Pearce et al. (1975),
@@ -102,15 +102,17 @@ def tkp(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         raise TypeError(f"data must be a DataFrame or a sequence [{', '.join(oxides)}]")
 
     incomplete = values.isna().any(axis=1)
-    invalid = ~incomplete & (values.lt(0).any(axis=1) | values.eq(0).all(axis=1))
-    unusable = incomplete | invalid
+    negative = ~incomplete & values.lt(0).any(axis=1)
+    all_zero = values.eq(0).all(axis=1)
+    unusable = incomplete | negative | all_zero
     # Keep rows until ternary assigns colors over all groups.
     plot_data = values.mask(unusable)
     if unusable.any():
-        message = _missing_message(unusable.sum(), len(values), oxides, opt["dropna"])
-        if invalid.any():
-            message += f" Of these, {invalid.sum()} have negative values or only zeros."
-        print(message)
+        action = "removed" if opt["dropna"] else "kept as NaN gaps"
+        reasons = [(incomplete.sum(), "missing or non-finite values"),
+                   (negative.sum(), "negative values"), (all_zero.sum(), "only zeros")]
+        counts = ", ".join(f"{count} with {reason}" for count, reason in reasons if count)
+        print(f"{unusable.sum()} samples out of {len(values)} {action}: {counts}.")
     if isinstance(data, pd.DataFrame) and groupby is not None and (
         groupby in data.columns
     ):

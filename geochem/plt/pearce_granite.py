@@ -162,8 +162,8 @@ def pearce_granite(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
             or a sequence of two 1D arrays [x, y] in ppm, for example [Y + Nb, Rb].
             It is not modified. Infinite values are treated as missing. Samples in
             which any of the elements is missing, zero or negative are not plotted:
-            these values have no logarithm, and in a sum they stand for an unknown
-            concentration, usually below the detection limit.
+            they are not used in logarithms or sums. Consult the original analytical
+            metadata to interpret zero and negative values.
         kind: 'Nb-Y', 'Ta-Yb', 'Rb-(Y+Nb)' or 'Rb-(Yb+Ta)' (see
             pearce_granite_diagram).
         fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',

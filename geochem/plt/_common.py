@@ -48,9 +48,9 @@ def _normalize_major(data: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame
 
     Returns:
         New DataFrame with the requested columns and every row of data. Samples
-        that lack any of _CLOSURE_REQUIRED are returned as NaN. If one of those
-        columns does not exist, the values are returned without normalizing.
-        Both cases are reported.
+        that lack any of _CLOSURE_REQUIRED are returned as NaN; report them with
+        _report_missing. If one of those columns does not exist, the values are
+        returned without normalizing, and a message is printed.
     """
     columns = list(columns)
     missing = [col for col in _CLOSURE_REQUIRED if col not in data.columns]
@@ -61,12 +61,44 @@ def _normalize_major(data: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame
 
     major = _finite(data[[col for col in getnames_major() if col in data.columns]])
     incomplete = major[list(_CLOSURE_REQUIRED)].isnull().any(axis=1)
-    if incomplete.any():
-        print(f"{incomplete.sum()} samples out of {len(major)} cannot be normalized "
-              "to 100 wt% and are not plotted: they lack one or more of "
-              f"{', '.join(_CLOSURE_REQUIRED)}.")
     # The rows are kept, as NaN, so that scatter still knows every group.
     return closure(major, 100)[columns].mask(incomplete)
+
+
+def _missing_message(count: int, total: int, x_col: str, y_col: str,
+                     dropna: bool) -> str:
+    """Return the message about the samples without one of the plotted values."""
+    if dropna:
+        return (f"{count} samples out of {total} removed due to missing values in "
+                f"'{x_col}' or '{y_col}'.")
+    return (f"Warning: {count} samples with missing values in '{x_col}' or '{y_col}' "
+            "are being plotted (may cause errors or be ignored by plotting function).")
+
+
+def _report_missing(values: pd.DataFrame, plot_data: pd.DataFrame, dropna: bool,
+                    note: str = "") -> None:
+    """
+    Print why some samples are not plotted, counting each one only once.
+
+    Call scatter with opt={'report': False} afterwards, since it cannot know the
+    reason.
+
+    Args:
+        values: The two plotted variables before normalizing, NaN where missing.
+        plot_data: The same variables as they will be plotted.
+        dropna: Whether scatter will drop the samples with missing values.
+        note: Explanation to add to the message about missing values.
+    """
+    x_col, y_col = values.columns
+    missing = values.isnull().any(axis=1)
+    not_normalized = plot_data[[x_col, y_col]].isnull().any(axis=1) & ~missing
+    if missing.any():
+        message = _missing_message(missing.sum(), len(values), x_col, y_col, dropna)
+        print(f"{message} {note}".strip())
+    if not_normalized.any():
+        print(f"{not_normalized.sum()} samples out of {len(values)} cannot be "
+              "normalized to 100 wt% and are not plotted: they lack one or more of "
+              f"{', '.join(_CLOSURE_REQUIRED)}.")
 
 
 def _widen(limits: Sequence[float], values: np.ndarray) -> Tuple[float, float]:

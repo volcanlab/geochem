@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import _finite, _normalize_major, _widen
+from ._common import _finite, _normalize_major, _report_missing, _widen
 from .scatter import scatter
 
 # All boundaries are (SiO2, K2O) pairs in wt%, from the highest to the lowest K2O.
@@ -181,10 +181,12 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         missing = [col for col in ("SiO2", "K2O") if col not in data.columns]
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
+        values = _finite(data[["SiO2", "K2O"]])
         if opt["closure"]:
             plot_data = _normalize_major(data, ["SiO2", "K2O"])
         else:
-            plot_data = _finite(data[["SiO2", "K2O"]])
+            plot_data = values.copy()
+        _report_missing(values, plot_data, opt["dropna"])
         if groupby is not None and groupby in data.columns:
             plot_data[groupby] = data[groupby]
             ungrouped = data[groupby].isnull().sum()
@@ -205,7 +207,8 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     # scatter writes its own title and axis labels
     scatter(plot_data, "SiO2", "K2O",
             fmt={**fmt, "title": ax.get_title(), "show": False},
-            opt={"dropna": opt["dropna"]}, ax=ax)
+            opt={"dropna": opt["dropna"],
+                 "report": not isinstance(data, pd.DataFrame)}, ax=ax)
     _set_axis_labels(ax)
 
     # Only the samples drawn: with both values and, when grouping, with a group

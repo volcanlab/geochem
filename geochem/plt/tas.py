@@ -1,34 +1,139 @@
-#!/usr/bin/env python
+"""TAS diagrams: Le Maitre et al. (1989) and Cox et al. (1979)."""
+
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import matplotlib.cm as cm
 from typing import Union, Optional, Any, Dict, Sequence
 
+from ._common import _finite, _widen
+from .scatter import scatter
 from ..parameters import getnames_major
 from ..utils import closure
 
-def tas_diagram(fmt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> plt.Axes:
-    """
-    tas_diagram(fmt=None, ax=None) 
+# Boundaries of Cox et al. (1979), as (SiO2, Na2O + K2O) pairs in wt%. They are
+# APPROXIMATE: no table of coordinates is available. They were digitized from
+# fig. 3.3 of Rollinson (1993, p. 52), which is the version adapted by Wilson
+# (1989) for plutonic rocks, and rounded to 0.1 wt%. The verticals, drawn at
+# 51.8-52.0, 54.9 and 62.9 wt% SiO2, were set to 52, 55 and 63. The volcanic scheme
+# uses the same boundaries. They were compared with two versions of the volcanic
+# diagram: PINGU r929 (cox.dat) and Massey (2011, British Columbia Geological
+# Survey Paper 2011-1, p. 152, fig. 2). The vertices in common differ by up to 0.6
+# wt% SiO2 and 0.3 wt% Na2O + K2O, except the bend that PINGU places at (56.2, 5.6)
+# and both figures at SiO2 = 55. Neither shows the complete outline.
 
-    Draw the TAS diagram. The fmt dictionary can change the default format of the
-    elements in the diagram. 
+# Limit of the classified area, clockwise from the lowest SiO2 (closed line)
+COX_OUTLINE = (
+    (36.0, 6.1), (36.0, 6.3), (36.3, 6.6), (37.1, 7.2), (38.6, 8.2), (40.7, 9.5),
+    (49.1, 15.0), (50.4, 15.8), (50.7, 16.0), (51.5, 16.3), (52.5, 16.5),
+    (53.8, 16.4), (54.9, 16.1), (57.4, 15.5), (59.9, 14.9), (62.3, 14.2),
+    (65.0, 13.4), (67.6, 12.5), (69.4, 11.8), (70.6, 11.5), (72.0, 10.9),
+    (73.3, 10.3), (74.3, 9.7), (75.0, 9.3), (75.4, 9.0), (75.5, 8.4), (75.4, 8.0),
+    (75.0, 7.7), (74.2, 7.1), (73.2, 6.6), (72.2, 6.2), (71.1, 5.9), (70.1, 5.6),
+    (67.3, 4.7), (64.9, 4.0), (63.0, 3.5), (60.3, 2.8), (57.6, 2.1), (56.2, 1.8),
+    (55.0, 1.6), (52.0, 1.6), (46.8, 1.6), (45.5, 1.7), (44.3, 1.9), (43.0, 2.2),
+    (41.2, 3.2), (39.4, 4.1), (37.0, 5.4), (36.2, 5.9), (36.0, 6.1),
+)
 
-    """
-    fmt_default = {'title':"TAS diagram (Le Maitre et al., 1989)",
-                    'abbrev':False,
-                    'show':False
-                    }
-    if fmt is None: fmt = {}
-    for key in fmt_default:
-        if key not in fmt:
-            fmt[key] = fmt_default[key]
+# Boundaries between fields, named after the volcanic fields that they separate
+COX_LINES = (
+    # Nephelinites | basanite + tephrite and phonolitic tephrite
+    ((39.4, 4.1), (43.7, 8.4), (45.4, 9.4), (51.6, 13.3)),
+    # Nephelinite | phonolitic nephelinite
+    ((40.7, 9.5), (43.7, 8.4)),
+    # Basanite + tephrite | phonolitic tephrite
+    ((45.4, 9.4), (48.2, 8.5)),
+    # Basanite + tephrite and phonolitic tephrite | basalt to benmoreite
+    ((41.2, 3.2), (44.6, 5.8), (46.2, 7.1), (48.2, 8.5), (50.1, 9.2), (54.9, 11.3)),
+    # Phonolite | phonolitic nephelinite, phonolitic tephrite, benmoreite, trachyte
+    ((49.1, 15.0), (51.6, 13.3), (54.9, 11.3), (58.0, 11.4), (62.3, 14.2)),
+    # Trachyte and rhyolite | benmoreite, trachyandesite and dacite
+    ((58.0, 11.4), (61.8, 10.0), (65.1, 8.9), (67.2, 7.6), (70.1, 5.6)),
+    # Basalt, basaltic andesite and andesite | hawaiite and trachyandesite
+    ((44.6, 5.8), (52.0, 5.6), (55.0, 5.6), (63.0, 7.0)),
+    # Hawaiite | mugearite
+    ((46.2, 7.1), (53.0, 7.1)),
+    # Basalt, hawaiite and mugearite | basaltic andesite and trachyandesite. In the
+    # figure, a field name hides the line between SiO2 = 54.0 and 56.1.
+    ((52.0, 1.6), (52.0, 5.6), (52.1, 6.1), (52.4, 6.6), (53.0, 7.1), (54.0, 7.7),
+     (56.1, 8.8), (56.7, 9.1)),
+    # Mugearite and trachyandesite | benmoreite
+    ((50.1, 9.2), (55.8, 9.2), (56.7, 9.1), (61.8, 10.0)),
+    # Basaltic andesite | andesite
+    ((55.0, 1.6), (55.0, 5.6)),
+    # Dacite | andesite and trachyandesite; trachyte | rhyolite
+    ((63.0, 3.5), (63.0, 7.0), (64.1, 8.0), (65.1, 8.9), (69.4, 11.8)),
+)
 
-    if ax is None:
-        fig = plt.figure()
-        ax  = fig.add_subplot(111)
-    
+# Division between alkalic (above) and subalkalic rocks (below), from the same
+# figure. It is part of the plutonic version.
+COX_ALKALIC_LINE = (
+    (44.3, 1.9), (47.4, 3.5), (50.1, 4.5), (53.2, 5.5), (57.2, 6.6), (58.7, 7.0),
+    (60.4, 7.3), (63.8, 7.7), (67.9, 8.1), (75.5, 8.4),
+)
+
+# Center of the field names (SiO2, Na2O + K2O, name, slope of the text in data
+# units)
+_COX_VOLCANIC_LABELS = (
+    (39.3, 6.7, "Nephelinite", 0),
+    (45.6, 11.4, "Phonolitic nephelinite", 0.65),
+    (49.5, 10.6, "Phonolitic tephrite", 0.6),
+    (43.4, 6.6, "Basanite + tephrite", 0.9),
+    (55.5, 14, "Phonolite", 0),
+    (63.2, 11.7, "Trachyte", 0),
+    (56.6, 10.3, "Benmoreite", 0),
+    (51, 8.2, "Mugearite", 0),
+    (49.2, 6.4, "Hawaiite", 0),
+    (47.5, 4, "Basalt", 0),
+    (53.5, 3.6, "Basaltic andesite", np.inf),
+    (59.2, 4.3, "Andesite", 0),
+    (66, 6.1, "Dacite", 0),
+    (70.7, 8.8, "Rhyolite", 0),
+    (59, 7.8, "Trachyandesite", 0),
+)
+# The figure leaves the fields of the phonolitic rocks, basanite + tephrite and
+# basaltic andesite without a plutonic name.
+_COX_PLUTONIC_LABELS = (
+    (39.3, 6.7, "Ijolite", 0),
+    (55.5, 14, "Nepheline\nsyenite", 0),
+    (63.2, 11.7, "Syenite", 0),
+    (56.6, 10.3, "Syenite", 0),
+    # One name in the figure, written across both fields
+    (51, 8.2, "Syeno-diorite", 0),
+    (59.4, 8.4, "Syeno-diorite", 0),
+    (49.2, 6.4, "Gabbro", 0),
+    (46.6, 4.6, "Gabbro", 0),
+    (49.4, 2.8, "Gabbro", 0),
+    (59.2, 4.3, "Diorite", 0),
+    (65.8, 5.9, "Quartz diorite\n(granodiorite)", 0),
+    (70.7, 9.4, "Alkali granite", 0),
+    (71.4, 7.3, "Granite", 0),
+)
+
+_SCHEMES = {
+    "lemaitre": {"title": "TAS diagram (Le Maitre et al., 1989)"},
+    "cox_volcanic": {
+        "title": "TAS diagram (Cox et al., 1979)",
+        "labels": _COX_VOLCANIC_LABELS, "alkalic_line": False,
+    },
+    "cox_plutonic": {
+        "title": "TAS diagram for plutonic rocks\n(Cox et al., 1979; Wilson, 1989)",
+        "labels": _COX_PLUTONIC_LABELS, "alkalic_line": True,
+    },
+}
+
+_ALKALIS = "Na2O + K2O"
+
+
+def _check_scheme(scheme: str) -> None:
+    """Raise ValueError if scheme is unknown."""
+    if scheme not in _SCHEMES:
+        raise ValueError(
+            f"Unknown scheme '{scheme}'. Expected one of: {', '.join(_SCHEMES)}"
+        )
+
+
+def _draw_lemaitre(ax: plt.Axes, abbrev: bool) -> None:
+    """Draw the fields, names and axes of Le Maitre et al. (1989)."""
     # Draw the lines
     ax.plot((41,41,45),(0.5,3,3), '-k') #picrobasalt
     ax.plot((45,45,52),(0.5,5,5), '-k') #basalt
@@ -36,7 +141,7 @@ def tas_diagram(fmt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = N
     ax.plot((57,57,63),(0.5,5.9,7), '-k') #andesite
     ax.plot((63,63,69),(0.5,7,8), '-k') #dacite
     ax.plot((69,69,77),(13,8,0.5), '-k') #rhyolite
-    
+
     ax.plot((45,49.4,52),(5,7.3,5), '-k') #trachybasalt
     ax.plot((49.4,53,57),(7.3,9.3,5.9), '-k') #basaltic trachyandesite
     ax.plot((53,57.6,63),(9.3,11.7,7), '-k') #trachyandesite
@@ -51,15 +156,13 @@ def tas_diagram(fmt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = N
 
     # Set axis limits and text
     ax.set_xlim(40, 78)
-    ax.set_ylim(0,15)    
+    ax.set_ylim(0,15)
     ax.set_xlabel('SiO$_2$ (%wt)')
     ax.set_ylabel('Na$_2$O + K$_2$O (wt%)')
 
-    ax.set_title(fmt['title'])
-
     # Add labels in each field
 
-    if fmt['abbrev']:
+    if abbrev:
         ax.text(42.5,1,'PB', fontsize=8)
         ax.text(48,1,'B', fontsize=8)
         ax.text(54,1,'BA', fontsize=8)
@@ -103,123 +206,184 @@ def tas_diagram(fmt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = N
         ax.text(50, 11.5, 'Tephriphonolite', fontsize=7)
         ax.text(55, 14, 'Phonolite', fontsize=7)
 
-    if fmt['show']:
-        plt.show()
 
-def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Dict[str, Any]] = None, opt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> plt.Axes:
+def _draw_cox(ax: plt.Axes, labels: Sequence, alkalic_line: bool) -> None:
+    """Draw the fields, names and axes of Cox et al. (1979)."""
+    ax.plot(*zip(*COX_OUTLINE), "-k")
+    for line in COX_LINES:
+        ax.plot(*zip(*line), "-k")
+    if alkalic_line:
+        ax.plot(*zip(*COX_ALKALIC_LINE), "--k", linewidth=0.7)
+
+    for x, y, name, slope in labels:
+        # The text follows the slope of its field for any size of the figure
+        ax.text(x, y, name, fontsize=6, ha="center", va="center", clip_on=True,
+                rotation=np.degrees(np.arctan(slope)), rotation_mode="anchor",
+                transform_rotates_text=True)
+
+    ax.set_xlim(35, 78)
+    ax.set_ylim(0, 17)
+    ax.set_xlabel("SiO$_2$ (wt%)")
+    ax.set_ylabel("Na$_2$O + K$_2$O (wt%)")
+
+
+def tas_diagram(fmt: Optional[Dict[str, Any]] = None,
+                ax: Optional[plt.Axes] = None,
+                scheme: str = "lemaitre") -> plt.Axes:
     """
-    TAS(data=df, fmt=None, opt=None, ax=None)
+    Draw the fields of a TAS diagram (Na2O + K2O against SiO2), without data.
 
-    Creates a TAS diagram and plots the data given in df.
-    The data must be in the format of a pandas DataFrame with the structure
-    explained in the documentation files, OR a sequence of two 1D numpy arrays
-    [SiO2, Na2O+K2O] for the x and y axes.
+    Args:
+        fmt: Overrides for 'title', 'show' (False by default) and 'abbrev'
+            (False by default), which writes abbreviated field names and is only
+            used by the 'lemaitre' scheme. It is not modified.
+        ax: Axes to draw on. A new figure is created if None.
+        scheme: Source of the fields (SiO2 and Na2O + K2O in wt%):
+            'lemaitre': volcanic rocks, Le Maitre et al. (1989).
+            'cox_volcanic': volcanic rocks, Cox et al. (1979).
+            'cox_plutonic': the fields of Cox et al. (1979) adapted by Wilson
+                (1989) for plutonic rocks. The dashed line separates alkalic
+                (above) from subalkalic rocks (below). The fields without a
+                plutonic name are left blank, as in the source.
+            The boundaries of both Cox schemes are approximate: they were
+            digitized from fig. 3.3 of Rollinson (1993).
 
-    The fmt dictionary can change the default format of the elements in the diagram. 
-    fmt_default =  {'title':"TAS diagram (Le Maitre et al., 1989)",
-                    'abbrev':False,
-                    'groupby':None,
-                    'marker':'o', 'linestyle':'', 'ms':6
-                    }
+    Returns:
+        The Axes containing the diagram.
 
-    The opt dictionary can change the default behaviour/procedure.
-    opt_default =  {'closure':True,   
-                    'dropna':True}
+    Raises:
+        ValueError: If scheme is unknown.
     """
-    opt_default =  {'closure':True, 
-                    'dropna':True}
-    if opt is None: opt = {}
-    for key in opt_default:
-        if key not in opt:
-            opt[key] = opt_default[key]
-
-    fmt_default =  {'title':"TAS diagram (Le Maitre et al., 1989)",
-                    'abbrev':False,
-                    'groupby':None,
-                    'marker':'o', 'linestyle':'', 'ms':6,
-                    'show':True
-                    }
-    if fmt is None: fmt = {}
-    for key in fmt_default:
-        if key not in fmt:
-            fmt[key] = fmt_default[key]
+    _check_scheme(scheme)
+    parts = _SCHEMES[scheme]
+    fmt_default = {"title": parts["title"], "abbrev": False, "show": False}
+    fmt = {**fmt_default, **(fmt or {})}
 
     if ax is None:
-        fig = plt.figure()
-        ax  = fig.add_subplot(111)
+        _, ax = plt.subplots()
 
-    fmt_diag = fmt.copy()
-    fmt_diag['show'] = False
-    tas_diagram(fmt=fmt_diag,ax=ax)
-
-    MAJOR_OXIDES = getnames_major()
-
-    if isinstance(data, pd.DataFrame):     # Check that the data is in format of pandas Dataframe
-
-        df_major = data[MAJOR_OXIDES].copy()
-
-        Nrows_orig = df_major.shape[0]        #total number of samples
-        Nrows_nan  = df_major.isnull().any(axis=1).sum()  #samples with NaN values
-
-        #apply closure to the data
-        if opt['closure']: 
-            df_major = closure(df_major, 100)
-        else:
-            print("Major elements have not been normalized (closed) to 100 wt before plotting.")
-
-        if fmt['groupby'] is not None:
-            if fmt['groupby'] in data.columns:
-                column_label = fmt['groupby']
-                df_major[column_label] = data[column_label]
-            else:
-                print(f"No column with the name {fmt['groupby']}")
-                fmt['groupby'] = None
-
-        #drop samples with NaN
-        if Nrows_nan>0 and opt['dropna']: 
-            df_major.dropna(inplace=True)
-            print(f"{Nrows_nan} samples of a total of {Nrows_orig} have been removed for having missing values.")
-        elif Nrows_nan>0:
-            print(f"{Nrows_nan} samples with missing values have been kept for plotting.")
-
-        #create new column with alcalis from closed data
-        df_major['alcalis'] = df_major['Na2O'] + df_major['K2O']
-
-        #scatter plot silica vs alcalis on top of TAS diagram
-        if fmt['groupby'] is not None:
-            unique_groups = df_major[column_label].unique()
-            try:
-                cmap = cm.get_cmap('tab10') if len(unique_groups) <= 10 else cm.get_cmap('viridis')
-            except AttributeError:
-                cmap = plt.colormaps['tab10'] if len(unique_groups) <= 10 else plt.colormaps['viridis']
-            colors = cmap(np.linspace(0, 1, len(unique_groups)))
-            
-            for i, (name, group) in enumerate(df_major.groupby(column_label)):
-                color = colors[i]
-                ax.plot(group.SiO2, group.alcalis, label=name, \
-                        marker=fmt['marker'], linestyle=fmt['linestyle'], ms=fmt['ms'], color=color)
-            ax.legend(bbox_to_anchor=(1.02, 1.05), loc='upper left')
-        else:
-            ax.plot(df_major.SiO2, df_major.alcalis, label='All data', \
-                    marker=fmt['marker'], linestyle=fmt['linestyle'], ms=fmt['ms'])
-
-    elif isinstance(data, (list, tuple)) and len(data) == 2:
-        sio2 = np.array(data[0], dtype=float)
-        alcalis = np.array(data[1], dtype=float)
-        
-        # apply dropna
-        if opt['dropna']:
-            valid = ~(np.isnan(sio2) | np.isnan(alcalis))
-            sio2 = sio2[valid]
-            alcalis = alcalis[valid]
-
-        ax.plot(sio2, alcalis, label='All data', \
-                marker=fmt['marker'], linestyle=fmt['linestyle'], ms=fmt['ms'])
+    if scheme == "lemaitre":
+        _draw_lemaitre(ax, fmt["abbrev"])
     else:
-        if data is not None:
-            raise TypeError("Input data must be a pandas DataFrame or a sequence of two 1D numpy arrays: [SiO2, Na2O+K2O]")
+        _draw_cox(ax, parts["labels"], parts["alkalic_line"])
+    ax.set_title(fmt["title"])
 
-    if fmt['show']:
+    if fmt["show"]:
         plt.show()
     return ax
 
+
+def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
+        fmt: Optional[Dict[str, Any]] = None,
+        opt: Optional[Dict[str, Any]] = None,
+        ax: Optional[plt.Axes] = None) -> plt.Axes:
+    """
+    Plot samples on a TAS diagram (Na2O + K2O against SiO2).
+
+    Args:
+        data: DataFrame with the ten major oxides of getnames_major() as numeric
+            columns (wt%), or a sequence of two 1D arrays [SiO2, Na2O + K2O]. It
+            is not modified. Infinite values are treated as missing. If None,
+            only the diagram is drawn.
+        fmt: Overrides for 'title', 'abbrev' (see tas_diagram), 'groupby',
+            'marker', 'linestyle', 'ms', 'legend', 'grid' (False by default) and
+            'show' (True by default). It is not modified.
+        opt: Overrides for the data processing. It is not modified.
+            'scheme' ('lemaitre'): fields to draw, 'lemaitre', 'cox_volcanic' or
+                'cox_plutonic' (see tas_diagram).
+            'closure' (True): normalize the major oxides of a DataFrame to 100
+                wt%. Arrays are never normalized.
+            'dropna' (True): drop the samples of a DataFrame that lack any of the
+                ten major oxides, or the pairs of arrays that lack a value.
+        ax: Axes to draw on. A new figure is created if None.
+
+    Returns:
+        The Axes containing the plot. The axes of the Cox schemes are extended if
+        any sample falls outside. Those of 'lemaitre' are fixed (SiO2 = 40-78,
+        Na2O + K2O = 0-15 wt%).
+
+    Raises:
+        TypeError: If data is neither a DataFrame nor a two-item sequence.
+        ValueError: If a major oxide is missing, if fmt['groupby'] is one of the
+            axes, or if the scheme is unknown.
+    """
+    fmt_default = {"abbrev": False, "groupby": None, "marker": "o",
+                   "linestyle": "", "ms": 6, "legend": True, "grid": False,
+                   "show": True}
+    opt_default = {"closure": True, "dropna": True, "scheme": "lemaitre"}
+    fmt = {**fmt_default, **(fmt or {})}
+    opt = {**opt_default, **(opt or {})}
+
+    scheme = opt["scheme"]
+    _check_scheme(scheme)
+    groupby = fmt["groupby"]
+    if groupby in ("SiO2", _ALKALIS):
+        raise ValueError(f"fmt['groupby'] cannot be '{groupby}': it is an axis of "
+                         "the diagram. Use another column to group the samples.")
+
+    if data is None:
+        plot_data = None
+    elif isinstance(data, pd.DataFrame):
+        oxides = getnames_major()
+        missing = [col for col in oxides if col not in data.columns]
+        if missing:
+            raise ValueError(f"Required columns not found: {', '.join(missing)}")
+        major = _finite(data[oxides])
+        incomplete = major.isnull().any(axis=1)
+        if opt["closure"]:
+            major = closure(major, 100)
+        else:
+            print("Major elements have not been normalized (closed) to 100 wt% "
+                  "before plotting.")
+        plot_data = pd.DataFrame({"SiO2": major["SiO2"],
+                                  _ALKALIS: major["Na2O"] + major["K2O"]})
+        if incomplete.any() and opt["dropna"]:
+            # The rows are kept, as NaN, so that scatter still knows every group
+            plot_data = plot_data.mask(incomplete)
+            print(f"{incomplete.sum()} samples of a total of {len(data)} have been "
+                  "removed for having missing values.")
+        elif incomplete.any():
+            print(f"{incomplete.sum()} samples with missing values have been kept "
+                  "for plotting.")
+        if groupby is not None and groupby in data.columns:
+            plot_data[groupby] = data[groupby]
+            ungrouped = data[groupby].isnull().sum()
+            if ungrouped > 0:
+                print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
+                      "value and are not plotted.")
+    elif isinstance(data, (list, tuple)) and len(data) == 2:
+        plot_data = _finite(pd.DataFrame({
+            "SiO2": np.asarray(data[0], dtype=float),
+            _ALKALIS: np.asarray(data[1], dtype=float),
+        }))
+    else:
+        raise TypeError("data must be a DataFrame or a sequence [SiO2, Na2O + K2O]")
+
+    fmt_diagram = {key: fmt[key] for key in ("title", "abbrev") if key in fmt}
+    ax = tas_diagram(fmt=fmt_diagram, ax=ax, scheme=scheme)
+
+    if plot_data is not None:
+        # scatter writes its own title and axis labels. Its legend is not used
+        # because it changes the size of the axes.
+        xlabel, ylabel = ax.get_xlabel(), ax.get_ylabel()
+        scatter(plot_data, "SiO2", _ALKALIS,
+                fmt={**fmt, "title": ax.get_title(), "legend": False, "show": False},
+                opt={"dropna": opt["dropna"],
+                     "report": not isinstance(data, pd.DataFrame)}, ax=ax)
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel(ylabel)
+        if len(plot_data.columns) == 2:
+            # Without groups there is one line; name it for ax.legend()
+            ax.get_lines()[-1].set_label("All data")
+        elif fmt["legend"] and ax.get_legend_handles_labels()[0]:
+            ax.legend(bbox_to_anchor=(1.02, 1.05), loc="upper left")
+
+        # Only the samples drawn: with both values and, when grouping, with a group
+        points = plot_data.dropna()
+        if scheme != "lemaitre" and len(points) > 0:
+            ax.set_xlim(_widen(ax.get_xlim(), points["SiO2"].to_numpy()))
+            ax.set_ylim(_widen(ax.get_ylim(), points[_ALKALIS].to_numpy()))
+
+    if fmt["show"]:
+        plt.show()
+    return ax

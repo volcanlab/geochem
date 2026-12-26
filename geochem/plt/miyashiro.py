@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import _finite, _normalize_major, _widen
+from ._common import _finite, _normalize_major, _report_missing, _widen
 from .scatter import scatter
 
 # All points are (SiO2 in wt%, FeO*/MgO). Miyashiro (1974, p. 325) defines the
@@ -43,11 +43,7 @@ def _iron_magnesium_ratio(data: pd.DataFrame) -> pd.Series:
     """Return FeOT/MgO, as NaN where MgO is missing, zero or negative."""
     iron_magnesium = _finite(data[["FeOT", "MgO"]])
     mgo = iron_magnesium["MgO"]
-    not_positive = mgo <= 0
-    if not_positive.any():
-        print(f"{not_positive.sum()} samples out of {len(data)} have MgO <= 0 and "
-              f"are not plotted: {_RATIO} cannot be calculated.")
-    return iron_magnesium["FeOT"] / mgo.mask(not_positive)
+    return iron_magnesium["FeOT"] / mgo.mask(mgo <= 0)
 
 
 def miyashiro_diagram(fmt: Optional[Dict[str, Any]] = None,
@@ -140,11 +136,17 @@ def miyashiro(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         missing = [col for col in ("SiO2", "FeOT", "MgO") if col not in data.columns]
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
+        values = _finite(data[["SiO2"]])
+        values[_RATIO] = _iron_magnesium_ratio(data)
+        plot_data = values.copy()
         if opt["closure"]:
-            plot_data = _normalize_major(data, ["SiO2"])
-        else:
-            plot_data = _finite(data[["SiO2"]])
-        plot_data[_RATIO] = _iron_magnesium_ratio(data)
+            plot_data["SiO2"] = _normalize_major(data, ["SiO2"])["SiO2"]
+        not_positive = (_finite(data[["MgO"]])["MgO"] <= 0).sum()
+        note = ""
+        if not_positive > 0:
+            note = (f"Of these, {not_positive} samples out of {len(data)} have "
+                    f"MgO <= 0: {_RATIO} cannot be calculated.")
+        _report_missing(values, plot_data, opt["dropna"], note)
         if groupby is not None and groupby in data.columns:
             plot_data[groupby] = data[groupby]
             ungrouped = data[groupby].isnull().sum()
@@ -166,7 +168,8 @@ def miyashiro(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     # scatter writes its own title and axis labels
     scatter(plot_data, "SiO2", _RATIO,
             fmt={**fmt, "title": ax.get_title(), "show": False},
-            opt={"dropna": opt["dropna"]}, ax=ax)
+            opt={"dropna": opt["dropna"],
+                 "report": not isinstance(data, pd.DataFrame)}, ax=ax)
     _set_axis_labels(ax)
 
     # Only the samples drawn: with both values and, when grouping, with a group

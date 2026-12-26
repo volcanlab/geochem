@@ -22,7 +22,8 @@ lower-level workflow.
   - calculate `FeOT` from `FeO` and `Fe2O3`.
 - Closure normalization for DataFrames and NumPy arrays.
 - Matplotlib-based geochemical diagrams:
-  - TAS diagram;
+  - TAS diagram, with the fields of Le Maitre et al. (1989) or Cox et al. (1979),
+    the latter for volcanic or plutonic rocks;
   - AFM ternary diagram;
   - K2O-SiO2 diagram;
   - FeO*/MgO-SiO2 diagram (Miyashiro, 1974);
@@ -96,6 +97,9 @@ gc.preproc(df)
 
 gc.TAS(df, fmt={"groupby": "Source"})
 gc.AFM(df, fmt={"groupby": "Source"})
+
+# TAS fields of Cox et al. (1979): "cox_volcanic" or "cox_plutonic"
+gc.TAS(df, opt={"scheme": "cox_volcanic"})
 ```
 
 ## Data Model
@@ -163,12 +167,15 @@ gc.closure(arr, total=100)
 ## Documentation
 
 Tutorial notebooks live in `docs/`. They demonstrate loading data,
-preprocessing, TAS diagrams, AFM diagrams, K2O-SiO2 diagrams, FeO*/MgO-SiO2
-(Miyashiro) diagrams, spider diagrams, and custom plotting workflows. The
-notebooks are being revised to replace local `sys.path` hacks with normal package
-installation.
+preprocessing, TAS diagrams (Le Maitre and Cox), AFM diagrams, K2O-SiO2 diagrams,
+FeO*/MgO-SiO2 (Miyashiro) diagrams, spider diagrams, and custom plotting
+workflows. The notebooks are being revised to replace local `sys.path` hacks with
+normal package installation.
 
-Example datasets are also included in `docs/`.
+Example datasets are also included in `docs/`. `docs/plutonic_example.csv` is a
+selection from the compilation of Gard et al. (2019,
+[doi:10.5281/zenodo.3359791](https://doi.org/10.5281/zenodo.3359791)), distributed
+under CC BY 4.0.
 
 ## Package Structure
 

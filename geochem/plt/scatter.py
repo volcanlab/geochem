@@ -4,7 +4,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Dict, Any, Sequence
 
-from ._common import _group_colors
+from ._common import _group_colors, _missing_message
 
 def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y_col: str = 'Y', fmt: Optional[Dict[str, Any]] = None, opt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> plt.Axes:
     """
@@ -25,17 +25,20 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
                 'linestyle': '',
                 'ms': 6,          # Marker size
                 'show': True,     # Call plt.show() at the end
-                'legend': True    # Add a legend when using groupby
+                'legend': True,   # Add a legend when using groupby
+                'grid': True      # Draw a light grid
         opt (dict, optional): Dictionary to override default behavior/options.
             Defaults:
-                'dropna': True    # Drop rows with NaN in x_col or y_col
+                'dropna': True,   # Drop rows with NaN in x_col or y_col
+                'report': True    # Print how many rows have NaN in x_col or y_col.
+                                  # Use False if the caller already reports them.
         ax (matplotlib.axes.Axes, optional): An existing Axes object to plot on.
                                             If None, a new figure and axes are created.
 
     Returns:
         matplotlib.axes.Axes: The Axes object containing the plot.
     """
-    opt_default = {'dropna': True}
+    opt_default = {'dropna': True, 'report': True}
     opt = {**opt_default, **(opt or {})}
 
     fmt_default = {
@@ -45,15 +48,16 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
         'linestyle': '',
         'ms': 6,
         'show': True,
-        'legend': True
+        'legend': True,
+        'grid': True
     }
     fmt = {**fmt_default, **(fmt or {})}
 
     if ax is None:
-        fig, ax = plt.subplots()
-    else:
-        # Get the figure associated with the existing axes
-        fig = ax.get_figure()
+        _, ax = plt.subplots()
+    # Figure that contains ax, which may not be the active one. The second
+    # .figure goes from a subfigure to its parent, the one with tight_layout.
+    fig = ax.figure.figure
 
     if isinstance(data, pd.DataFrame):
         # Check if specified columns exist
@@ -84,9 +88,8 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
 
         if Nrows_nan > 0 and opt['dropna']:
             plot_data.dropna(subset=nan_check_cols, inplace=True)
-            print(f"{Nrows_nan} samples out of {Nrows_orig} removed due to missing values in '{x_col}' or '{y_col}'.")
-        elif Nrows_nan > 0:
-            print(f"Warning: {Nrows_nan} samples with missing values in '{x_col}' or '{y_col}' are being plotted (may cause errors or be ignored by plotting function).")
+        if Nrows_nan > 0 and opt['report']:
+            print(_missing_message(Nrows_nan, Nrows_orig, x_col, y_col, opt['dropna']))
 
         # Plotting logic
         if fmt['groupby'] is not None:
@@ -103,7 +106,7 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
                     # Place legend outside plot area if possible, adjust as needed
                     ax.legend(bbox_to_anchor=(1.02, 1.0), loc='upper left', borderaxespad=0.)
                     # Adjust layout to prevent legend overlap
-                    plt.tight_layout(rect=[0, 0, 0.85, 1]) # Adjust right boundary to make space for legend
+                    fig.tight_layout(rect=[0, 0, 0.85, 1]) # Adjust right boundary to make space for legend
             except Exception as e:
                  print(f"An error occurred during grouped plotting: {e}")
                  # Fallback or re-raise depending on desired robustness
@@ -117,7 +120,8 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
         ax.set_xlabel(x_col)
         ax.set_ylabel(y_col)
         ax.set_title(fmt['title'])
-        ax.grid(True, linestyle='--', alpha=0.6) # Add a light grid for better readability
+        if fmt['grid']:
+            ax.grid(True, linestyle='--', alpha=0.6) # Add a light grid for better readability
 
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         x_data = np.array(data[0], dtype=float)
@@ -133,7 +137,8 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
         ax.set_xlabel(x_col)
         ax.set_ylabel(y_col)
         ax.set_title(fmt['title'])
-        ax.grid(True, linestyle='--', alpha=0.6)
+        if fmt['grid']:
+            ax.grid(True, linestyle='--', alpha=0.6)
     else:
         raise TypeError("Input data must be a pandas DataFrame or a sequence of two 1D numpy arrays: [x_array, y_array]")
 

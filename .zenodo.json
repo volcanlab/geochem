@@ -1,0 +1,21 @@
+{
+  "title": "geochem",
+  "version": "0.8.0",
+  "description": "A Python package for exploration, description, and analysis of geochemical data.",
+  "creators": [
+    {
+      "name": "Palma, Jose Luis",
+      "affiliation": "Department of Earth Sciences, University of Concepción, Chile"
+    }
+  ],
+  "license": "mit",
+  "upload_type": "software",
+  "access_right": "open",
+  "keywords": [
+    "geochemistry",
+    "petrology",
+    "volcanology",
+    "CIPW norm",
+    "geochemical diagrams"
+  ]
+}

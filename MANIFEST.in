@@ -1,0 +1,4 @@
+include CHANGELOG.md CITATION.cff
+prune docs
+prune tests
+prune resources

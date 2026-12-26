@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+title: geochem
+type: software
+version: "0.8.0"
+authors:
+  - given-names: Jose Luis
+    family-names: Palma
+    email: jose@udec.cl
+    affiliation: "Department of Earth Sciences, University of Concepción, Chile"
+abstract: "A Python package for exploration, description, and analysis of geochemical data."
+repository-code: https://github.com/volcanlab/geochem
+license: MIT
+keywords:
+  - geochemistry
+  - petrology
+  - volcanology
+  - CIPW norm
+  - geochemical diagrams

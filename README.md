@@ -32,6 +32,8 @@ lower-level workflow.
   - Al-(Fe+Ti)-Mg cation plot (Jensen, 1976);
   - Shand diagram of alumina saturation (A/CNK-A/NK);
   - R1-R2 diagram (De la Roche et al., 1980) for volcanic or plutonic rocks;
+  - tectonic setting of granites (Pearce et al., 1984): Nb-Y, Ta-Yb, Rb-(Y+Nb) and
+    Rb-(Yb+Ta);
   - spider diagrams;
   - Harker diagrams;
   - generic scatter plots.
@@ -108,6 +110,9 @@ gc.TAS(df, opt={"scheme": "cox_volcanic"})
 
 # Any three components (left, top, right), with a factor for each one
 gc.ternary(df, ["Zr", "Sr", "Y"], opt={"factors": (1, 0.5, 3)})
+
+# Tectonic setting of granites: "Nb-Y", "Ta-Yb", "Rb-(Y+Nb)" or "Rb-(Yb+Ta)"
+gc.pearce_granite(df, "Rb-(Y+Nb)")
 ```
 
 ## Data Model
@@ -177,12 +182,13 @@ gc.closure(arr, total=100)
 Tutorial notebooks live in `docs/`. They demonstrate loading data,
 preprocessing, TAS diagrams (Le Maitre and Cox), AFM diagrams, generic ternary
 diagrams, K2O-SiO2 diagrams, FeO*/MgO-SiO2 (Miyashiro) diagrams, Jensen cation
-plots, Shand (A/CNK-A/NK) diagrams, R1-R2 (De la Roche) diagrams, spider
-diagrams, and custom plotting workflows. The notebooks are being revised to
-replace local `sys.path` hacks with normal package installation.
+plots, Shand (A/CNK-A/NK) diagrams, R1-R2 (De la Roche) diagrams, granite
+diagrams of Pearce et al. (1984), spider diagrams, and custom plotting workflows.
+The notebooks are being revised to replace local `sys.path` hacks with normal
+package installation.
 
-Example datasets are also included in `docs/`. `docs/plutonic_example.csv` is a
-selection from the compilation of Gard et al. (2019,
+Example datasets are also included in `docs/`. `docs/plutonic_example.csv` and
+`docs/granite_example.csv` are selections from the compilation of Gard et al. (2019,
 [doi:10.5281/zenodo.3359791](https://doi.org/10.5281/zenodo.3359791)), distributed
 under CC BY 4.0.
 

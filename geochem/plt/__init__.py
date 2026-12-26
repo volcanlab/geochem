@@ -19,6 +19,7 @@ from .pearce_granite import pearce_granite_diagram, pearce_granite
 from .winchester_floyd import winchester_floyd_diagram, winchester_floyd
 from .pearce_cann import pearce_cann_diagram, pearce_cann
 from .wood import wood_diagram, wood
+from .meschede import meschede_diagram, meschede
 from .adakite import la_yb_diagram, la_yb, sr_y_diagram, sr_y
 from .barker import barker_diagram, barker
 from .cmas import cmas_diagram, cmas

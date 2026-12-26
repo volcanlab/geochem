@@ -9,6 +9,9 @@ table before the corrections.
 The other tables of this folder (`adakite_example.csv`, `granite_example.csv`,
 `granite_hf_example.csv`, `plutonic_example.csv` and `taktip_basalt_example.csv`) were not
 changed. The [README](../README.md#documentation) and their notebooks describe them.
+`greenstone_example.csv` is described in the notebook
+[22 Jensen diagram](22%20Jensen%20diagram.ipynb). The licenses of all the tables, and the
+sources of the boundaries of the diagrams, are in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## `data_example.csv` and `datos_ejemplo.xlsx`
 
@@ -62,14 +65,36 @@ All of them follow Table 2 of Ruprecht et al. (2012).
 - **Not checked**: the 50 rows of `Higgins, 2015`, `Winslow,2018` and `Naranjo,2021` have
   **not** been compared with their sources.
 
+## GEOROC-derived examples
+
+`adakite_example.csv` (96 rows), `taktip_basalt_example.csv` (19 rows) and the
+27 GEOROC-derived rows of `basalt_example.csv` are distributed under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), following the
+current [GEOROC (Geochemistry of Rocks of the Oceans and Continents) terms](https://georoc.eu/georoc/cite.asp).
+Credit GEOROC, Gard, Hasterok and Halpin (2019), v1.1.0, and the original studies
+in `Reference` and `DOI`. `geochem` selected the rows and renamed columns; the
+basalt corrections are described below. Gard's own compilation is published
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); that does not
+replace the share-alike terms applied here to GEOROC-derived selections.
+
 ## `basalt_example.csv`
 
-95 basalts with a published tectonic setting, selected from the compilations of Gard et al.
-(2019) and Stracke et al. (2022), both under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The columns `Reference` and `DOI`
-identify the original study of each sample. The notebook
-[34 Pearce-Cann diagrams](34%20Pearce-Cann%20diagrams.ipynb) describes the selection and the
-columns.
+The teaching table has 95 basalts with a published tectonic setting. Treat its
+GEOROC-derived rows separately from the rest when redistributing:
+
+| Rows | How to identify them | Attribution and license |
+|---:|---|---|
+| 27 | All rows of Hickey-Vargas et al. (2016) and Saadat and Stern (2011), identified by `Reference` and a `Gard:` `SampleID` | GEOROC via Gard et al. (2019); CC BY-SA 4.0 |
+| 12 | Remaining `Gard:` IDs | Gard et al. (2019); CC BY 4.0 |
+| 56 | `GFZ:` IDs | Stracke et al. (2022); CC BY 4.0 |
+
+For Gard rows, DOI alone does not establish provenance: one DOI can occur both
+with and without the `georoc` tag. The 27 rows above were checked by matching
+local `SampleID` (without `Gard:`) to `sample_id` in Gard's v1.1.0 `sample.csv`,
+then joining on `ref_id` to `reference.csv` (`data_source = georoc`). The columns
+`Reference` and `DOI` attribute the original study of each sample. The notebook
+[34 Pearce-Cann diagrams](34%20Pearce-Cann%20diagrams.ipynb) describes the selection
+and columns.
 
 ### Corrections
 
@@ -85,6 +110,15 @@ An earlier version had 99 rows. Both errors come from the compilation of Gard et
 
 A comparison of the two versions shows no other differences. The previous version is in the
 Git history: `git show ec55f20:docs/basalt_example.csv` prints it.
+
+## `plutonic_example.csv`
+
+One row is shared by the GEOROC and untagged entries in Gard v1.1.0: sample
+`kg-30` (Dhuime et al., 2009, DOI `10.1093/petrology/egp010`). The two Gard sample
+IDs (`245274` and `961762`) have the same `major_id` (`393275`), so the row is
+conservatively distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+with attribution to GEOROC, Gard et al., and Dhuime et al. The other 69 rows are
+from Gard's [CC BY 4.0 compilation](https://doi.org/10.5281/zenodo.3359791).
 
 ## References
 

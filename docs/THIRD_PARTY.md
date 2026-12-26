@@ -1,0 +1,125 @@
+# Third-Party Sources
+
+The code of `geochem` is distributed under the [MIT License](../LICENSE). This document
+lists the published material used for the boundaries of the diagrams, the reference values
+and the example data, with the licenses that were found. It is a record of sources, not
+legal advice. The MIT License does not apply to the example data of `docs/`, which keep the
+terms given below. The package installed from PyPI does not include `docs/`.
+
+No source code of other programs is included. In particular, no code or coordinates of
+GCDkit (GPL), of the spreadsheets of K. Hollocher (Union College), or of Pingu are used in
+the current version. Some comments mention them only because the results were compared.
+
+## Boundaries Measured on Published Figures
+
+The original articles give these boundaries only as drawings. Their positions were measured
+for `geochem` on the figures of the next table. The figures themselves are not included.
+[digitize_boundaries.py](digitize_boundaries.py) has the measurements in pixels of the first
+six diagrams, and compares them with the corresponding boundaries in the package.
+
+For Altermann (1991) and Rollinson (1993), which are all rights reserved, and
+for figures without a verified open license, the author's basis for reuse is
+that only the numerical positions of scientific boundaries are used, with
+attribution, as scientific facts rather than expressive features of the figures.
+No source figure, graphical styling, or text is reproduced. For
+tables without a verified open license the same judgment applies to individual
+reported measurements and reference constants: only numeric values are reused,
+with citation, not the source tables' layout, captions, or text. This is the
+package author's judgment, not permission from the publishers or legal advice.
+
+| Diagram | Original | Figure measured | License of the source of the figure |
+|---|---|---|---|
+| (La/Yb)N-YbN | Martin (1986) | Jing et al. (2026, fig. 11a) | CC BY 4.0 |
+| Sr/Y-Y | Defant and Drummond (1990), Martin (1999) | Li et al. (2023, fig. 8A) | CC BY 4.0 |
+| Zr/TiO2-Nb/Y | Winchester and Floyd (1977) | Dusel-Bacon et al. (2007, fig. B4) | U.S. Geological Survey report (public domain in the U.S.) |
+| | | Altermann (1991, fig. 3A) | All rights reserved (Elsevier): only positions of lines were measured |
+| SiO2-Nb/Y | Winchester and Floyd (1977) | Kraus et al. (2013, fig. 18) | CC BY 4.0, according to the website of the journal |
+| | | Altermann (1991, fig. 2B) | As above |
+| SiO2-Zr/TiO2 | Winchester and Floyd (1977) | Altermann (1991, fig. 2A) | As above |
+| | | Bylina (2006, fig. 10B) | Open access; an explicit reuse license was not verified |
+| R1-R2 | De la Roche et al. (1980) | Rollinson (1993, fig. 3.10) | All rights reserved: only positions of lines were measured |
+| TAS of Cox et al. | Cox et al. (1979), Wilson (1989) | Rollinson (1993, fig. 3.3) | As above |
+| Q'(F')-ANOR | Streckeisen and Le Maitre (1979) | Rollinson (1993, fig. 3.9) | As above |
+| Hf-Rb-Ta (one curve) | Harris et al. (1986) | Rollinson (1993, fig. 5.27b) | As above |
+| Ti-V (part of the fields) | Shervais (1982) | Rollinson (1993, fig. 5.10) | As above |
+| Cr-Y | Pearce (1982) | Rollinson (1993) | As above |
+| Th-Hf-Ta (transitional zones) | Wood (1980) | Rollinson (1993) | As above |
+| Ti-Zr-Sr (one point) | Pearce and Cann (1973) | Rollinson (1993, fig. 5.3) | As above |
+
+## Boundaries and Values Listed in Publications
+
+The other diagrams use coordinates, equations or criteria that are printed in the
+publications, mainly Rickwood (1989), Rollinson (1993), Le Maitre et al. (1989) and the
+original articles. They are cited in the comments of each module of `geochem/plt/` and in
+its notebook. The reference values of `geochem/parameters.py` include published
+normalization values (Sun and McDonough, 1989) and oxide molecular weights
+calculated from the IUPAC atomic weights of Prohaska et al. (2022). The latter
+report is [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/);
+no table or text is reproduced. The few analyses used to check calculations in
+the notebooks are individual published numbers, with citation.
+
+The projection `"Ne-Di-Qz"` of `cmas` is calculated from the formulas of the minerals. The
+same projection exists in Pingu, a program of J. L. Palma (author of `geochem`) and
+J. Cortés.
+
+## Example Data
+
+| File in `docs/` | Source | License |
+|---|---|---|
+| `adakite_example.csv`, `taktip_basalt_example.csv` | GEOROC selections via Gard et al. (2019), v1.1.0; columns renamed | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| `basalt_example.csv` | 27 rows from GEOROC via Gard et al. (2019); 12 other Gard rows; 56 from Stracke et al. (2022) | CC BY-SA 4.0 for the 27 GEOROC rows; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for the other 68. See [DATA_SOURCES.md](DATA_SOURCES.md) for the row identifiers and changes |
+| `plutonic_example.csv` | 70 selections from Gard et al. (2019), v1.1.0; sample `kg-30` shares a Gard major-oxide record with a GEOROC entry | CC BY-SA 4.0 for `kg-30` as a conservative choice; CC BY 4.0 for the other 69. See [DATA_SOURCES.md](DATA_SOURCES.md#plutonic_examplecsv) |
+| `granite_example.csv`, `granite_hf_example.csv`, `greenstone_example.csv` | Selections from Gard et al. (2019), v1.1.0; columns renamed | See Gard's [CC BY 4.0 deposit](https://doi.org/10.5281/zenodo.3359791) |
+| `data_example.csv`, `datos_ejemplo.xlsx` | Analyses of five published studies of Andean volcanoes, transcribed in one table. See [DATA_SOURCES.md](DATA_SOURCES.md) | No open license was found for the original tables. The values are cited as published measurements |
+
+For the GEOROC-derived rows, cite [GEOROC (Geochemistry of Rocks of the Oceans and Continents)](https://georoc.eu/georoc/cite.asp)
+and Gard, Hasterok and Halpin (2019), v1.1.0. Applying CC BY-SA 4.0 to these
+selections is a conservative choice consistent with GEOROC's current terms;
+Gard's CC BY 4.0 license for its compilation is not a substitute for the terms
+of an upstream source. The columns `Reference` and `DOI` cite the original
+studies; include these citations when reusing the data. `greenstone_example.csv`
+has samples of Sappin et al. (2018).
+
+## References
+
+- Altermann, W. (1991). New Permo-Carboniferous geochemical data from central Thailand:
+  implication for a volcanic arc model. *Palaeogeography, Palaeoclimatology,
+  Palaeoecology*, 87, 191-210. doi:10.1016/0031-0182(91)90135-E
+- Bylina, P. (2006). Low-grade metamorphism of Permian mafic rocks from the Gorzów
+  Wielkopolski block (Fore Sudetic Monocline, NW Poland): age and mechanism. *Mineralogia
+  Polonica*, 37(1). doi:10.2478/v10002-007-0004-y
+- Dusel-Bacon, C., Aleinikoff, J. N., Premo, W. R., Paradis, S., and Lohr-Schmidt, I. (2007).
+  Tectonic setting and metallogenesis of volcanogenic massive sulfide deposits in the
+  Bonnifield Mining District, Northern Alaska Range. *U.S. Geological Survey Scientific
+  Investigations Report* 2007-5289-B.
+- Gard, M., Hasterok, D., and Halpin, J. A. (2019). Global whole-rock geochemical database
+  compilation. *Earth System Science Data*, 11, 1553-1566. Data, version 1.1.0:
+  doi:10.5281/zenodo.3359791
+- Jing, J., Liu, Q., Han, Y., Yao, J., Zhang, D., Sun, C., Zheng, J., and Zhao, G. (2026).
+  Discovery of 2.45 Ga trondhjemitic gneiss in Eastern Hebei, North China Craton: A
+  constraint on Precambrian crustal evolution. *EGUsphere* [preprint].
+  doi:10.5194/egusphere-2025-5595
+- Kraus, S., Kurbatov, A., and Yates, M. (2013). Geochemical signatures of tephras from
+  Quaternary Antarctic Peninsula volcanoes. *Andean Geology*, 40(1), 1-40.
+  doi:10.5027/andgeoV40n1-a01
+- Li, J., Wang, C., Song, M., Wang, C., Li, S., Liu, X., and Cui, Q. (2023). Petrogenesis of
+  the Laoshan Suite in the Jiaodong Peninsula (Eastern China): An oxidized low Ba-Sr
+  A1-type granite. *Minerals*, 13, 1012. doi:10.3390/min13081012
+- Liu, J., Liu, C., Deng, J., Luo, Z., He, G., and Liu, Q. (2023). Igneous records of
+  Mongolia-Okhotsk Ocean subduction: evidence from granitoids in the Greater Khingan
+  Mountains. *Minerals*, 13, 493. doi:10.3390/min13040493 (only to compare the adakite
+  fields; CC BY 4.0)
+- Prohaska, T., et al. (2022). Standard atomic weights of the elements 2021 (IUPAC
+  Technical Report). *Pure and Applied Chemistry*, 94, 573–600.
+  [doi:10.1515/pac-2019-0603](https://doi.org/10.1515/pac-2019-0603)
+- Rickwood, P. C. (1989). Boundary lines within petrologic diagrams which use oxides of major
+  and minor elements. *Lithos*, 22, 247-263.
+- Rollinson, H. R. (1993). *Using Geochemical Data: Evaluation, Presentation,
+  Interpretation*. Longman, 352 p.
+- Sappin, A.-A., Guilmette, C., Goutier, J., and Beaudoin, G. (2018). Geochemistry of
+  Mesoarchean felsic to ultramafic volcanic rocks of the Lac Guyer area, La Grande
+  Subprovince (Canada): evidence for plume-related magmatism in a rift setting.
+  *Precambrian Research*, 316, 83-102. doi:10.1016/j.precamres.2018.07.009
+- Stracke, A., Willig, M., Genske, F., Béguelin, P., and others (2022). Major and trace
+  element concentrations and Sr, Nd, Hf, Pb isotope ratios of global mid ocean ridge and
+  ocean island basalts. doi:10.5880/digis.e.2024.008

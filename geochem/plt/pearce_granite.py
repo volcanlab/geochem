@@ -16,7 +16,7 @@ from .scatter import scatter
 #     to Ta = 0.05, and the line to (100, 7) starts at (5, 1).
 #   Rb-(Yb+Ta): "6,200 to 50,200". In fig. 5.26b the line rises to Rb = 2000. The
 #     figure is only approximate: there, the line reaches Rb = 2000 at Yb + Ta = 35,
-#     and not at 50, the value also used by Pingu and GeoPyTool.
+#     and not at 50, the value of the caption.
 PEARCE_GRANITE_LINES = {
     "Nb-Y": (
         ((1, 2000), (50, 10)),

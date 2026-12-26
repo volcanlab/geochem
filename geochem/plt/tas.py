@@ -14,11 +14,11 @@ from .scatter import scatter
 # fig. 3.3 of Rollinson (1993, p. 52), which is the version adapted by Wilson
 # (1989) for plutonic rocks, and rounded to 0.1 wt%. The verticals, drawn at
 # 51.8-52.0, 54.9 and 62.9 wt% SiO2, were set to 52, 55 and 63. The volcanic scheme
-# uses the same boundaries. They were compared with two versions of the volcanic
-# diagram: PINGU r929 (cox.dat) and Massey (2011, British Columbia Geological
-# Survey Paper 2011-1, p. 152, fig. 2). The vertices in common differ by up to 0.6
-# wt% SiO2 and 0.3 wt% Na2O + K2O, except the bend that PINGU places at (56.2, 5.6)
-# and both figures at SiO2 = 55. Neither shows the complete outline.
+# uses the same boundaries. As a check, they were compared with two other versions of
+# the volcanic diagram: the program PINGU r929 and Massey (2011, British Columbia
+# Geological Survey Paper 2011-1, p. 152, fig. 2). The vertices in common differ by up
+# to 0.6 wt% SiO2 and 0.3 wt% Na2O + K2O, except the bend that PINGU places at (56.2,
+# 5.6) and both figures at SiO2 = 55. Neither shows the complete outline.
 
 # Limit of the classified area, clockwise from the lowest SiO2 (closed line)
 COX_OUTLINE = (

@@ -12,97 +12,85 @@ from .scatter import scatter
 
 # All points are (x, y): Nb/Y, Zr/TiO2 (both in ppm, that is, Zr / (10000 TiO2 wt%))
 # and SiO2 in wt%. Winchester and Floyd (1977) do not list coordinates, so these are
-# approximate: they were digitized from the figures by K. Hollocher (Union College,
-# winchester_floyd_1977.xlsx in https://muse.union.edu/hollochk/kurt-hollocher/
-# petrology/whole-rock-geochemical-discriminant-diagrams) and are rounded here to
-# three or four significant figures. Pingu has the same points with three decimals.
-# They were compared with other digitizations. The differences are:
-#   Zr/TiO2-Nb/Y, with GCDkit 6.3 (from NewPet): up to 0.03 log units.
-#   SiO2-Zr/TiO2, with GCDkit 6.3: up to 0.03 log units or 0.6 wt% SiO2. GCDkit has
-#     the base of comendite/pantellerite at 66 wt%, instead of 66.5.
-#   SiO2-Nb/Y, with fig. 18 of Kraus et al. (2013), Andean Geology 40, 1-40: up to
-#     0.03 log units or 0.6 wt% SiO2, where that figure keeps the original lines.
-# The open ends of some lines have different lengths in each source.
+# approximate. They were digitized here from figures of other articles that redraw the
+# diagrams (docs/THIRD_PARTY.md):
+#   Altermann (1991, figs. 2 and 3A): the subalkaline fields and the curves in the three
+#     diagrams. His figures do not show all the alkaline fields.
+#   Dusel-Bacon et al. (2007, fig. B4, U.S. Geological Survey, public domain): the rest
+#     of Zr/TiO2-Nb/Y, and the outer end of three lines.
+#   Kraus et al. (2013, fig. 18, CC BY 4.0): the rest of SiO2-Nb/Y.
+#   Bylina (2006, fig. 10B): only the outer ends of three lines of SiO2-Zr/TiO2.
+# The horizontal lines are at round values: the figures differ from them by up to 0.5
+# wt% SiO2. Where two figures have the same line, they differ by up to 0.04 log units
+# or 0.6 wt% SiO2, so this is the uncertainty of the boundaries.
 WINCHESTER_FLOYD_LINES = {
     "Zr/TiO2-Nb/Y": (
         # Top of the subalkaline and alkali basalts, and basanite/nephelinite -
         # trachyandesite
-        ((0.0288, 0.00465), (0.172, 0.00524), (0.181, 0.00531), (0.190, 0.00549),
-         (0.211, 0.00618), (0.234, 0.00701), (0.264, 0.00805), (0.287, 0.00890),
-         (0.344, 0.0109), (0.412, 0.0130), (0.494, 0.0151), (0.568, 0.0169),
-         (0.652, 0.0186), (0.735, 0.0200), (0.827, 0.0213), (0.932, 0.0225),
-         (1.05, 0.0232), (1.18, 0.0239), (1.33, 0.0240), (1.52, 0.0237),
-         (1.73, 0.0228), (1.98, 0.0213), (2.26, 0.0196), (2.58, 0.0176),
-         (2.94, 0.0156), (3.64, 0.0195), (4.32, 0.0244), (4.96, 0.0306),
-         (5.52, 0.0382)),
+        ((0.0264, 0.0050), (0.0491, 0.00466), (0.140, 0.00490), (0.183, 0.00497),
+         (0.211, 0.00551), (0.237, 0.00673), (0.260, 0.00790), (0.316, 0.0103),
+         (0.362, 0.0121), (0.420, 0.0138), (0.485, 0.0157), (0.650, 0.0190),
+         (0.851, 0.0218), (1.06, 0.0240), (1.19, 0.0244), (1.44, 0.0241),
+         (1.64, 0.0227), (2.83, 0.0161), (5.22, 0.0427)),
         # Andesite/basalt - andesite
-        ((0.0596, 0.0116), (0.0946, 0.0117), (0.150, 0.0119), (0.239, 0.0124),
-         (0.273, 0.0126), (0.332, 0.0131), (0.405, 0.0139), (0.494, 0.0151)),
+        ((0.0604, 0.0114), (0.110, 0.0117), (0.192, 0.0121), (0.239, 0.0126),
+         (0.315, 0.0133), (0.391, 0.0143), (0.485, 0.0157)),
         # Andesite - rhyodacite/dacite
-        ((0.0207, 0.0607), (0.311, 0.0269), (0.374, 0.0260), (0.450, 0.0257),
-         (0.542, 0.0258), (0.652, 0.0265)),
+        ((0.0217, 0.0646), (0.0598, 0.0443), (0.141, 0.0343), (0.349, 0.0262),
+         (0.390, 0.0259), (0.487, 0.0262), (0.650, 0.0276)),
         # Rhyodacite/dacite - rhyolite
-        ((0.196, 0.119), (0.688, 0.0846)),
+        ((0.190, 0.125), (0.660, 0.0850)),
         # Subalkaline - alkaline rocks
-        ((0.652, 0.00164), (0.652, 0.0693), (0.665, 0.0781), (0.688, 0.0846),
-         (0.951, 0.136)),
+        ((0.650, 0.00156), (0.650, 0.0567), (0.660, 0.0850), (0.920, 0.140)),
         # Rhyolite - comendite/pantellerite, and trachyandesite - trachyte
-        ((0.317, 0.704), (0.951, 0.136), (1.22, 0.0946), (5.52, 0.0382),
-         (10, 0.0395)),
+        ((0.330, 0.720), (0.440, 0.447), (0.920, 0.140), (1.17, 0.0984), (2.16, 0.0677),
+         (3.99, 0.0466), (5.22, 0.0427), (9.63, 0.0427)),
         # Comendite/pantellerite - trachyte and phonolite
-        ((1.22, 0.0946), (1.32, 0.113), (1.39, 0.137), (1.45, 0.167), (1.77, 1.37),
-         (1.52, 3.02)),
+        ((1.17, 0.0984), (1.84, 1.32), (1.57, 4.92)),
         # Trachyte - phonolite
-        ((1.77, 1.37), (1.98, 0.760), (2.07, 0.630), (2.22, 0.522), (2.45, 0.433),
-         (2.79, 0.359), (3.25, 0.298), (3.71, 0.261), (4.49, 0.224), (5.44, 0.196),
-         (6.59, 0.175), (7.99, 0.160), (9.67, 0.148)),
+        ((1.84, 1.32), (2.03, 0.592), (2.72, 0.355), (5.99, 0.189), (9.63, 0.141)),
         # Alkali basalt - basanite/nephelinite
-        ((2.87, 0.00429), (2.94, 0.0156)),
+        ((2.83, 0.00423), (2.83, 0.0161)),
     ),
     "SiO2-Nb/Y": (
         # Top of the basalts
-        ((0.0180, 53), (4.39, 53)),
+        ((0.0180, 53), (4.30, 53)),
         # Andesite and trachyandesite - more evolved rocks, and phonolite - basanite
-        ((0.0358, 63), (0.272, 63), (0.347, 62.95), (0.430, 62.85), (0.541, 62.7),
-         (0.702, 62.5), (1.64, 60), (2.14, 58.75), (2.50, 57.9), (3.10, 56.5),
-         (3.53, 55.4), (4.00, 54.2), (4.39, 53), (7.90, 51)),
+        ((0.0311, 63), (0.297, 63), (0.448, 62.8), (0.670, 62.6), (1.02, 61.4),
+         (1.62, 60), (1.86, 59.5), (2.19, 58.6), (2.72, 57.1), (3.32, 55.9),
+         (3.71, 54.8), (4.30, 53), (7.52, 50.7)),
         # Rhyodacite/dacite - rhyolite, and rhyolite - comendite/pantellerite
-        ((0.0811, 73), (0.750, 73), (0.855, 74.1), (0.943, 74.7), (1.06, 75.4),
-         (1.17, 75.9), (1.33, 76.5), (1.54, 77)),
+        ((0.0750, 73), (0.740, 73), (1.13, 75.6), (1.56, 76.9)),
         # Subalkaline - alkaline rocks
-        ((0.702, 45), (0.702, 62.5), (0.721, 66.5), (0.750, 73)),
+        ((0.670, 45.7), (0.670, 62.6), (0.710, 66.5), (0.740, 73)),
         # Trachyte - comendite/pantellerite
-        ((0.721, 66.5), (10.6, 66.5)),
+        ((0.710, 66.5), (10.3, 66.5)),
         # Phonolite - trachyte
-        ((1.64, 60), (10.6, 60)),
+        ((1.62, 60), (10.7, 60)),
         # Alkali basalt - basanite/nephelinite
-        ((1.35, 42), (1.64, 42.8), (2.03, 43.7), (2.43, 44.7), (2.77, 45.5),
-         (3.06, 46.5), (4.39, 53)),
+        ((1.33, 42.3), (2.61, 45.2), (2.90, 46.1), (3.26, 48.1), (4.30, 53)),
     ),
     "SiO2-Zr/TiO2": (
         # Top of the basalts and basanite
-        ((0.00207, 53), (0.0169, 53), (0.0214, 53.07), (0.0286, 53.15), (0.0319, 53),
-         (0.153, 48.5)),
+        ((0.00209, 53), (0.0163, 53), (0.0208, 53), (0.0310, 53), (0.148, 48.5)),
         # Andesite and trachyandesite - more evolved rocks
-        ((0.00545, 63), (0.0206, 63), (0.0266, 62.95), (0.0319, 62.8),
-         (0.0376, 62.5), (0.0390, 62.5), (0.0459, 62.3), (0.0547, 61.95),
-         (0.0629, 61.6), (0.0743, 61), (0.0835, 60.5), (0.0953, 59.9)),
+        ((0.00561, 63), (0.0199, 63), (0.0284, 62.9), (0.0370, 62.7), (0.0417, 62.5),
+         (0.0498, 62), (0.0612, 61.5), (0.0733, 60.9), (0.0922, 59.9)),
         # Rhyodacite/dacite - rhyolite
-        ((0.00994, 73), (0.246, 73)),
+        ((0.00982, 73), (0.247, 73)),
         # Andesite - trachyandesite
-        ((0.0143, 53), (0.0376, 62.5)),
+        ((0.0142, 53), (0.0370, 62.7)),
         # Rhyodacite/dacite and rhyolite - trachyte and comendite/pantellerite
-        ((0.0390, 62.5), (0.0794, 66.5), (0.246, 73), (0.658, 79)),
+        ((0.0370, 62.7), (0.0746, 66.5), (0.247, 73), (0.698, 79)),
         # Trachyte - comendite/pantellerite
-        ((0.0794, 66.5), (1.31, 66.5)),
+        ((0.0746, 66.5), (1.30, 66.5)),
         # Trachyandesite - phonolite, and phonolite - trachyte
-        ((0.0214, 53.07), (0.0254, 54.2), (0.0299, 55.2), (0.0348, 56),
-         (0.0424, 56.9), (0.0503, 57.6), (0.0587, 58.2), (0.0733, 59),
-         (0.0953, 59.9), (0.107, 60.1), (0.121, 60.2), (1.89, 62)),
+        ((0.0208, 53), (0.0266, 54.5), (0.0329, 55.6), (0.0403, 56.6), (0.0606, 58.2),
+         (0.0922, 59.9), (0.229, 60.5), (4.98, 62)),
         # Subalkaline basalt - alkali basalt
-        ((0.00859, 47.5), (0.0169, 53)),
+        ((0.00972, 48.4), (0.0163, 53)),
         # Alkali basalt - basanite/trachybasanite/nephelinite
-        ((0.00958, 44.5), (0.0319, 53)),
+        ((0.00875, 44), (0.0310, 53)),
     ),
 }
 
@@ -173,7 +161,7 @@ def winchester_floyd_diagram(kind: str, fmt: Optional[Dict[str, Any]] = None,
     alteration of volcanic rocks. Their axes are logarithmic. Zr/TiO2 has both terms
     in ppm: Zr (ppm) / (10000 TiO2 (wt%)). Other authors write it as
     'Zr/TiO2*0.0001'. The boundaries are approximate, since they were digitized from
-    the figures, and are drawn only between the digitized points.
+    figures that redraw the originals, and are drawn only between the digitized points.
 
     Args:
         kind: Diagram to draw, as 'y-x':

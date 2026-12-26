@@ -47,9 +47,9 @@ _MIN_GRANITIC = 80
 # Points (ANOR, y) of the boundaries of Streckeisen and Le Maitre (1979), redrawn by
 # Rollinson (1993, fig. 3.9, p. 60). y is Q' above zero and -F' below. The figure does
 # not list coordinates. The points measured on it agree within 1.2 with these lines,
-# which have round values at the ends. For Q', they are the same as in the template
-# QANOR.r of GCDkit and in fig. 1b of Whalen and Frost (2013). For F', all the lines
-# measured have the same slope, 2.5 of ANOR for 10 of F'.
+# which have round values at the ends. As a check, the lines of Q' were compared with
+# fig. 1b of Whalen and Frost (2013) and with GCDkit, and are the same. For F', all the
+# lines measured have the same slope, 2.5 of ANOR for 10 of F'.
 STRECKEISEN_LEMAITRE_LINES = (
     ((0, 20), (100, 20)),
     ((0, 5), (100, 5)),

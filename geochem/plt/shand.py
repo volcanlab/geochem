@@ -17,9 +17,8 @@ from ..utils import molar_proportions
 #                 for all the CaO (Shand, 1927, p. 127)
 #   peraluminous  A/CNK > 1: "alumina in molecular excess of the sum of potash,
 #                 soda, and lime" (Shand, 1927, p. 155)
-# Frost et al. (2001) define the fields in the same way, and the template Shand.r
-# of GCDkit draws the same lines. Shand also has a subaluminous group, but defined
-# by the minerals of the rock and not by a ratio.
+# Frost et al. (2001) define the fields in the same way. Shand also has a subaluminous
+# group, but defined by the minerals of the rock and not by a ratio.
 
 # The boundaries have no end: infinite values are drawn beyond the axes.
 SHAND_LINES = (

@@ -12,61 +12,61 @@ from ..parameters import getnames_major
 from ..utils import _TWO_CATIONS, molar_proportions
 
 # All points are (R1, R2). The boundaries are APPROXIMATE: no table of coordinates is
-# available to us. They were digitized from fig. 3.10 of Rollinson (1993, p. 62, after
-# De la Roche et al., 1980), in the clean copy of PINGU r929 (delaRoche.jpg), using
-# its axis ticks, and rounded to 5 units; they were also checked on the page of the
-# book. The volcanic names are those of delaRoche_volcanics.jpg, also in PINGU, which
-# has the same lines except the one between monzogranite and syenogranite: De la Roche
-# et al. proposed a single grid for both kinds of rocks. The digitization of GCDkit
-# 6.3.0 (LarocheVolc.r) is independent, and the lines in common differ by up to about
-# 40 units; it has neither R1R2_GRANITE_LINE nor the line between olivine basalt and
-# the field without a name. The figures start at R1 = 0, so the fields of strongly
-# undersaturated rocks (R1 < 0) are not included.
+# available to us. They were digitized on the page of Rollinson (1993, fig. 3.10, p. 62,
+# after De la Roche et al., 1980), using its axis ticks, and rounded to 5 units. The
+# dashes of the figure are within 5 units of these lines, but its ticks are not regular,
+# so the error of R1 can be up to 15 units. The volcanic names are those of the version
+# for volcanic rocks, which has the same lines except the one between monzogranite and
+# syenogranite: De la Roche et al. proposed a single grid for both kinds of rocks. As a
+# check, the independent digitization of GCDkit 6.3.0 differs by up to about 40 units in
+# the lines in common; it has neither R1R2_GRANITE_LINE nor the line between olivine
+# basalt and the field without a name. The figures start at R1 = 0, so the fields of
+# strongly undersaturated rocks (R1 < 0) are not included.
 R1R2_LINES = (
     # Lower limit of the classified area
-    ((165, 165), (920, 160), (1450, 155), (3010, 110)),
+    ((165, 170), (915, 165), (1445, 160), (3000, 105)),
     # Trachyte | quartz trachyte
-    ((920, 160), (995, 390), (1165, 845)),
+    ((915, 165), (990, 390), (1165, 850)),
     # Quartz trachyte, quartz latite and dacite | alkali rhyolite to rhyodacite
-    ((1450, 155), (1470, 235), (1495, 310), (1560, 415), (1590, 445), (1705, 560),
-     (1840, 655), (1985, 730), (2135, 785), (2375, 845), (2535, 875), (2700, 895)),
+    ((1445, 160), (1465, 235), (1495, 310), (1560, 415), (1590, 450), (1705, 565),
+     (1840, 660), (1985, 735), (2135, 790), (2375, 855), (2535, 885), (2700, 905)),
     # Trachyphonolite | trachyte
-    ((130, 195), (280, 445), (420, 645), (575, 835), (670, 920)),
+    ((130, 195), (285, 440), (425, 645), (575, 835), (670, 925)),
     # Phonolite to basanite | trachyphonolite to alkali basalt
-    ((0, 765), (255, 970), (320, 1020), (710, 1365), (990, 1630), (1445, 2075)),
+    ((0, 760), (255, 965), (325, 1020), (715, 1370), (990, 1635), (1440, 2080)),
     # Phonolite to dacite | phonotephrite to andesite
-    ((140, 1075), (320, 1020), (670, 920), (805, 885), (1010, 855), (1165, 845),
-     (1415, 840), (1540, 860), (1700, 880), (1855, 925), (2240, 1060), (2535, 1200)),
+    ((140, 1080), (325, 1020), (670, 925), (805, 895), (1010, 860), (1165, 850),
+     (1415, 845), (1545, 865), (1700, 885), (1855, 930), (2235, 1065), (2530, 1210)),
     # Phonotephrite to andesite | tephrite to basaltic andesite
-    ((480, 1485), (710, 1365), (995, 1255), (1160, 1215), (1410, 1180), (1635, 1195),
-     (1730, 1220), (1870, 1255), (2135, 1345), (2425, 1490)),
+    ((485, 1490), (715, 1370), (995, 1260), (1160, 1215), (1415, 1185), (1635, 1200),
+     (1730, 1225), (1870, 1260), (2130, 1350), (2425, 1495)),
     # Tephrite to basaltic andesite | basanite to olivine tholeiite
-    ((745, 1795), (990, 1630), (1130, 1565), (1275, 1520), (1490, 1490), (1690, 1490),
-     (1760, 1505), (1890, 1530), (2090, 1600), (2420, 1745)),
+    ((750, 1800), (990, 1635), (1130, 1565), (1270, 1520), (1495, 1490), (1690, 1495),
+     (1760, 1510), (1890, 1535), (2085, 1600), (2415, 1755)),
     # Upper limit of the classified area
-    ((1365, 2130), (1445, 2075), (1505, 2045), (1580, 2010), (1660, 1985),
-     (1820, 1970), (1980, 1970), (2105, 1985)),
+    ((1365, 2135), (1440, 2080), (1505, 2050), (1580, 2015), (1665, 1990),
+     (1820, 1975), (1980, 1975), (2100, 1990)),
     # Alkali basalt to quartz trachyte | olivine basalt to rhyolite
-    ((1730, 2055), (1660, 1985), (1530, 1860), (1370, 1675), (1275, 1520),
-     (1185, 1315), (1160, 1215), (1145, 1115), (1140, 955), (1155, 875), (1165, 845),
-     (1180, 800), (1265, 660), (1350, 575), (1450, 505), (1590, 445), (1680, 425),
-     (1880, 385), (2320, 330), (2725, 310), (3010, 305)),
+    ((1730, 2055), (1665, 1990), (1530, 1860), (1370, 1675), (1270, 1520),
+     (1180, 1320), (1160, 1215), (1140, 1115), (1140, 955), (1155, 875), (1165, 850),
+     (1180, 800), (1265, 665), (1355, 580), (1450, 510), (1590, 450), (1680, 430),
+     (1880, 390), (2320, 340), (2725, 315), (3000, 305)),
     # Lati-basalt to rhyolite | basaltic andesite to rhyodacite
-    ((1490, 1490), (1455, 1430), (1410, 1230), (1410, 1180), (1415, 1115),
-     (1435, 1030), (1510, 885), (1540, 860), (1595, 800), (1660, 750), (1765, 685),
-     (1840, 655), (1990, 600), (2110, 570), (2555, 510), (3000, 475)),
+    ((1495, 1490), (1455, 1425), (1415, 1235), (1415, 1185), (1420, 1115),
+     (1440, 1030), (1515, 890), (1545, 865), (1600, 805), (1665, 755), (1770, 695),
+     (1840, 660), (1990, 610), (2110, 580), (2555, 515), (3000, 475)),
     # Lati-andesite | andesite
-    ((1730, 1220), (1735, 1135), (1760, 1060), (1780, 1020), (1855, 925)),
+    ((1730, 1225), (1740, 1140), (1770, 1065), (1785, 1020), (1855, 930)),
     # Olivine basalt | field without a name
-    ((1760, 1505), (1830, 1650), (1895, 1750), (1990, 1870), (2105, 1985)),
+    ((1760, 1510), (1830, 1650), (1890, 1755), (1985, 1875), (2100, 1990)),
     # Field without a name | olivine tholeiite
-    ((1990, 1870), (1970, 1795), (1975, 1710), (1990, 1670), (2020, 1640),
-     (2090, 1600)),
+    ((1985, 1875), (1965, 1795), (1975, 1715), (1990, 1670), (2020, 1640),
+     (2085, 1600)),
 )
 
 # Monzogranite | syenogranite, only in the plutonic version. In the volcanic one,
 # both are the field of rhyolite.
-R1R2_GRANITE_LINE = ((1705, 560), (1810, 505), (2045, 455), (2410, 415), (3010, 380))
+R1R2_GRANITE_LINE = ((1705, 565), (1810, 515), (2045, 465), (2410, 425), (3000, 385))
 
 # Line of the feldspars, with the extent of the figures. It is exact and not
 # digitized: K-feldspar, albite and anorthite have R1 = R2. It is not a field
@@ -106,7 +106,7 @@ _PLUTONIC_LABELS = (
     (1310, 1770, 0, "Alkali\ngabbro"),
     (780, 480, 0, "Syenite"),
     (1270, 370, 0, "Quartz\nsyenite"),
-    (1430, 685, 0, "Quartz\nmonzonite"),
+    (1440, 685, 0, "Quartz\nmonzonite"),
     (1270, 1000, 0, "Monzo-\nnite"),
     (1310, 1350, 1, "Monzogabbro"),
     (1610, 1770, 0, "Olivine\ngabbro"),

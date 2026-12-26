@@ -10,37 +10,36 @@ from ._common import (_arrays_to_frame, _check_unique, _finite, _report_missing,
 from .scatter import scatter
 from ..parameters import getvalues_SM89
 
-# Closed fields, as (x, y). The original articles do not list coordinates, so all of
-# them are approximate, and the versions drawn by other authors differ.
-#   (La/Yb)N-YbN: fields of Martin (1986), with the coordinates of the diagram 'LaYb'
-#     of GCDkit 6.3 (Janousek et al., 2006), which uses the chondrite of Nakamura
-#     (1974). Pingu r929 has the same adakite field, within 0.3 of YbN and 2 of
-#     (La/Yb)N. The arc field is less certain: in Pingu its base is at 5, and not at
-#     2, and its right end at 15, and not at 10.
-#   Sr/Y-Y: fields of Defant and Drummond (1990) as redrawn by Martin (1999), with
-#     the coordinates of Pingu r929 (J. L. Palma and J. Cortes). They were compared
-#     with fig. 11A of Wang et al. (2021, American Journal of Science, 321, 680-707),
-#     after Martin (1999): the differences are about 0.5 ppm of Y or 7 of Sr/Y.
-# In the figures 'after Martin (1999)', the arc fields continue to the right of the
-# diagram. Here they are closed where the digitized points end.
+# Closed fields, as (x, y). The original articles give them only as figures, so all of
+# them are approximate, and the versions drawn by other authors differ. They were
+# digitized here from later figures with the license CC BY 4.0 (docs/THIRD_PARTY.md):
+#   (La/Yb)N-YbN: fields of Martin (1986), from fig. 11a of Jing et al. (2026). The
+#     error of the measurement is about 0.1 of YbN and 1 of (La/Yb)N. In fig. 12b of Liu
+#     et al. (2023), the adakite field differs by up to 0.2 of YbN, and the arc field
+#     has its left side at YbN = 4 and its upper left corner at (La/Yb)N = 32. Other
+#     authors draw the arc field from YbN = 6 to 25.
+#   Sr/Y-Y: fields of Defant and Drummond (1990) and Martin (1999), from fig. 8A of Li
+#     et al. (2023). The error of the measurement is about 0.1 ppm of Y and 1 of Sr/Y.
+# The figures leave open the top of the adakite field of Sr/Y-Y and the right end of its
+# arc field. Here they are closed where the lines end.
 ADAKITE_FIELDS = {
     "(La/Yb)N-YbN": {
-        "adakite": ((0.28, 150), (1.55, 150), (2.55, 70), (5.3, 40), (8.6, 25),
-                    (8.6, 5), (3, 5), (1, 15), (0.28, 35), (0.28, 150)),
-        "arc": ((4.5, 2), (4.5, 30), (20, 10), (20, 2), (4.5, 2)),
+        "adakite": ((0.2, 144), (1.5, 144), (2, 98), (2.3, 68), (3.4, 54), (4.7, 39.5),
+                    (6.5, 30.5), (8.4, 23), (8.4, 2.5), (2.9, 2.5), (0.9, 14),
+                    (0.2, 35), (0.2, 144)),
+        "arc": ((4.5, 2.5), (4.5, 26.5), (20.1, 8.5), (20.1, 2.5), (4.5, 2.5)),
     },
     "Sr/Y-Y": {
-        "adakite": ((1.2, 450), (4, 448), (5, 430), (6, 400), (8, 350), (9, 320),
-                    (11, 260), (12, 220), (13, 190), (14, 150), (15, 100), (15, 90),
-                    (14.9, 80), (14, 60), (13, 40), (11, 28), (10, 28), (8, 30),
-                    (7, 31), (5, 40), (4, 50), (3, 60), (2.2, 70), (1.8, 80),
-                    (1.2, 100), (1, 130), (1, 160), (0.8, 200), (0.7, 300), (1, 400),
-                    (1.2, 450)),
-        "arc": ((13, 60), (13.5, 70), (14, 78), (15, 80), (16, 80), (17, 80),
-                (18, 79), (19, 79), (20, 78), (24, 70), (31, 60), (38.8, 50),
-                (45, 40), (51, 30), (50.9, 9), (40, 8), (30, 7), (20, 8), (17, 10),
-                (16, 11), (15, 12), (14, 15), (13, 20), (12.6, 30), (12.6, 40),
-                (12.8, 50), (13, 60)),
+        "adakite": ((0.8, 457), (3.6, 457), (4.5, 435), (5.8, 409), (6.8, 382),
+                    (7.8, 356), (8.8, 326), (9.8, 295), (11.2, 255), (12.3, 214),
+                    (13.1, 184), (14.1, 153), (14.5, 131), (14.8, 113), (14.9, 93),
+                    (14.8, 77), (14.5, 61), (13.6, 43), (12.6, 33), (11.9, 28),
+                    (10.8, 24), (9.1, 23), (7.7, 27), (6.5, 31), (4.9, 38), (3.8, 46),
+                    (3.2, 52), (2.5, 62), (1.9, 77), (1.4, 89), (1.1, 102), (1.1, 116),
+                    (0.8, 185), (0.6, 222), (0.6, 334), (0.7, 404), (0.8, 457)),
+        "arc": ((12.4, 39), (12.7, 52), (13, 64), (14.1, 76), (14.9, 79), (20.6, 74),
+                (27.1, 65), (34.1, 55), (41, 44), (50, 28), (50, 2), (29.4, 2),
+                (15.6, 9), (13.5, 14), (12.8, 23), (12.4, 39)),
     },
 }
 
@@ -207,8 +206,8 @@ def la_yb_diagram(fmt: Optional[Dict[str, Any]] = None,
 
     One field has the adakites and the Archean TTG (tonalite, trondhjemite and
     granodiorite), and the other one the classical arc rocks. They overlap. The
-    boundaries are approximate: they have the coordinates of GCDkit 6.3 (Janousek et
-    al., 2006), and correspond to values normalized to the chondrite of Nakamura
+    boundaries are approximate: they were digitized from the version of Jing et al.
+    (2026). They are used here with values normalized to the chondrite of Nakamura
     (1974), La = 0.329 and Yb = 0.220 ppm.
 
     Args:
@@ -273,8 +272,8 @@ def sr_y_diagram(fmt: Optional[Dict[str, Any]] = None,
 
     One field has the adakites and the Archean TTG (tonalite, trondhjemite and
     granodiorite), and the other one the classical arc rocks. They overlap. The
-    boundaries are approximate: they were digitized from the version of Martin
-    (1999).
+    boundaries are approximate: they were digitized from the version of Li et al.
+    (2023), after Martin (1999).
 
     Args:
         fmt: Overrides for 'title' and 'show' (False by default). It is not

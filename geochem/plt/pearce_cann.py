@@ -21,7 +21,7 @@ from .trivar import ternary, triangle, triangle_boundary
 #     listed. (20, 16, 64) is approximate: it was measured on the scanned page, with
 #     an affine fit to the 11 listed points, which gives (20.10, 15.87, 64.03). A fit
 #     to the lines gives (20.8, 16.8, 62.5), so the error is about 1-2 %.
-#     K. Hollocher (Union College, pearce_cann_1973.xlsx) digitized it as (20, 18, 62).
+#     As a check, K. Hollocher (Union College) digitized it as (20, 18, 62).
 PEARCE_CANN_LINES = {
     "Ti-Zr-Y": (
         # Outline: points 1 to 10

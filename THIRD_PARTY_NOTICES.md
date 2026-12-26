@@ -1,0 +1,40 @@
+# Third-party notices
+
+The `geochem` code is licensed under the MIT License. The notices below identify
+sources of numerical geochemical boundaries and reference values; the MIT
+License does not change the terms of those sources. The example datasets are
+not included in the wheel or source distribution.
+
+## Approximate boundaries measured on figures
+
+| Boundaries | Source of the measurements | Source terms |
+|---|---|---|
+| (La/Yb)N–YbN (Martin, 1986) | Jing et al. (2026), fig. 11a, [doi:10.5194/egusphere-2025-5595](https://doi.org/10.5194/egusphere-2025-5595) | CC BY 4.0 |
+| Sr/Y–Y (Defant and Drummond, 1990; Martin, 1999) | Li et al. (2023), fig. 8A, [doi:10.3390/min13081012](https://doi.org/10.3390/min13081012) | CC BY 4.0 |
+| Winchester–Floyd (1977) | Dusel-Bacon et al. (2007), USGS Scientific Investigations Report 2007-5289-B, fig. B4 | Public domain in the U.S. |
+| Winchester–Floyd (1977) | Kraus et al. (2013), fig. 18, [doi:10.5027/andgeoV40n1-a01](https://doi.org/10.5027/andgeoV40n1-a01) | CC BY 4.0 (journal site) |
+| Winchester–Floyd (1977) | Bylina (2006), fig. 10B, [doi:10.2478/v10002-007-0004-y](https://doi.org/10.2478/v10002-007-0004-y) | Open access; an explicit license was not verified |
+| Winchester–Floyd (1977) | Altermann (1991), figs. 2A, 2B and 3A, [doi:10.1016/0031-0182(91)90135-E](https://doi.org/10.1016/0031-0182%2891%2990135-E) | All rights reserved |
+| R1–R2, Cox TAS, Q′(F′)–ANOR, and parts of Hf–Rb–Ta, Ti–V, Cr–Y, Th–Hf–Ta and Ti–Zr–Sr | Rollinson (1993), *Using Geochemical Data: Evaluation, Presentation, Interpretation*, Longman | All rights reserved |
+
+The CC BY entries use approximate numerical measurements, not the published
+figures. The other measured boundaries likewise reuse cited numerical positions
+only, not figures or text. This is the package author's judgment about reuse of
+scientific values, not publisher permission or legal advice.
+
+## Published boundaries and reference values
+
+Other boundary coordinates, equations and criteria are cited in the plotting
+modules, including Rickwood (1989, *Lithos* 22, 247–263), Rollinson (1993),
+Le Maitre et al. (1989), and the original articles. Reference values include
+Sun and McDonough (1989, *Geological Society, London, Special Publications* 42,
+313–345), Nakamura (1974, *Geochimica et Cosmochimica Acta* 38, 757–775),
+McDonough and Sun (1995, *Chemical Geology* 120, 223–253), and oxide molecular
+weights calculated from the IUPAC values of Prohaska et al. (2022,
+[doi:10.1515/pac-2019-0603](https://doi.org/10.1515/pac-2019-0603); report
+licensed CC BY-NC-ND 4.0; no table or text is reproduced). No open license is
+claimed for tables without a verified license; only cited numerical values are
+used.
+
+See [Third-Party Sources](https://github.com/volcanlab/geochem/blob/main/docs/THIRD_PARTY.md)
+for the detailed provenance and separate example-data terms.

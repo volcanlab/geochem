@@ -21,10 +21,11 @@ _GROSSULAR = (3, 0, 1, 3)
 # Vertices (left, top, right) of each projection, and units of the percentages.
 #   CS-MS-A: plane and wt% of O'Hara (1968), with the equations and the example of
 #     Rollinson (1993, p. 91-92, table 3.8) and the layout of his fig. 3.27 (p. 93).
-#   Ne-Di-Qz: projection of Pingu (Palma and Cortes, cmas_outfile.m and cmas.gp), in
-#     moles of oxides. Its matrix is the solution of the same mass balance with these
-#     vertices. Nepheline is CaAl2O4, because the equations convert its Na2O + Al2O3 +
-#     2 SiO2 to 2 CaO + 2 Al2O3.
+#   Ne-Di-Qz: the same mass balance with these vertices, in moles of oxides. The program
+#     Pingu (Palma and Cortes) has this projection too. The positions are the same in
+#     rocks without TiO2 and Fe2O3, which Pingu does not use.
+#     Nepheline is CaAl2O4, because the equations convert its Na2O + Al2O3 + 2 SiO2 to
+#     2 CaO + 2 Al2O3.
 # 'marks' has the minerals inside or on the sides of the triangle: name, composition,
 # offset of the name in points, and its alignment.
 # 'plane' has the name of the olivine - gabbro plane, its position as a fraction of the

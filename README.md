@@ -46,6 +46,9 @@ lower-level workflow.
   - CMAS projections from olivine (O'Hara, 1968), onto CS-MS-A or Ne-Di-Qz;
   - normative basalt tetrahedron Ne-Di-Ol-Qz (Yoder and Tilley, 1962), in 3D or as the
     three triangles of Thompson (1984), with the type of each basalt;
+  - normative Q-Ab-Or diagram (granite system), with the experimental minima of Tuttle
+    and Bowen (1958) and others;
+  - normative Q'(F')-ANOR classification (Streckeisen and Le Maitre, 1979);
   - spider diagrams, normalized to the C1 chondrite, primitive mantle, N-MORB or OIB
     of Sun and McDonough (1989);
   - Harker diagrams;
@@ -166,6 +169,12 @@ gc.cmas(df, "CS-MS-A", opt={"iron": "lemaitre_volcanic"})
 gc.yoder_tilley(df, "3D", opt={"iron": "lemaitre_volcanic"})
 types = gc.yoder_tilley_norm(df, opt={"iron": "lemaitre_volcanic"})["Type"]
 
+# Granite system Q-Ab-Or (wt%), only the rocks with more than 80 % of ab + or + Q
+gc.qz_ab_or(df, opt={"iron": "lemaitre_volcanic", "granitic": True})
+
+# Normative classification of Streckeisen and Le Maitre (1979): ANOR and Q' (or F')
+gc.streckeisen_lemaitre(df, opt={"iron": "lemaitre_volcanic"})
+
 # Spider diagram: norm is "chondrite", "mantle", "nmorb" or "oib"
 gc.spider(df, elements=gc.getnames_trace(), norm="oib")
 ```
@@ -242,7 +251,8 @@ diagrams of Pearce et al. (1984), diagrams of Winchester and Floyd (1977), basal
 diagrams of Pearce and Cann (1973), adakite diagrams ((La/Yb)N-YbN and Sr/Y-Y), spider
 diagrams (with a separate notebook for the OIB normalization), the CIPW norm, the
 normative An-Ab-Or diagram of Barker (1979), CMAS projections, the basalt tetrahedron of
-Yoder and Tilley (1962), and custom plotting workflows.
+Yoder and Tilley (1962), the normative Q-Ab-Or and Q'(F')-ANOR diagrams, and custom
+plotting workflows.
 The notebooks are being revised to replace local `sys.path` hacks with normal
 package installation.
 

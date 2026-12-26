@@ -22,6 +22,8 @@ from .adakite import la_yb_diagram, la_yb, sr_y_diagram, sr_y
 from .barker import barker_diagram, barker
 from .cmas import cmas_diagram, cmas
 from .yoder_tilley import yoder_tilley_diagram, yoder_tilley, yoder_tilley_norm
+from .qz_ab_or import qz_ab_or_diagram, qz_ab_or
+from .qz_ab_or import streckeisen_lemaitre_diagram, streckeisen_lemaitre
 
 #Import common utilities from the main path
 from ..utils import closure, calculate_FeOT, molar_proportions, cation_percent

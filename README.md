@@ -284,7 +284,7 @@ of ratios, `lemaitre_volcanic` or `lemaitre_plutonic`. Set
 |---|---|---|---|---|---|
 | Harker variation diagrams | `harker` | `x_col` (default SiO2, wt%), one panel per `y_cols` entry (default: other available major oxides, wt%) | `x_col` and selected `y_cols`; at least one y variable | Returns a figure; grouped plots use a shared legend (`legend_loc`, `legend_bbox_to_anchor`, `legend_ncol` in `fmt`). | [Harker](docs/12%20Harker%20diagram.ipynb) |
 | Generic X–Y scatter plot | `scatter` | `x_col`, `y_col` (defaults `X`, `Y`; units depend on the data) | `x_col`, `y_col` | `fmt['grid']` and `opt['report']` are on by default. | [Harker and scatter](docs/12%20Harker%20diagram.ipynb) |
-| Normalized spider plot (Sun and McDonough, 1989, reference values) | `spider` | Ordered `elements`; sample/reference on a log scale (dimensionless, with concentrations in matching units, typically ppm) | Selected `elements` with reference values; only usable columns are normalized | `norm`: `chondrite` (default), `mantle`, `nmorb`, `oib`. By default, ignores zero and negative values, omits empty elements and joins gaps with dashed lines; `opt['as_reported']=True` turns all of this off. See [the options](#spider-diagram-options). | [Spider](docs/14%20Spider%20diagram.ipynb), [OIB](docs/38%20OIB%20spider%20diagram.ipynb) |
+| Normalized spider plot (Sun and McDonough, 1989, reference values) | `spider` | Ordered `elements`; sample/reference on a log scale (dimensionless, with concentrations in matching units, typically ppm) | Selected `elements` with reference values; only usable columns are normalized | `norm`: `chondrite` (default), `mantle`, `nmorb`, `oib`. `fmt['mode']`: `samples` (default), `area` (minimum to maximum of each group) or `both`. By default, ignores zero and negative values, omits empty elements and joins gaps with dashed lines; `opt['as_reported']=True` turns all of this off. See [the options](#spider-diagram-options). | [Spider](docs/14%20Spider%20diagram.ipynb), [OIB](docs/38%20OIB%20spider%20diagram.ipynb) |
 | Spider plot of prepared values | `spiderplot` | Ordered `elements`; supplied values on a log scale (e.g., ppm or normalized ratios) | Selected `elements` to plot | No normalization. Same [options](#spider-diagram-options) as `spider`. Several calls can share an `ax`. | [Spider](docs/14%20Spider%20diagram.ipynb) |
 | Generic ternary | `ternary` | Three user-selected components in compatible units (e.g., all wt% or all ppm), closed to their sum | The three named `columns` | `opt['factors']` multiplies the vertices before closure (default `(1, 1, 1)`); `fmt['verts']` sets labels; `fmt['triangle']=False` overlays on existing axes. | [Ternary](docs/28%20Ternary%20diagram.ipynb) |
 | Empty ternary frame | `triangle` | Three user-labeled vertices | None (no sample data) | `fmt['verts']` defaults to `('X', 'Y', 'Z')`; `None` hides labels. | [Ternary](docs/28%20Ternary%20diagram.ipynb) |
@@ -294,9 +294,48 @@ of ratios, `lemaitre_volcanic` or `lemaitre_plutonic`. Set
 
 ### Spider Diagram Options
 
+`fmt['mode']` selects what `spider` and `spiderplot` draw:
+
+| `fmt['mode']` | What it draws |
+|---|---|
+| `'samples'` (default) | A line with markers for each sample. |
+| `'area'` | The area from the **minimum to the maximum** value of each element: one for each group of `fmt['groupby']`, or one for all the samples. |
+| `'both'` | The area with a light fill, and a thin line of a darker tone for each sample. |
+| `{'Quizapu': 'area'}` | A mode for some groups of `fmt['groupby']`. The groups that are not named use `'samples'`. It needs a DataFrame, and cannot be used with `fmt['fmt_plt']`. |
+
+The area is **not a statistical interval**: one anomalous sample makes it wider. Where no
+sample of the group has a value, the area continues paler and with dashed edges, or is left
+open, according to `bridge_gaps` and `max_gap`.
+
+```python
+gc.spider(df, elements, fmt={"mode": "area", "groupby": "Source"})
+gc.spider(df, elements, fmt={"mode": "both", "groupby": "Source"})
+gc.spider(df, elements, fmt={"mode": {"Quizapu": "area"}, "groupby": "Source"})
+```
+
+`fmt['colors']` is a dictionary with the colors of some groups of `fmt['groupby']`. The
+other groups keep the automatic color. Any color of Matplotlib is valid:
+
+- **One color**: the lines of `'samples'` have exactly that color. The fill of an area is
+  light, and its edges and the thin lines of `'both'` have a darker tone.
+- **`{'area': ..., 'line': ...}`**: one color for the area with its edges, and another one
+  for the lines of the samples. If one of them is missing, it is automatic.
+
+```python
+gc.spider(df, elements, fmt={
+    "groupby": "Source",
+    "mode": {"Quizapu": "area", "Mondaca": "both"},
+    "colors": {
+        "Quizapu": "gray",
+        "Hornitos": "tab:red",
+        "Mondaca": {"area": "gold", "line": "darkorange"},
+    },
+})
+```
+
 `spider` and `spiderplot` can adjust the data before plotting. They **print every
-adjustment that they make**, and a note under the axes explains the dashed lines and
-the hollow markers.
+adjustment that they make**, and a note under the axes explains the areas, the dashed lines
+and the hollow markers.
 
 Prepare the table with `gc.preproc(df)` first. These functions do not convert text: a
 value such as `<3` raises a `ValueError` that identifies it, and a column named `TiO2 `

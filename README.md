@@ -171,6 +171,9 @@ gc.streckeisen_lemaitre(df, opt={"iron": "lemaitre_volcanic"})
 
 # Spider diagram: norm is "chondrite", "mantle", "nmorb" or "oib"
 gc.spider(df, elements=gc.getnames_trace(), norm="oib")
+
+# The same, without any adjustment of the data (see "Spider Diagram Options")
+gc.spider(df, elements=gc.getnames_trace(), norm="oib", opt={"as_reported": True})
 ```
 
 See [Available Diagrams](#available-diagrams) for the full list, column
@@ -281,13 +284,46 @@ of ratios, `lemaitre_volcanic` or `lemaitre_plutonic`. Set
 |---|---|---|---|---|---|
 | Harker variation diagrams | `harker` | `x_col` (default SiO2, wt%), one panel per `y_cols` entry (default: other available major oxides, wt%) | `x_col` and selected `y_cols`; at least one y variable | Returns a figure; grouped plots use a shared legend (`legend_loc`, `legend_bbox_to_anchor`, `legend_ncol` in `fmt`). | [Harker](docs/12%20Harker%20diagram.ipynb) |
 | Generic X–Y scatter plot | `scatter` | `x_col`, `y_col` (defaults `X`, `Y`; units depend on the data) | `x_col`, `y_col` | `fmt['grid']` and `opt['report']` are on by default. | [Harker and scatter](docs/12%20Harker%20diagram.ipynb) |
-| Normalized spider plot (Sun and McDonough, 1989, reference values) | `spider` | Ordered `elements`; sample/reference on a log scale (dimensionless, with concentrations in matching units, typically ppm) | Selected `elements` with reference values; only usable columns are normalized | `norm`: `chondrite` (default), `mantle`, `nmorb`, `oib`; `opt['dropna']` defaults to `False`. | [Spider](docs/14%20Spider%20diagram.ipynb), [OIB](docs/38%20OIB%20spider%20diagram.ipynb) |
-| Spider plot of prepared values | `spiderplot` | Ordered `elements`; supplied values on a log scale (e.g., ppm or normalized ratios) | Selected `elements` to plot | No normalization; use `opt['dropna']=True` to require complete rows. | [Spider](docs/14%20Spider%20diagram.ipynb) |
+| Normalized spider plot (Sun and McDonough, 1989, reference values) | `spider` | Ordered `elements`; sample/reference on a log scale (dimensionless, with concentrations in matching units, typically ppm) | Selected `elements` with reference values; only usable columns are normalized | `norm`: `chondrite` (default), `mantle`, `nmorb`, `oib`. By default, ignores zero and negative values, omits empty elements and joins gaps with dashed lines; `opt['as_reported']=True` turns all of this off. See [the options](#spider-diagram-options). | [Spider](docs/14%20Spider%20diagram.ipynb), [OIB](docs/38%20OIB%20spider%20diagram.ipynb) |
+| Spider plot of prepared values | `spiderplot` | Ordered `elements`; supplied values on a log scale (e.g., ppm or normalized ratios) | Selected `elements` to plot | No normalization. Same [options](#spider-diagram-options) as `spider`. Several calls can share an `ax`. | [Spider](docs/14%20Spider%20diagram.ipynb) |
 | Generic ternary | `ternary` | Three user-selected components in compatible units (e.g., all wt% or all ppm), closed to their sum | The three named `columns` | `opt['factors']` multiplies the vertices before closure (default `(1, 1, 1)`); `fmt['verts']` sets labels; `fmt['triangle']=False` overlays on existing axes. | [Ternary](docs/28%20Ternary%20diagram.ipynb) |
 | Empty ternary frame | `triangle` | Three user-labeled vertices | None (no sample data) | `fmt['verts']` defaults to `('X', 'Y', 'Z')`; `None` hides labels. | [Ternary](docs/28%20Ternary%20diagram.ipynb) |
 | Points on a ternary plot | `tridata` | `x`, `y`, `z` in compatible units, plotted as proportions | None (three arrays) | Draws points without a frame; `fmt['fmt_str']` or `fmt['fmt_plt']` styles them. | [AFM](docs/10%20AFM%20diagram.ipynb) |
 | Ternary boundary lines | `triangle_boundary` | Triplets of vertex proportions in `points` (after any factors) | None (two or more triplets) | Repeat the first triplet to close a field; a new triangle is created if no `ax` is given. | [Ternary](docs/28%20Ternary%20diagram.ipynb) |
 | Ternary constant-component lines | `triangle_lineplot` | `icomp` selects the opposite vertex (0, 1 or 2); `perc` specifies fractions (0–1) | None (fractions or an array of fractions) | `dl` sets resolution; `returnline=True` returns coordinates instead of drawing. | [Ternary](docs/28%20Ternary%20diagram.ipynb) |
+
+### Spider Diagram Options
+
+`spider` and `spiderplot` can adjust the data before plotting. They **print every
+adjustment that they make**, and a note under the axes explains the dashed lines and
+the hollow markers.
+
+Prepare the table with `gc.preproc(df)` first. These functions do not convert text: a
+value such as `<3` raises a `ValueError` that identifies it, and a column named `TiO2 `
+(with a space) is not used. `preproc` replaces `<x` with `x/2`, half of the detection
+limit, and removes the spaces. The options below do not undo these changes.
+
+Each adjustment has its own key in `opt`:
+
+| Option | Default | What it does |
+|---|---|---|
+| `drop_nonpositive` | `True` | Takes zero and negative values as missing: a logarithmic axis cannot show them. |
+| `drop_empty` | `True` | Leaves out of the axis the elements without any valid value. Their neighbors become contiguous. |
+| `bridge_gaps` | `True` | Joins the values at both sides of a gap with a **dashed** line (dotted if the line of the user is not solid). Solid lines join only contiguous elements with a value. |
+| `calc_from_oxides` | `False` | Calculates K, Ti and P (ppm) from `K2O`, `TiO2` and `P2O5` (wt%), only where there is no valid measured value (a zero discarded by `drop_nonpositive` is not valid), and draws them with **hollow** markers. The factors are 8302, 5995 and 4364. These estimates can be unrealistic. In `spiderplot`, use it only with data in ppm. |
+| `dropna` | `False` | Plots only the samples with a value for every element left on the axis. |
+| `as_reported` | `False` | Turns off all the options above, even if they are given: the values of the table are plotted without changes, except the infinite ones. |
+| `report` | `True` | Prints what was done. |
+
+Infinite values are always taken as missing. `fmt['note']=False` removes the note under
+the axes, also that of a previous call on the same `ax`.
+
+```python
+elements = gc.getnames_trace()
+gc.spider(df, elements, opt={"as_reported": True})       # no adjustments
+gc.spider(df, elements, opt={"bridge_gaps": False})      # leave the gaps open
+gc.spider(df, elements, opt={"calc_from_oxides": True})  # estimate K, Ti and P
+```
 
 ## Data Model
 
@@ -359,15 +395,21 @@ See [Available Diagrams](#available-diagrams) for plotting tutorials.
 The notebooks are being revised to replace local `sys.path` hacks with normal
 package installation.
 
-Example datasets are also included in `docs/`. `docs/plutonic_example.csv`,
+Example datasets are also included in `docs/`. `docs/data_example.csv` and
+`docs/datos_ejemplo.xlsx` have the same table of Andean volcanic rocks. They were corrected
+in place according to Table 2 of Ruprecht et al. (2012,
+[doi:10.1093/petrology/egs002](https://doi.org/10.1093/petrology/egs002)): the trace elements
+of ten rows were one column to the left, and four values of U were missing.
+[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) lists the sources, the corrections and the rows
+that have not been checked. The previous versions are in the Git history. `docs/plutonic_example.csv`,
 `docs/granite_example.csv`, `docs/granite_hf_example.csv` and
 `docs/adakite_example.csv` are selections from the
 compilation of Gard et al. (2019,
 [doi:10.5281/zenodo.3359791](https://doi.org/10.5281/zenodo.3359791)), distributed
-under CC BY 4.0. `docs/basalt_example_v2.csv` has basalts from that compilation and from
+under CC BY 4.0. `docs/basalt_example.csv` has basalts from that compilation and from
 Stracke et al. (2022, [doi:10.5880/digis.e.2024.008](https://doi.org/10.5880/digis.e.2024.008)),
-also under CC BY 4.0. It corrects errors of `docs/basalt_example.csv`, described in the
-notebook of the Pearce and Cann diagrams. `docs/taktip_basalt_example.csv` is a separate
+also under CC BY 4.0. It was also corrected in place, as described in
+the same document. `docs/taktip_basalt_example.csv` is a separate
 CC BY 4.0 selection from Gard et al. (2019) with Afar rift and Columbia River flood
 basalts; see the TAKTIP notebook for sample selection and original study references.
 

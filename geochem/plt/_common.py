@@ -11,6 +11,9 @@ from ..utils import _to_float, closure
 # TiO2, MnO and P2O5 are minor: a sample can be normalized without them.
 _CLOSURE_REQUIRED = ("SiO2", "Al2O3", "FeOT", "MgO", "CaO", "Na2O", "K2O")
 
+# Ti (ppm) in 1 wt% of TiO2: 10000 * 47.90 / 79.90
+_TI_PPM = 5995
+
 
 def _group_colors(groups: pd.Series) -> Dict[Any, np.ndarray]:
     """
@@ -35,6 +38,23 @@ def _group_colors(groups: pd.Series) -> Dict[Any, np.ndarray]:
 def _finite(data: pd.DataFrame) -> pd.DataFrame:
     """Return a float copy of data, with infinite values as missing (NaN)."""
     return _to_float(data).replace([np.inf, -np.inf], np.nan)
+
+
+def _titanium_ppm(values: pd.DataFrame) -> pd.Series:
+    """
+    Return Ti in ppm from the columns 'Ti' (ppm), 'TiO2' (wt%) or both.
+
+    With both, TiO2 is used only in the samples without a positive Ti. The values must
+    be floats without infinite values, as _finite returns them.
+    """
+    if "TiO2" not in values.columns:
+        return values["Ti"]
+    converted = values["TiO2"] * _TI_PPM
+    if "Ti" in values.columns:
+        # The original Ti remains only if neither column has a valid value
+        converted = values["Ti"].where(values["Ti"] > 0,
+                                       converted.fillna(values["Ti"]))
+    return converted
 
 
 def _arrays_to_frame(names: Sequence[str], arrays: Sequence[Any]) -> pd.DataFrame:

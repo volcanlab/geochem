@@ -43,6 +43,7 @@ lower-level workflow.
   - tectonic setting of volcanic rocks (Wood, 1980): Th-Hf-Ta, or Th-Zr-Nb if there are
     no reliable analyses of Hf and Ta;
   - tectonic setting of basalts (Meschede, 1986): Zr/4-2Nb-Y;
+  - tectonic setting of basalts (Shervais, 1982): Ti-V;
   - adakites and classical arc rocks: (La/Yb)N-YbN (Martin, 1986) and Sr/Y-Y (Defant
     and Drummond, 1990);
   - normative An-Ab-Or diagram of granitoids (Barker, 1979, after O'Connor, 1965);
@@ -159,6 +160,9 @@ gc.wood(df, "Th-Hf-Ta")
 # Tectonic setting of basalts with Zr/4, 2Nb and Y
 gc.meschede(df)
 
+# Tectonic setting of basalts with Ti and V. Ti is taken from TiO2 if necessary
+gc.shervais(df)
+
 # Adakites. La and Yb are normalized to the chondrite of Nakamura (1974), as the
 # fields are; "SM89", "MS95" or a dictionary with other values can be used
 gc.la_yb(df, opt={"normalization": "N74"})
@@ -258,7 +262,8 @@ diagrams, K2O-SiO2 diagrams, FeO*/MgO-SiO2 (Miyashiro) diagrams, Jensen cation
 plots, Shand (A/CNK-A/NK) diagrams, R1-R2 (De la Roche) diagrams, granite
 diagrams of Pearce et al. (1984), diagrams of Winchester and Floyd (1977), basalt
 diagrams of Pearce and Cann (1973), the Th-Hf-Ta diagram of Wood (1980), the
-Zr-Nb-Y diagram of Meschede (1986), adakite diagrams ((La/Yb)N-YbN and Sr/Y-Y), spider
+Zr-Nb-Y diagram of Meschede (1986), the Ti-V diagram of Shervais (1982), adakite
+diagrams ((La/Yb)N-YbN and Sr/Y-Y), spider
 diagrams (with a separate notebook for the OIB normalization), the CIPW norm, the
 normative An-Ab-Or diagram of Barker (1979), CMAS projections, the basalt tetrahedron of
 Yoder and Tilley (1962), the normative Q-Ab-Or and Q'(F')-ANOR diagrams, and custom
@@ -270,7 +275,10 @@ Example datasets are also included in `docs/`. `docs/plutonic_example.csv`,
 `docs/granite_example.csv` and `docs/adakite_example.csv` are selections from the
 compilation of Gard et al. (2019,
 [doi:10.5281/zenodo.3359791](https://doi.org/10.5281/zenodo.3359791)), distributed
-under CC BY 4.0.
+under CC BY 4.0. `docs/basalt_example_v2.csv` has basalts from that compilation and from
+Stracke et al. (2022, [doi:10.5880/digis.e.2024.008](https://doi.org/10.5880/digis.e.2024.008)),
+also under CC BY 4.0. It corrects errors of `docs/basalt_example.csv`, described in the
+notebook of the Pearce and Cann diagrams.
 
 ## Package Structure
 

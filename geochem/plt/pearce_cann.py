@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
 from ._common import (_arrays_to_frame, _check_unique, _finite, _missing_message,
-                      _widen)
+                      _titanium_ppm, _widen)
 from .scatter import scatter
 from .trivar import ternary, triangle, triangle_boundary
 
@@ -87,9 +87,6 @@ _KINDS = {
 
 _SHARED_FIELD = "B: MORB, IAT or CAB"
 
-# Ti (ppm) in 1 wt% of TiO2: 10000 * 47.90 / 79.90
-_TI_PPM = 5995
-
 # CaO + MgO (wt%) of the basalts used by Pearce and Cann (1973)
 _BASALT_RANGE = (12, 20)
 
@@ -120,13 +117,7 @@ def _concentrations(data: pd.DataFrame, kind: str, groupby: Any) -> pd.DataFrame
     _check_unique(data, others + titanium + [groupby])
 
     values = _finite(data[others + titanium]).reset_index(drop=True)
-    if "TiO2" in titanium:
-        converted = values["TiO2"] * _TI_PPM
-        if "Ti" in titanium:
-            # The original Ti remains only if neither column has a valid value
-            converted = values["Ti"].where(values["Ti"] > 0,
-                                           converted.fillna(values["Ti"]))
-        values["Ti"] = converted
+    values["Ti"] = _titanium_ppm(values)
     return values[elements]
 
 

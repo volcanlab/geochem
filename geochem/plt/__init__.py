@@ -25,6 +25,7 @@ from .cabanis import cabanis_diagram, cabanis
 from .mullen import mullen_diagram, mullen
 from .cr_y import cr_y_diagram, cr_y
 from .harris import harris_diagram, harris
+from .tkp import tkp as tkp, tkp_diagram as tkp_diagram
 from .adakite import la_yb_diagram, la_yb, sr_y_diagram, sr_y
 from .barker import barker_diagram, barker
 from .cmas import cmas_diagram, cmas

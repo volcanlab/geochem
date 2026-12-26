@@ -50,6 +50,9 @@ lower-level workflow.
   - tectonic setting of basalts (Pearce, 1982): Cr-Y;
   - tectonic setting of granites, with two fields of collisional granites (Harris et
     al., 1986): Hf-Rb/30-Ta*3;
+  - oceanic vs. continental basalts (Pearce et al., 1975): TiO2-K2O-P2O5
+    (`tkp_diagram` and `tkp`); not recommended for altered, fractionated or alkaline
+    basalts;
   - adakites and classical arc rocks: (La/Yb)N-YbN (Martin, 1986) and Sr/Y-Y (Defant
     and Drummond, 1990);
   - normative An-Ab-Or diagram of granitoids (Barker, 1979, after O'Connor, 1965);
@@ -284,7 +287,8 @@ diagrams of Pearce and Cann (1973), the Th-Hf-Ta diagram of Wood (1980), the
 Zr-Nb-Y diagram of Meschede (1986), the Ti-V diagram of Shervais (1982), the
 La-Y-Nb diagram of Cabanis and Lecolle (1989), the MnO-TiO2-P2O5 diagram of
 Mullen (1983), the Cr-Y diagram of Pearce (1982), the
-Hf-Rb-Ta diagram of Harris et al. (1986), adakite
+Hf-Rb-Ta diagram of Harris et al. (1986), the
+[TiO2-K2O-P2O5 diagram of Pearce et al. (1975)](docs/64%20Pearce%20TiO2-K2O-P2O5%20diagram.ipynb), adakite
 diagrams ((La/Yb)N-YbN and Sr/Y-Y), spider
 diagrams (with a separate notebook for the OIB normalization), the CIPW norm, the
 normative An-Ab-Or diagram of Barker (1979), CMAS projections, the basalt tetrahedron of

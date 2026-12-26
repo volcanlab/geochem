@@ -9,6 +9,7 @@ from .trivar import convert_abc_to_xy, triangle, tridata, AFM, triangle_lineplot
 from .spider import spider, spider_norm, spiderplot
 from .scatter import scatter
 from .harker import harker
+from .k2o import k2o_diagram, K2O_SiO2
 
 #Import common utilities from the main path
 from ..utils import closure, calculate_FeOT

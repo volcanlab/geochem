@@ -2,8 +2,9 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import matplotlib.cm as cm
 from typing import Union, Optional, Dict, Any, Sequence
+
+from ._common import _group_colors
 
 def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y_col: str = 'Y', fmt: Optional[Dict[str, Any]] = None, opt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> plt.Axes:
     """
@@ -35,10 +36,7 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
         matplotlib.axes.Axes: The Axes object containing the plot.
     """
     opt_default = {'dropna': True}
-    if opt is None: opt = {}
-    for key in opt_default:
-        if key not in opt:
-            opt[key] = opt_default[key]
+    opt = {**opt_default, **(opt or {})}
 
     fmt_default = {
         'title': f"{y_col} vs {x_col}",
@@ -49,10 +47,7 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
         'show': True,
         'legend': True
     }
-    if fmt is None: fmt = {}
-    for key in fmt_default:
-        if key not in fmt:
-            fmt[key] = fmt_default[key]
+    fmt = {**fmt_default, **(fmt or {})}
 
     if ax is None:
         fig, ax = plt.subplots()
@@ -65,7 +60,9 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
         required_cols = [x_col, y_col]
         if fmt['groupby'] is not None:
             if fmt['groupby'] in data.columns:
-                required_cols.append(fmt['groupby'])
+                # Grouping by x_col or y_col must not duplicate the column
+                if fmt['groupby'] not in required_cols:
+                    required_cols.append(fmt['groupby'])
             else:
                 print(f"Warning: Grouping column '{fmt['groupby']}' not found. Plotting all data together.")
                 fmt['groupby'] = None # Reset groupby if column not found
@@ -93,16 +90,12 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
 
         # Plotting logic
         if fmt['groupby'] is not None:
-            unique_groups = plot_data[fmt['groupby']].unique()
-            try:
-                cmap = cm.get_cmap('tab10') if len(unique_groups) <= 10 else cm.get_cmap('viridis')
-            except AttributeError:
-                cmap = plt.colormaps['tab10'] if len(unique_groups) <= 10 else plt.colormaps['viridis']
-            colors = cmap(np.linspace(0, 1, len(unique_groups)))
+            # Use every group in data, not only those left after dropping samples
+            colors = _group_colors(data[fmt['groupby']])
 
             try:
-                for i, (name, group) in enumerate(plot_data.groupby(fmt['groupby'])):
-                    color = colors[i]
+                for name, group in plot_data.groupby(fmt['groupby']):
+                    color = colors[name]
                     ax.plot(group[x_col], group[y_col], label=name,
                             marker=fmt['marker'], linestyle=fmt['linestyle'], ms=fmt['ms'], color=color)
                 if fmt['legend']:

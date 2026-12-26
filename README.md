@@ -24,6 +24,7 @@ lower-level workflow.
 - Matplotlib-based geochemical diagrams:
   - TAS diagram;
   - AFM ternary diagram;
+  - K2O-SiO2 diagram;
   - spider diagrams;
   - Harker diagrams;
   - generic scatter plots.
@@ -43,6 +44,32 @@ If you are using conda, activate your environment first:
 ```bash
 conda activate my_env
 python -m pip install git+https://github.com/volcanlab/geochem.git
+```
+
+With [uv](https://docs.astral.sh/uv/), you can instead add `geochem` to your own
+project:
+
+```bash
+uv init        # only if the folder is not a uv project yet
+uv add git+https://github.com/volcanlab/geochem.git
+```
+
+## Development With uv
+
+To work on `geochem` itself, clone the repository and create its environment
+with uv:
+
+```bash
+git clone https://github.com/volcanlab/geochem.git
+cd geochem
+uv sync --extra dev
+```
+
+This installs the package in editable mode in `.venv/`. To open the tutorial
+notebooks:
+
+```bash
+uv run --with jupyter --with openpyxl jupyter lab
 ```
 
 ## Quick Start
@@ -135,9 +162,9 @@ gc.closure(arr, total=100)
 ## Documentation
 
 Tutorial notebooks live in `docs/`. They demonstrate loading data,
-preprocessing, TAS diagrams, AFM diagrams, spider diagrams, and custom plotting
-workflows. The notebooks are being revised to replace local `sys.path` hacks
-with normal package installation.
+preprocessing, TAS diagrams, AFM diagrams, K2O-SiO2 diagrams, spider diagrams,
+and custom plotting workflows. The notebooks are being revised to replace local
+`sys.path` hacks with normal package installation.
 
 Example datasets are also included in `docs/`.
 
@@ -151,7 +178,6 @@ geochem/
   plt/               Plotting functions and diagrams
   coda/              Compositional data analysis utilities
 docs/                Tutorial notebooks and example data
-tests/               Pytest test suite
 ```
 
 ## Author

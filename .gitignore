@@ -30,6 +30,16 @@ dist/
 venv/
 env/
 
+# uv
+uv.lock
+.python-version
+
 # Developer tools and reference material
 CLAUDE.md
+STYLE.md
+DIAGRAMAS.md
 pingu-r929/
+resources/
+
+# Local tests
+tests/

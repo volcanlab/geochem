@@ -13,6 +13,9 @@ lower-level workflow.
 
 ## Main Features
 
+**Looking for a diagram?** The [notebook index](docs/00%20Index.ipynb) lists every
+tutorial with a short description and an example of each plot.
+
 - Standard geochemical component lists for major oxides, trace elements, and
   rare earth elements.
 - Preprocessing helpers for common geochemical datasets:
@@ -430,7 +433,8 @@ gc.closure(arr, total=100)
 
 ## Documentation
 
-Tutorial notebooks live in `docs/`. Start with [loading data](docs/04%20load%20data.ipynb),
+Tutorial notebooks live in `docs/`. The [notebook index](docs/00%20Index.ipynb) shows
+all of them with example plots. Start with [loading data](docs/04%20load%20data.ipynb),
 [preprocessing](docs/06%20preprocessing.ipynb) or the [CIPW norm](docs/40%20CIPW%20norm.ipynb).
 See [Available Diagrams](#available-diagrams) for plotting tutorials.
 The notebooks are being revised to replace local `sys.path` hacks with normal

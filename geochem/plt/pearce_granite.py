@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence, Tuple
 
 from ._common import (_arrays_to_frame, _check_unique, _finite, _report_missing,
-                      _widen)
+                      _widen_log)
 from .scatter import scatter
 
 # All points are (x, y) in ppm, and the lines are straight on logarithmic axes. They
@@ -93,14 +93,6 @@ def _set_axis_labels(ax: plt.Axes, kind: str) -> None:
     x_name, y_name = _axis_names(kind)
     ax.set_xlabel(f"{x_name} (ppm)")
     ax.set_ylabel(f"{y_name} (ppm)")
-
-
-def _widen_log(limits: Sequence[float], values: np.ndarray) -> Tuple[float, float]:
-    """Do the same as _widen, with the margin measured on a logarithmic axis."""
-    if limits[0] <= values.min() and values.max() <= limits[1]:
-        return limits[0], limits[1]
-    low, high = _widen(np.log10(limits), np.log10(values))
-    return 10 ** low, 10 ** high
 
 
 def pearce_granite_diagram(kind: str, fmt: Optional[Dict[str, Any]] = None,

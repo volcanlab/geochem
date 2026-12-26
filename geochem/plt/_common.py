@@ -162,3 +162,11 @@ def _widen(limits: Sequence[float], values: np.ndarray) -> Tuple[float, float]:
     if values.max() > high:
         high = values.max() + margin
     return low, high
+
+
+def _widen_log(limits: Sequence[float], values: np.ndarray) -> Tuple[float, float]:
+    """Do the same as _widen, with the margin measured on a logarithmic axis."""
+    if limits[0] <= values.min() and values.max() <= limits[1]:
+        return limits[0], limits[1]
+    low, high = _widen(np.log10(limits), np.log10(values))
+    return 10 ** low, 10 ** high

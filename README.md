@@ -34,6 +34,8 @@ lower-level workflow.
   - R1-R2 diagram (De la Roche et al., 1980) for volcanic or plutonic rocks;
   - tectonic setting of granites (Pearce et al., 1984): Nb-Y, Ta-Yb, Rb-(Y+Nb) and
     Rb-(Yb+Ta);
+  - classification of altered volcanic rocks (Winchester and Floyd, 1977):
+    Zr/TiO2-Nb/Y, SiO2-Nb/Y and SiO2-Zr/TiO2;
   - spider diagrams;
   - Harker diagrams;
   - generic scatter plots.
@@ -113,6 +115,9 @@ gc.ternary(df, ["Zr", "Sr", "Y"], opt={"factors": (1, 0.5, 3)})
 
 # Tectonic setting of granites: "Nb-Y", "Ta-Yb", "Rb-(Y+Nb)" or "Rb-(Yb+Ta)"
 gc.pearce_granite(df, "Rb-(Y+Nb)")
+
+# Altered volcanic rocks: "Zr/TiO2-Nb/Y", "SiO2-Nb/Y" or "SiO2-Zr/TiO2"
+gc.winchester_floyd(df, "Zr/TiO2-Nb/Y")
 ```
 
 ## Data Model
@@ -183,7 +188,8 @@ Tutorial notebooks live in `docs/`. They demonstrate loading data,
 preprocessing, TAS diagrams (Le Maitre and Cox), AFM diagrams, generic ternary
 diagrams, K2O-SiO2 diagrams, FeO*/MgO-SiO2 (Miyashiro) diagrams, Jensen cation
 plots, Shand (A/CNK-A/NK) diagrams, R1-R2 (De la Roche) diagrams, granite
-diagrams of Pearce et al. (1984), spider diagrams, and custom plotting workflows.
+diagrams of Pearce et al. (1984), diagrams of Winchester and Floyd (1977), spider
+diagrams, and custom plotting workflows.
 The notebooks are being revised to replace local `sys.path` hacks with normal
 package installation.
 

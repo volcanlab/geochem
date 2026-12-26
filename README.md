@@ -40,7 +40,8 @@ lower-level workflow.
     Ti-Zr;
   - adakites and classical arc rocks: (La/Yb)N-YbN (Martin, 1986) and Sr/Y-Y (Defant
     and Drummond, 1990);
-  - spider diagrams;
+  - spider diagrams, normalized to the C1 chondrite, primitive mantle, N-MORB or OIB
+    of Sun and McDonough (1989);
   - Harker diagrams;
   - generic scatter plots.
 - Low-level plotting helpers for building customized figures.
@@ -131,6 +132,9 @@ gc.pearce_cann(df, "Ti-Zr-Y", opt={"basalt_range": True})
 # fields are; "SM89", "MS95" or a dictionary with other values can be used
 gc.la_yb(df, opt={"normalization": "N74"})
 gc.sr_y(df)
+
+# Spider diagram: norm is "chondrite", "mantle", "nmorb" or "oib"
+gc.spider(df, elements=gc.getnames_trace(), norm="oib")
 ```
 
 ## Data Model
@@ -203,7 +207,8 @@ diagrams, K2O-SiO2 diagrams, FeO*/MgO-SiO2 (Miyashiro) diagrams, Jensen cation
 plots, Shand (A/CNK-A/NK) diagrams, R1-R2 (De la Roche) diagrams, granite
 diagrams of Pearce et al. (1984), diagrams of Winchester and Floyd (1977), basalt
 diagrams of Pearce and Cann (1973), adakite diagrams ((La/Yb)N-YbN and Sr/Y-Y), spider
-diagrams, and custom plotting workflows.
+diagrams (with a separate notebook for the OIB normalization), and custom plotting
+workflows.
 The notebooks are being revised to replace local `sys.path` hacks with normal
 package installation.
 

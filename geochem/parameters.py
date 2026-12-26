@@ -60,6 +60,7 @@ def getvalues_SM89(source='chondrite'):
     source = "chondrite" -> C1 chondrite
     source = "mantle"    -> Primtive Mantle
     source = "nmorb"     -> N-type MORB
+    source = "oib"       -> Average ocean island basalt (alkali basalt)
 
     Returns a dictionary with the values for the selected source.
     The values are in ppm.
@@ -96,6 +97,17 @@ def getvalues_SM89(source='chondrite'):
                 'Ti': 7600,  'Gd': 3.680, 'Tb': 0.670, 'Dy': 4.550,'Li':4.3,\
                 'Y':  28,    'Ho': 1.01,  'Er': 2.97,  'Tm': 0.456,'Yb':3.05,\
                 'Lu': 0.455 \
+                }
+    elif source == 'oib':
+        values = {'Source': 'Ocean island basalt',\
+                'Cs': 0.387, 'Tl': 0.077, 'Rb': 31.0,  'Ba': 350,  'W': 0.560,\
+                'Th': 4.00,  'U':  1.02,  'Nb': 48.0,  'Ta': 2.70, 'K': 12000,\
+                'La': 37.0,  'Ce': 80.0,  'Pb': 3.20,  'Pr': 9.70, 'Mo':2.40,\
+                'Sr': 660,   'P':  2700 , 'Nd': 38.5,  'F':  1150, 'Sm':10.0,\
+                'Zr': 280,   'Hf': 7.80 , 'Eu': 3.00,  'Sn': 2.7,  'Sb':0.03,\
+                'Ti': 17200, 'Gd': 7.620, 'Tb': 1.050, 'Dy': 5.600,'Li':5.6,\
+                'Y':  29,    'Ho': 1.06,  'Er': 2.62,  'Tm': 0.350,'Yb':2.16,\
+                'Lu': 0.300 \
                 }
     else:
         values ={}

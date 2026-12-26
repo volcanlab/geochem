@@ -200,6 +200,7 @@ def spider(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = None, no
         "chondrite" -> C1 chondrite
         "mantle"    -> Primtive Mantle
         "nmorb"     -> N-type MORB
+        "oib"       -> Average ocean island basalt (alkali basalt)
     """
     if elements is None:
         raise ValueError("elements must be provided")
@@ -223,6 +224,8 @@ def spider(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = None, no
             normalization = 'Primitive Mantle'
         elif norm == 'nmorb':
             normalization = 'N-MORB'
+        elif norm == 'oib':
+            normalization = 'OIB'
         else:
             normalization = norm
 

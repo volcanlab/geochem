@@ -44,6 +44,7 @@ lower-level workflow.
     no reliable analyses of Hf and Ta;
   - tectonic setting of basalts (Meschede, 1986): Zr/4-2Nb-Y;
   - tectonic setting of basalts (Shervais, 1982): Ti-V;
+  - tectonic setting of basalts (Cabanis and Lecolle, 1989): La/10-Y/15-Nb/8;
   - adakites and classical arc rocks: (La/Yb)N-YbN (Martin, 1986) and Sr/Y-Y (Defant
     and Drummond, 1990);
   - normative An-Ab-Or diagram of granitoids (Barker, 1979, after O'Connor, 1965);
@@ -163,6 +164,9 @@ gc.meschede(df)
 # Tectonic setting of basalts with Ti and V. Ti is taken from TiO2 if necessary
 gc.shervais(df)
 
+# Tectonic setting of basalts with La/10, Y/15 and Nb/8
+gc.cabanis(df)
+
 # Adakites. La and Yb are normalized to the chondrite of Nakamura (1974), as the
 # fields are; "SM89", "MS95" or a dictionary with other values can be used
 gc.la_yb(df, opt={"normalization": "N74"})
@@ -262,7 +266,8 @@ diagrams, K2O-SiO2 diagrams, FeO*/MgO-SiO2 (Miyashiro) diagrams, Jensen cation
 plots, Shand (A/CNK-A/NK) diagrams, R1-R2 (De la Roche) diagrams, granite
 diagrams of Pearce et al. (1984), diagrams of Winchester and Floyd (1977), basalt
 diagrams of Pearce and Cann (1973), the Th-Hf-Ta diagram of Wood (1980), the
-Zr-Nb-Y diagram of Meschede (1986), the Ti-V diagram of Shervais (1982), adakite
+Zr-Nb-Y diagram of Meschede (1986), the Ti-V diagram of Shervais (1982), the
+La-Y-Nb diagram of Cabanis and Lecolle (1989), adakite
 diagrams ((La/Yb)N-YbN and Sr/Y-Y), spider
 diagrams (with a separate notebook for the OIB normalization), the CIPW norm, the
 normative An-Ab-Or diagram of Barker (1979), CMAS projections, the basalt tetrahedron of

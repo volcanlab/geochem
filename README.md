@@ -47,6 +47,7 @@ lower-level workflow.
   - tectonic setting of basalts (Cabanis and Lecolle, 1989): La/10-Y/15-Nb/8;
   - tectonic setting of basalts and basaltic andesites (Mullen, 1983):
     MnO*10-TiO2-P2O5*10;
+  - tectonic setting of basalts (Pearce, 1982): Cr-Y;
   - adakites and classical arc rocks: (La/Yb)N-YbN (Martin, 1986) and Sr/Y-Y (Defant
     and Drummond, 1990);
   - normative An-Ab-Or diagram of granitoids (Barker, 1979, after O'Connor, 1965);
@@ -173,6 +174,9 @@ gc.cabanis(df)
 # and P2O5*10
 gc.mullen(df)
 
+# Tectonic setting of basalts with Cr and Y
+gc.cr_y(df)
+
 # Adakites. La and Yb are normalized to the chondrite of Nakamura (1974), as the
 # fields are; "SM89", "MS95" or a dictionary with other values can be used
 gc.la_yb(df, opt={"normalization": "N74"})
@@ -274,7 +278,7 @@ diagrams of Pearce et al. (1984), diagrams of Winchester and Floyd (1977), basal
 diagrams of Pearce and Cann (1973), the Th-Hf-Ta diagram of Wood (1980), the
 Zr-Nb-Y diagram of Meschede (1986), the Ti-V diagram of Shervais (1982), the
 La-Y-Nb diagram of Cabanis and Lecolle (1989), the MnO-TiO2-P2O5 diagram of
-Mullen (1983), adakite
+Mullen (1983), the Cr-Y diagram of Pearce (1982), adakite
 diagrams ((La/Yb)N-YbN and Sr/Y-Y), spider
 diagrams (with a separate notebook for the OIB normalization), the CIPW norm, the
 normative An-Ab-Or diagram of Barker (1979), CMAS projections, the basalt tetrahedron of

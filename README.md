@@ -24,51 +24,7 @@ lower-level workflow.
 - Molar proportions and cation percentages from oxides in wt%.
 - CIPW norm in wt% or cation %, with several options to divide total iron into FeO
   and Fe2O3 (a fixed ratio, or the equations of Le Maitre, 1976).
-- Matplotlib-based geochemical diagrams:
-  - TAS diagram, with the fields of Le Maitre et al. (1989) or Cox et al. (1979),
-    the latter for volcanic or plutonic rocks;
-  - AFM ternary diagram;
-  - generic ternary diagram of any three components, with optional factors;
-  - K2O-SiO2 diagram;
-  - FeO*/MgO-SiO2 diagram (Miyashiro, 1974);
-  - Al-(Fe+Ti)-Mg cation plot (Jensen, 1976);
-  - Shand diagram of alumina saturation (A/CNK-A/NK);
-  - R1-R2 diagram (De la Roche et al., 1980) for volcanic or plutonic rocks;
-  - tectonic setting of granites (Pearce et al., 1984): Nb-Y, Ta-Yb, Rb-(Y+Nb) and
-    Rb-(Yb+Ta);
-  - classification of altered volcanic rocks (Winchester and Floyd, 1977):
-    Zr/TiO2-Nb/Y, SiO2-Nb/Y and SiO2-Zr/TiO2;
-  - tectonic setting of basalts (Pearce and Cann, 1973): Ti-Zr-Y, Ti-Zr-Sr and
-    Ti-Zr;
-  - tectonic setting of volcanic rocks (Wood, 1980): Th-Hf-Ta, or Th-Zr-Nb if there are
-    no reliable analyses of Hf and Ta;
-  - tectonic setting of basalts (Meschede, 1986): Zr/4-2Nb-Y;
-  - tectonic setting of basalts (Shervais, 1982): Ti-V;
-  - tectonic setting of basalts (Cabanis and Lecolle, 1989): La/10-Y/15-Nb/8;
-  - tectonic setting of basalts and basaltic andesites (Mullen, 1983):
-    MnO*10-TiO2-P2O5*10;
-  - tectonic setting of basalts (Pearce, 1982): Cr-Y;
-  - tectonic setting of granites, with two fields of collisional granites (Harris et
-    al., 1986): Hf-Rb/30-Ta*3;
-  - oceanic vs. continental basalts (Pearce et al., 1975): TiO2-K2O-P2O5
-    (`tkp_diagram` and `tkp`); not recommended for altered, fractionated or alkaline
-    basalts;
-  - continental rift vs. plateau volcanic rocks (Chandrasekharam and Parthasarthy,
-    1978; Rickwood, 1989, fig. 7): TAKTIP, K2O/(Na2O+K2O) vs. TiO2/P2O5
-    (`taktip_diagram` and `taktip`);
-  - adakites and classical arc rocks: (La/Yb)N-YbN (Martin, 1986) and Sr/Y-Y (Defant
-    and Drummond, 1990);
-  - normative An-Ab-Or diagram of granitoids (Barker, 1979, after O'Connor, 1965);
-  - CMAS projections from olivine (O'Hara, 1968), onto CS-MS-A or Ne-Di-Qz;
-  - normative basalt tetrahedron Ne-Di-Ol-Qz (Yoder and Tilley, 1962), in 3D or as the
-    three triangles of Thompson (1984), with the type of each basalt;
-  - normative Q-Ab-Or diagram (granite system), with the experimental minima of Tuttle
-    and Bowen (1958) and others;
-  - normative Q'(F')-ANOR classification (Streckeisen and Le Maitre, 1979);
-  - spider diagrams, normalized to the C1 chondrite, primitive mantle, N-MORB or OIB
-    of Sun and McDonough (1989);
-  - Harker diagrams;
-  - generic scatter plots.
+- [Matplotlib-based geochemical diagrams](#available-diagrams).
 - Low-level plotting helpers for building customized figures.
 - Compositional data analysis utilities in `geochem.coda`.
 
@@ -217,6 +173,122 @@ gc.streckeisen_lemaitre(df, opt={"iron": "lemaitre_volcanic"})
 gc.spider(df, elements=gc.getnames_trace(), norm="oib")
 ```
 
+See [Available Diagrams](#available-diagrams) for the full list, column
+requirements and examples in the notebooks.
+
+## Available Diagrams
+
+The functions below are available from `geochem.plt`. Where a row lists a
+sample plot and a template, the template draws the frame, fields or reference
+lines without sample data and needs no DataFrame columns.
+
+- `data`: a DataFrame with the numeric columns listed below, or arrays in the
+  order documented by the function. Some functions take raw components; others
+  take values already calculated for the axes. Spider plots accept a NumPy
+  array with one column per element.
+- `fmt`: a dictionary of formatting overrides, such as `title`, `show` and,
+  where supported, `groupby` (the name of a DataFrame column used to color
+  samples).
+- `opt`: a dictionary of processing overrides, such as `dropna` and, where
+  supported, `closure`. Options specific to a diagram are listed below.
+- `ax`: an existing Matplotlib `Axes` to draw on. Most functions create one
+  if omitted; `harker` creates and returns a `Figure` instead.
+
+X–Y axes are listed as **x, y**, and the vertices of single ternary plots as
+**left, top, right**. Ternary proportions are calculated from the three plotted
+components after applying any factors; this is separate from normalizing the
+whole analysis. `FeOT` is total iron expressed as FeO.
+
+**Major-oxide closure** (`opt['closure']`, where supported) means normalization
+to 100 wt%. It requires `SiO2`, `Al2O3`, `FeOT`, `MgO`, `CaO`, `Na2O` and `K2O`.
+The correct normalization uses all ten major oxides: `TiO2`, `MnO` and `P2O5` are used
+where available; omitting any prints a warning because the resulting positions
+are a first approximation (especially for basalts rich in Ti or P). If a
+required closure column is absent, the plot uses unnormalized values, provided
+its axis columns are present. If the required columns exist but a sample lacks
+one of their values, that sample cannot be normalized and is not plotted.
+Closure does not apply to array inputs.
+
+### Major-oxide classification and series
+
+| Diagram | Function(s) | Axes or vertices | DataFrame columns | Variants and options | Notebook |
+|---|---|---|---|---|---|
+| TAS (Le Maitre et al., 1989; Cox et al., 1979; plutonic adaptation by Wilson, 1989) | `TAS`, `tas_diagram` | SiO2, Na2O + K2O (both wt%) | `SiO2`, `Na2O`, `K2O`; major-oxide closure by default | `opt['scheme']` in `TAS`, `scheme` in the template: `lemaitre` (default), `cox_volcanic`, `cox_plutonic`; `fmt['abbrev']` applies only to `lemaitre`. | [Le Maitre](docs/08%20TAS%20diagram.ipynb), [Cox](docs/20%20TAS%20Cox%20diagram.ipynb) |
+| AFM (Irvine and Baragar, 1971, boundary) | `AFM` | Na2O + K2O, FeOT, MgO (from wt%) | `Na2O`, `K2O`, `FeOT`, `MgO` | `opt['I&B71']` toggles the boundary (on by default); whole-analysis closure is not needed and `opt['closure']` has no effect. Omit `data` to draw only the diagram. | [AFM](docs/10%20AFM%20diagram.ipynb) |
+| K2O–SiO2 (Peccerillo and Taylor, 1976; Le Maitre et al., 1989; Rickwood, 1989) | `K2O_SiO2`, `k2o_diagram` | SiO2, K2O (both wt%) | `SiO2`, `K2O`; major-oxide closure by default | `scheme`: `peccerillo` (default), `lemaitre`, `rickwood` (shaded boundary bands). | [K2O–SiO2](docs/16%20K2O-SiO2%20diagram.ipynb) |
+| FeO*/MgO–SiO2 (Miyashiro, 1974) | `miyashiro`, `miyashiro_diagram` | SiO2 (wt%), FeOT/MgO (weight ratio) | `SiO2`, `FeOT`, `MgO`; major-oxide closure by default | Closure changes SiO2 but not the ratio. | [Miyashiro](docs/18%20Miyashiro%20diagram.ipynb) |
+| Jensen cation plot (Jensen, 1976; Jensen and Pyke, 1982, revised komatiite boundary) | `jensen`, `jensen_diagram` | Al, Fe(total) + Ti, Mg (cation %) | `Al2O3`, `FeOT`, `TiO2`, `MgO` (wt%) | Converts oxides to cation proportions. | [Jensen](docs/22%20Jensen%20diagram.ipynb) |
+| Alumina saturation (Shand, 1927; Maniar and Piccoli, 1989) | `shand`, `shand_diagram` | A/CNK = Al2O3/(CaO + Na2O + K2O), A/NK = Al2O3/(Na2O + K2O) (molar ratios) | `Al2O3`, `CaO`, `Na2O`, `K2O` (wt%); `P2O5` (wt%) for the apatite correction | `opt['apatite']` subtracts 10/3 mol of CaO per mol of P2O5 in A/CNK; `fmt['is_line']` draws A/CNK = 1.1. Both are off by default. | [Shand](docs/24%20Shand%20diagram.ipynb) |
+| R1–R2 (De la Roche et al., 1980) | `R1R2`, `R1R2_diagram` | R1 = 4Si − 11(Na + K) − 2(Fe + Ti), R2 = 6Ca + 2Mg + Al (millications per 100 g) | `SiO2`, `Al2O3`, `FeOT`, `MgO`, `CaO`, `Na2O`, `K2O`, `TiO2` (wt%) | `scheme`: `volcanic` (default) or `plutonic`; `opt['closure']` is off by default. `TiO2` is always required for R1. | [R1–R2](docs/26%20R1-R2%20diagram.ipynb) |
+
+### Altered volcanic rocks, tectonic discrimination and adakites
+
+In the Winchester–Floyd rows, Zr/TiO2 means Zr (ppm) / (10,000 × TiO2 (wt%)).
+In the Pearce–Cann and Shervais rows, Ti is in ppm: the functions use positive
+`Ti` where available and can calculate it as 5995 × `TiO2` (wt%).
+
+| Diagram | Function(s) | Axes or vertices | DataFrame columns | Variants and options | Notebook |
+|---|---|---|---|---|---|
+| Altered volcanic rocks (Winchester and Floyd, 1977) | `winchester_floyd`, `winchester_floyd_diagram` | Nb/Y, Zr/TiO2 (log ratios) | `Nb`, `Y`, `Zr` (ppm), `TiO2` (wt%) | `kind='Zr/TiO2-Nb/Y'`; no closure. | [Winchester–Floyd](docs/32%20Winchester-Floyd%20diagrams.ipynb) |
+| Altered volcanic rocks (Winchester and Floyd, 1977) | `winchester_floyd`, `winchester_floyd_diagram` | Nb/Y (log ratio), SiO2 (wt%) | `Nb`, `Y` (ppm), `SiO2` (wt%); major-oxide closure by default | `kind='SiO2-Nb/Y'`; closure applies only to SiO2. | [Winchester–Floyd](docs/32%20Winchester-Floyd%20diagrams.ipynb) |
+| Altered volcanic rocks (Winchester and Floyd, 1977) | `winchester_floyd`, `winchester_floyd_diagram` | Zr/TiO2 (log ratio), SiO2 (wt%) | `Zr` (ppm), `TiO2`, `SiO2` (wt%); major-oxide closure by default | `kind='SiO2-Zr/TiO2'`; closure applies only to SiO2. | [Winchester–Floyd](docs/32%20Winchester-Floyd%20diagrams.ipynb) |
+| Granite tectonic setting (Pearce et al., 1984) | `pearce_granite`, `pearce_granite_diagram` | Y, Nb (log ppm) | `Y`, `Nb` (ppm) | `kind='Nb-Y'` | [Pearce granites](docs/30%20Pearce%20granite%20diagrams.ipynb) |
+| Granite tectonic setting (Pearce et al., 1984) | `pearce_granite`, `pearce_granite_diagram` | Yb, Ta (log ppm) | `Yb`, `Ta` (ppm) | `kind='Ta-Yb'` | [Pearce granites](docs/30%20Pearce%20granite%20diagrams.ipynb) |
+| Granite tectonic setting (Pearce et al., 1984) | `pearce_granite`, `pearce_granite_diagram` | Y + Nb, Rb (log ppm) | `Y`, `Nb`, `Rb` (ppm) | `kind='Rb-(Y+Nb)'` | [Pearce granites](docs/30%20Pearce%20granite%20diagrams.ipynb) |
+| Granite tectonic setting (Pearce et al., 1984) | `pearce_granite`, `pearce_granite_diagram` | Yb + Ta, Rb (log ppm) | `Yb`, `Ta`, `Rb` (ppm) | `kind='Rb-(Yb+Ta)'` | [Pearce granites](docs/30%20Pearce%20granite%20diagrams.ipynb) |
+| Basalt tectonic setting (Pearce and Cann, 1973) | `pearce_cann`, `pearce_cann_diagram` | Zr, Ti/100, 3 × Y (from ppm) | `Zr`, `Y` (ppm); `Ti` (ppm) or `TiO2` (wt%) | `kind='Ti-Zr-Y'`; optional basalt filter below. | [Pearce–Cann](docs/34%20Pearce-Cann%20diagrams.ipynb) |
+| Basalt tectonic setting (Pearce and Cann, 1973) | `pearce_cann`, `pearce_cann_diagram` | Zr, Ti/100, Sr/2 (from ppm) | `Zr`, `Sr` (ppm); `Ti` (ppm) or `TiO2` (wt%) | `kind='Ti-Zr-Sr'`; optional basalt filter below. | [Pearce–Cann](docs/34%20Pearce-Cann%20diagrams.ipynb) |
+| Basalt tectonic setting (Pearce and Cann, 1973) | `pearce_cann`, `pearce_cann_diagram` | Zr, Ti (both ppm) | `Zr` (ppm); `Ti` (ppm) or `TiO2` (wt%) | `kind='Ti-Zr'`; optional basalt filter below. | [Pearce–Cann](docs/34%20Pearce-Cann%20diagrams.ipynb) |
+| Volcanic-rock tectonic setting (Wood, 1980) | `wood`, `wood_diagram` | Th, Hf/3, Ta (from ppm) | `Th`, `Hf`, `Ta` (ppm) | `kind='Th-Hf-Ta'` (default) | [Wood](docs/50%20Wood%20Th-Hf-Ta%20diagram.ipynb) |
+| Volcanic-rock tectonic setting (Wood, 1980) | `wood`, `wood_diagram` | Th, Zr/117, Nb/16 (from ppm) | `Th`, `Zr`, `Nb` (ppm) | `kind='Th-Zr-Nb'`, for analyses without reliable Hf and Ta. | [Wood](docs/50%20Wood%20Th-Hf-Ta%20diagram.ipynb) |
+| Basalt tectonic setting (Meschede, 1986) | `meschede`, `meschede_diagram` | Zr/4, 2 × Nb, Y (from ppm) | `Zr`, `Nb`, `Y` (ppm) | Does not filter by CaO + MgO. | [Meschede](docs/52%20Meschede%20Zr-Nb-Y%20diagram.ipynb) |
+| Ti–V (Shervais, 1982) | `shervais`, `shervais_diagram` | Ti (ppm)/1000, V (ppm) | `V` (ppm); `Ti` (ppm) or `TiO2` (wt%) | Includes constant Ti/V lines at 10, 20, 50 and 100. | [Shervais](docs/54%20Shervais%20Ti-V%20diagram.ipynb) |
+| Basalt tectonic setting (Cabanis and Lecolle, 1989) | `cabanis`, `cabanis_diagram` | La/10, Y/15, Nb/8 (from ppm) | `La`, `Y`, `Nb` (ppm) | — | [Cabanis–Lecolle](docs/56%20Cabanis-Lecolle%20La-Y-Nb%20diagram.ipynb) |
+| Basalt and basaltic andesite tectonic setting (Mullen, 1983) | `mullen`, `mullen_diagram` | 10 × MnO, TiO2, 10 × P2O5 (from wt%) | `MnO`, `TiO2`, `P2O5` (wt%); optional `SiO2` (wt%) | If `SiO2` is supplied, reports but does not exclude samples outside 45–54 wt%. | [Mullen](docs/58%20Mullen%20MnO-TiO2-P2O5%20diagram.ipynb) |
+| Cr–Y (Pearce, 1982) | `cr_y`, `cr_y_diagram` | Y, Cr (log ppm) | `Y`, `Cr` (ppm) | — | [Pearce Cr–Y](docs/60%20Pearce%20Cr-Y%20diagram.ipynb) |
+| Granite tectonic setting (Harris et al., 1986) | `harris`, `harris_diagram` | Hf, Rb/30, 3 × Ta (from ppm) | `Hf`, `Rb`, `Ta` (ppm) | Distinguishes syn-collisional from late and post-collisional granites. | [Harris](docs/62%20Harris%20Hf-Rb-Ta%20diagram.ipynb) |
+| Oceanic vs. continental basalts (Pearce et al., 1975) | `tkp`, `tkp_diagram` | K2O, TiO2, P2O5 (from wt%) | `K2O`, `TiO2`, `P2O5` (wt%) | Not recommended for altered, fractionated or alkaline basalts. | [TiO2–K2O–P2O5](docs/64%20Pearce%20TiO2-K2O-P2O5%20diagram.ipynb) |
+| TAKTIP, continental rift vs. plateau volcanics (Chandrasekharam and Parthasarthy, 1978; Rickwood, 1989) | `taktip`, `taktip_diagram` | TiO2/P2O5, K2O/(Na2O + K2O) (weight ratios, not multiplied by 100) | `TiO2`, `P2O5`, `K2O`, `Na2O` (wt%) | For comparison of continental suites, not general tectonic classification. | [TAKTIP](docs/66%20TAKTIP%20diagram.ipynb) |
+| Adakites and classical arc rocks (Martin, 1986) | `la_yb`, `la_yb_diagram` | YbN, LaN/YbN (dimensionless; N denotes chondrite normalization) | `La`, `Yb` (ppm) | `opt['normalization']`: `N74` (default: La = 0.329 ppm, Yb = 0.220 ppm), `SM89`, `MS95` or a reference dictionary in ppm; fields remain fixed to `N74`. | [Adakites](docs/36%20Adakite%20diagrams.ipynb) |
+| Adakites and classical arc rocks (Defant and Drummond, 1990; redrawn by Martin, 1999) | `sr_y`, `sr_y_diagram` | Y (ppm), Sr/Y (ratio) | `Sr`, `Y` (ppm) | — | [Adakites](docs/36%20Adakite%20diagrams.ipynb) |
+
+The optional Pearce–Cann basalt filter, `opt['basalt_range']=True`, also requires
+`CaO` and `MgO` (wt%) and plots only samples with 12 < CaO + MgO < 20 wt%,
+without closure.
+
+### Normative diagrams and projections
+
+**Norm/projection oxides** means `SiO2`, `Al2O3`, `MgO`, `CaO`, `Na2O`, `K2O`,
+`TiO2`, `MnO`, `P2O5` and iron, all in wt%. By default, `opt['iron']=None`
+requires measured `FeO` and `Fe2O3`. To use `FeOT` (or recompute the split from
+both measured oxides), set `opt['iron']` to a Fe2O3/FeO weight ratio, a sequence
+of ratios, `lemaitre_volcanic` or `lemaitre_plutonic`. Set
+`opt['minor_as_zero']=True` to take missing `TiO2`, `MnO` and `P2O5` as zero.
+
+| Diagram | Function(s) | Axes or vertices | DataFrame columns | Variants and options | Notebook |
+|---|---|---|---|---|---|
+| Normative An–Ab–Or (Barker, 1979, after O'Connor, 1965) | `barker`, `barker_diagram` | Ab, An, Or (molar % of normative feldspars) | Norm/projection oxides | `opt['quartz_rich']=True` keeps only samples with >10% normative quartz in the cation norm. | [Barker](docs/42%20Barker%20An-Ab-Or%20diagram.ipynb) |
+| CMAS projection from olivine (O'Hara, 1968) | `cmas`, `cmas_diagram` | CaSiO3, Al2O3, MgSiO3 (projected wt%) | Norm/projection oxides | `kind='CS-MS-A'` (default). | [CMAS](docs/44%20CMAS%20projection.ipynb) |
+| CMAS projection from olivine (O'Hara, 1968) | `cmas`, `cmas_diagram` | CaAl2O4 (Ne equivalent), diopside, SiO2 (projected molar proportions) | Norm/projection oxides | `kind='Ne-Di-Qz'`. | [CMAS](docs/44%20CMAS%20projection.ipynb) |
+| Normative basalt tetrahedron (Yoder and Tilley, 1962) | `yoder_tilley`, `yoder_tilley_diagram` | Ne = ne + lc + kp + 0.542(ab + an), Di = di, Ol = ol + 0.701 hy, Qz = Q + 0.458(ab + an) + 0.299 hy (from norm wt%) | Norm/projection oxides | `kind='3D'` (default); supply a 3D `ax` if reusing an axis. | [Yoder–Tilley](docs/46%20Yoder-Tilley%20tetrahedron.ipynb) |
+| Unfolded basalt tetrahedron (Thompson, 1984, after Yoder and Tilley, 1962) | `yoder_tilley`, `yoder_tilley_diagram` | Ne–Ol–Di, Ol–Di–Hy and Di–Hy–Q (proportions from norm wt%; Ne = ne + lc + kp) | Norm/projection oxides | `kind='2D'`; samples are assigned to one of the three triangles. | [Yoder–Tilley](docs/46%20Yoder-Tilley%20tetrahedron.ipynb) |
+| Normative Q–Ab–Or (granite system; Tuttle and Bowen, 1958, and others) | `qz_ab_or`, `qz_ab_or_diagram` | Ab, Q, Or (from norm wt%) | Norm/projection oxides | `fmt['minima']`: `H2O`, `dry` (both drawn by default), `An`, `F` or `None` for no reference points. `opt['granitic']=True` requires ab + or + Q >80 wt% of the norm. | [Q–Ab–Or](docs/48%20Q-Ab-Or%20diagrams.ipynb) |
+| Normative Q'(F')–ANOR (Streckeisen and Le Maitre, 1979) | `streckeisen_lemaitre`, `streckeisen_lemaitre_diagram` | ANOR = 100 An/(Or + An); Q' = 100 Q/(Q + Or + Ab + An) above zero, or −F' below, where F' = 100 (Ne + Lc + Kp)/(Ne + Lc + Kp + Or + Ab + An) (cation-norm proportions, %) | Norm/projection oxides | `fmt['grid']` is off by default. | [Q'(F')–ANOR](docs/48%20Q-Ab-Or%20diagrams.ipynb) |
+
+### General-purpose plots and ternary building blocks
+
+| Diagram | Function(s) | Axes or vertices | DataFrame columns | Variants and options | Notebook |
+|---|---|---|---|---|---|
+| Harker variation diagrams | `harker` | `x_col` (default SiO2, wt%), one panel per `y_cols` entry (default: other available major oxides, wt%) | `x_col` and selected `y_cols`; at least one y variable | Returns a figure; grouped plots use a shared legend (`legend_loc`, `legend_bbox_to_anchor`, `legend_ncol` in `fmt`). | [Harker](docs/12%20Harker%20diagram.ipynb) |
+| Generic X–Y scatter plot | `scatter` | `x_col`, `y_col` (defaults `X`, `Y`; units depend on the data) | `x_col`, `y_col` | `fmt['grid']` and `opt['report']` are on by default. | [Harker and scatter](docs/12%20Harker%20diagram.ipynb) |
+| Normalized spider plot (Sun and McDonough, 1989, reference values) | `spider` | Ordered `elements`; sample/reference on a log scale (dimensionless, with concentrations in matching units, typically ppm) | Selected `elements` with reference values; only usable columns are normalized | `norm`: `chondrite` (default), `mantle`, `nmorb`, `oib`; `opt['dropna']` defaults to `False`. | [Spider](docs/14%20Spider%20diagram.ipynb), [OIB](docs/38%20OIB%20spider%20diagram.ipynb) |
+| Spider plot of prepared values | `spiderplot` | Ordered `elements`; supplied values on a log scale (e.g., ppm or normalized ratios) | Selected `elements` to plot | No normalization; use `opt['dropna']=True` to require complete rows. | [Spider](docs/14%20Spider%20diagram.ipynb) |
+| Generic ternary | `ternary` | Three user-selected components in compatible units (e.g., all wt% or all ppm), closed to their sum | The three named `columns` | `opt['factors']` multiplies the vertices before closure (default `(1, 1, 1)`); `fmt['verts']` sets labels; `fmt['triangle']=False` overlays on existing axes. | [Ternary](docs/28%20Ternary%20diagram.ipynb) |
+| Empty ternary frame | `triangle` | Three user-labeled vertices | None (no sample data) | `fmt['verts']` defaults to `('X', 'Y', 'Z')`; `None` hides labels. | [Ternary](docs/28%20Ternary%20diagram.ipynb) |
+| Points on a ternary plot | `tridata` | `x`, `y`, `z` in compatible units, plotted as proportions | None (three arrays) | Draws points without a frame; `fmt['fmt_str']` or `fmt['fmt_plt']` styles them. | [AFM](docs/10%20AFM%20diagram.ipynb) |
+| Ternary boundary lines | `triangle_boundary` | Triplets of vertex proportions in `points` (after any factors) | None (two or more triplets) | Repeat the first triplet to close a field; a new triangle is created if no `ax` is given. | [Ternary](docs/28%20Ternary%20diagram.ipynb) |
+| Ternary constant-component lines | `triangle_lineplot` | `icomp` selects the opposite vertex (0, 1 or 2); `perc` specifies fractions (0–1) | None (fractions or an array of fractions) | `dl` sets resolution; `returnline=True` returns coordinates instead of drawing. | [Ternary](docs/28%20Ternary%20diagram.ipynb) |
+
 ## Data Model
 
 For DataFrame workflows:
@@ -281,23 +353,9 @@ gc.closure(arr, total=100)
 
 ## Documentation
 
-Tutorial notebooks live in `docs/`. They demonstrate loading data,
-preprocessing, TAS diagrams (Le Maitre and Cox), AFM diagrams, generic ternary
-diagrams, K2O-SiO2 diagrams, FeO*/MgO-SiO2 (Miyashiro) diagrams, Jensen cation
-plots, Shand (A/CNK-A/NK) diagrams, R1-R2 (De la Roche) diagrams, granite
-diagrams of Pearce et al. (1984), diagrams of Winchester and Floyd (1977), basalt
-diagrams of Pearce and Cann (1973), the Th-Hf-Ta diagram of Wood (1980), the
-Zr-Nb-Y diagram of Meschede (1986), the Ti-V diagram of Shervais (1982), the
-La-Y-Nb diagram of Cabanis and Lecolle (1989), the MnO-TiO2-P2O5 diagram of
-Mullen (1983), the Cr-Y diagram of Pearce (1982), the
-Hf-Rb-Ta diagram of Harris et al. (1986), the
-[TiO2-K2O-P2O5 diagram of Pearce et al. (1975)](docs/64%20Pearce%20TiO2-K2O-P2O5%20diagram.ipynb),
-the [TAKTIP diagram](docs/66%20TAKTIP%20diagram.ipynb), adakite
-diagrams ((La/Yb)N-YbN and Sr/Y-Y), spider
-diagrams (with a separate notebook for the OIB normalization), the CIPW norm, the
-normative An-Ab-Or diagram of Barker (1979), CMAS projections, the basalt tetrahedron of
-Yoder and Tilley (1962), the normative Q-Ab-Or and Q'(F')-ANOR diagrams, and custom
-plotting workflows.
+Tutorial notebooks live in `docs/`. Start with [loading data](docs/04%20load%20data.ipynb),
+[preprocessing](docs/06%20preprocessing.ipynb) or the [CIPW norm](docs/40%20CIPW%20norm.ipynb).
+See [Available Diagrams](#available-diagrams) for plotting tutorials.
 The notebooks are being revised to replace local `sys.path` hacks with normal
 package installation.
 
@@ -331,4 +389,4 @@ docs/                Tutorial notebooks and example data
 José Luis Palma, PhD.   
 Department of Earth Sciences. 
 University of Concepción. Chile.  
-jose at udec.cl. 
+jose at udec.cl.

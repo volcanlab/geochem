@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
 from ._common import (_arrays_to_frame, _check_unique, _finite, _normalize_major,
-                      _report_missing, _widen)
+                      _report_missing, _warn_incomplete_closure, _widen)
 from .scatter import scatter
 from ..parameters import getnames_major
 from ..utils import _TWO_CATIONS, molar_proportions
@@ -276,9 +276,12 @@ def R1R2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         opt: Overrides for the data processing. It is not modified.
             'closure' (False): normalize the major oxides of a DataFrame to 100 wt%
                 before calculating R1 and R2, which are proportional to the total of
-                the analysis. MnO and P2O5 are included when present. It is off
-                because the published examples of the calculation use the analyses
-                as reported; use it to compare samples with different volatile
+                the analysis. The correct way is to use the ten of
+                getnames_major(). Samples without MnO or P2O5 are normalized with
+                the others, as a first approximation, and a warning is printed;
+                TiO2 is always needed, because it is part of R1. It is off because
+                the published examples of the calculation use the analyses as
+                reported; use it to compare samples with different volatile
                 contents. Arrays are never normalized.
             'dropna' (True): drop samples without R1 or R2.
         ax: Axes to draw on. A new figure is created if None.
@@ -314,6 +317,8 @@ def R1R2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             if ungrouped > 0:
                 print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
                       "value and are not plotted.")
+        if opt["closure"]:
+            _warn_incomplete_closure(data, plot_data)
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         plot_data = _arrays_to_frame([_X, _Y], data)
         # A sum of concentrations cannot be negative

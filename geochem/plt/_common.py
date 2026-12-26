@@ -8,8 +8,11 @@ from typing import Any, Dict, Sequence, Tuple
 from ..parameters import getnames_major
 from ..utils import _to_float, closure
 
-# TiO2, MnO and P2O5 are minor: a sample can be normalized without them.
+# The correct normalization to 100 wt% uses the ten major oxides. A sample can be
+# normalized without the last three, as a first approximation: if they add up to
+# s wt%, the other oxides are overestimated by s / (100 - s).
 _CLOSURE_REQUIRED = ("SiO2", "Al2O3", "FeOT", "MgO", "CaO", "Na2O", "K2O")
+_CLOSURE_OPTIONAL = ("TiO2", "MnO", "P2O5")
 
 # Ti (ppm) in 1 wt% of TiO2: 10000 * 47.90 / 79.90
 _TI_PPM = 5995
@@ -115,8 +118,10 @@ def _normalize_major(data: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame
     Returns:
         New DataFrame with the requested columns and every row of data. Samples
         that lack any of _CLOSURE_REQUIRED are returned as NaN; report them with
-        _report_missing. If one of those columns does not exist, the values are
-        returned without normalizing, and a message is printed.
+        _report_missing. Those of _CLOSURE_OPTIONAL are used where present; call
+        _warn_incomplete_closure to report the samples without them. If a column
+        of _CLOSURE_REQUIRED does not exist, the values are returned without
+        normalizing, and a message is printed.
 
     Raises:
         ValueError: If a major oxide is repeated in data and has to be normalized.
@@ -135,6 +140,32 @@ def _normalize_major(data: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame
     return closure(major, 100)[columns].mask(incomplete)
 
 
+def _warn_incomplete_closure(data: pd.DataFrame, plot_data: pd.DataFrame) -> None:
+    """
+    Print a warning if plotted samples were normalized without the ten major oxides.
+
+    Call it only if the samples were normalized, and before drawing the figure.
+
+    Args:
+        data: DataFrame given to _normalize_major.
+        plot_data: The same rows, with the plotted variables and, when grouping, the
+            group. Samples with any missing value here are not plotted or counted.
+    """
+    if any(col not in data.columns for col in _CLOSURE_REQUIRED):
+        return  # _normalize_major did not normalize
+    plotted = plot_data.notna().all(axis=1).to_numpy()
+    present = [col for col in _CLOSURE_OPTIONAL if col in data.columns]
+    minor = _finite(data[present])[plotted].reindex(columns=_CLOSURE_OPTIONAL)
+    missing = minor.isnull()
+    incomplete = missing.any(axis=1).sum()
+    if incomplete > 0:
+        names = ", ".join(f"{col} (missing in {count})"
+                          for col, count in missing.sum().items() if count > 0)
+        print(f"Warning: {incomplete} of the {plotted.sum()} plotted samples were "
+              f"normalized to 100 wt% without {names}. The correct normalization "
+              "uses the 10 major oxides: these positions are a first approximation.")
+
+
 def _missing_message(count: int, total: int, columns: Sequence[str],
                      dropna: bool) -> str:
     """Return the message about the samples without one of the plotted values."""
@@ -145,6 +176,14 @@ def _missing_message(count: int, total: int, columns: Sequence[str],
                 f"{names}.")
     return (f"Warning: {count} samples with missing values in {names} "
             "are being plotted (may cause errors or be ignored by plotting function).")
+
+
+def _report_not_normalized(count: int, total: int) -> None:
+    """Print how many samples are not plotted because they cannot be normalized."""
+    if count > 0:
+        print(f"{count} samples out of {total} cannot be normalized to 100 wt% and are "
+              "not plotted: they lack one or more of "
+              f"{', '.join(_CLOSURE_REQUIRED)}.")
 
 
 def _report_missing(values: pd.DataFrame, plot_data: pd.DataFrame, dropna: bool,
@@ -167,10 +206,7 @@ def _report_missing(values: pd.DataFrame, plot_data: pd.DataFrame, dropna: bool,
     if missing.any():
         message = _missing_message(missing.sum(), len(values), [x_col, y_col], dropna)
         print(f"{message} {note}".strip())
-    if not_normalized.any():
-        print(f"{not_normalized.sum()} samples out of {len(values)} cannot be "
-              "normalized to 100 wt% and are not plotted: they lack one or more of "
-              f"{', '.join(_CLOSURE_REQUIRED)}.")
+    _report_not_normalized(not_normalized.sum(), len(values))
 
 
 def _widen(limits: Sequence[float], values: np.ndarray) -> Tuple[float, float]:

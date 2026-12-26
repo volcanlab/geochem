@@ -8,8 +8,8 @@ from typing import Union, List, Tuple, Optional, Any, Dict, Sequence
 
 from ._common import (_arrays_to_frame, _check_same_shape, _check_unique, _finite,
                       _group_colors, _missing_message)
-from ..parameters import getnames_major, getvalues_IB71xy
-from ..utils import _to_float, closure
+from ..parameters import getvalues_IB71xy
+from ..utils import _to_float
 
 def convert_abc_to_xy(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """
@@ -152,6 +152,8 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
     explained in the README.md file OR a sequence of three 1D numpy arrays
     [A, F, M] for the ternary plot components. 
     If a DataFrame, the following four fields must be present: 'Na2O','K2O','FeOT','MgO'.
+    The other major oxides are not used: normalizing the analysis to 100 wt% multiplies
+    A, F and M by the same factor, so it does not change their position.
 
     The fmt dictionary can change the default format of the elements in the diagram. 
     fmt_default =  {'title': "",
@@ -164,12 +166,12 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
                     }
 
     The opt dictionary can change the default behaviour/procedure.
-    opt_default =  {'closure':True,   
+    opt_default =  {'closure':True,   #kept for compatibility: it has no effect
                     'dropna':True,
                     'I&B71':True
                     }    
 
-    Raises ValueError if a column used is repeated, or if the arrays have
+    Raises ValueError if a column used is missing or repeated, or if the arrays have
     different shapes.
     """
     fmt_default =  {'title':"",
@@ -195,8 +197,10 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
             opt[key] = opt_default[key]
 
     if isinstance(data, pd.DataFrame):
-        # The other oxides are only used to normalize
-        used = getnames_major() if opt['closure'] else ['Na2O', 'K2O', 'FeOT', 'MgO']
+        used = ['Na2O', 'K2O', 'FeOT', 'MgO']
+        missing = [col for col in used if col not in data.columns]
+        if missing:
+            raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, used + [fmt['groupby']])
     elif isinstance(data, (list, tuple)) and len(data) == 3:
         _check_same_shape(['A', 'F', 'M'], data)
@@ -217,23 +221,14 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
         ax.plot(x,y, label='Irvine & Baragar (1971)', 
                 color='black', linestyle='-', linewidth=1)
 
-    MAJOR_OXIDES = getnames_major()
-    
     if isinstance(data, pd.DataFrame):     # Check that the data is in format of pandas Dataframe
 
-        df_major = data[MAJOR_OXIDES].copy()
-
-        #apply closure to the data
-        if opt['closure']: 
-            df_major = closure(df_major, 100)
-        else:
-            print("Major elements have not been normalized (closed) to 100 wt before plotting.")
-
-        df_major = df_major[['Na2O','K2O','FeOT','MgO']]
+        # Without closure: it does not change the proportions of A, F and M
+        df_major = _finite(data[used])
 
         if fmt['groupby'] is not None:
             if fmt['groupby'] in data.columns:
-                # Its own name could be that of an oxide, already closed, or 'alcalis'
+                # Its own name could be that of an oxide or 'alcalis'
                 column_label = '_group'
                 df_major[column_label] = data[fmt['groupby']]
             else:
@@ -252,7 +247,7 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
         elif Nrows_nan>0:
             print(f"{Nrows_nan} samples with missing values have been kept for plotting.")
 
-        #create new column with alcalis from closed data
+        #create new column with alcalis
         df_major['alcalis'] = df_major['Na2O'] + df_major['K2O']
 
         #scatter plot A-F-M

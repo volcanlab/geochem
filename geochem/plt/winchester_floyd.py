@@ -6,7 +6,8 @@ import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
 from ._common import (_arrays_to_frame, _check_unique, _finite, _normalize_major,
-                      _report_missing, _widen, _widen_log)
+                      _report_missing, _warn_incomplete_closure, _widen,
+                      _widen_log)
 from .scatter import scatter
 
 # All points are (x, y): Nb/Y, Zr/TiO2 (both in ppm, that is, Zr / (10000 TiO2 wt%))
@@ -236,11 +237,13 @@ def winchester_floyd(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
             'legend' and 'show' (True by default). It is not modified.
         opt: Overrides for the data processing. It is not modified.
             'closure' (True): normalize the major oxides of a DataFrame to 100 wt%,
-                only to plot SiO2. The ratios always use the original values. It
-                needs SiO2, Al2O3, FeOT, MgO, CaO, Na2O and K2O; samples that lack
-                any of them are not plotted. TiO2, MnO and P2O5 are included when
-                present. If a needed column does not exist, SiO2 is plotted without
-                normalizing. Arrays are never normalized.
+                only to plot SiO2. The ratios always use the original values. The
+                correct way is to use the ten of getnames_major(). Samples without
+                TiO2, MnO or P2O5 are normalized with the others, as a first
+                approximation, and a warning is printed ('SiO2-Zr/TiO2' always
+                needs TiO2). Samples that lack SiO2, Al2O3, FeOT, MgO, CaO, Na2O or
+                K2O are not plotted; if one of these columns does not exist, SiO2
+                is plotted without normalizing. Arrays are never normalized.
             'dropna' (True): drop samples without a valid x or y.
         ax: Axes to draw on. A new figure is created if None.
 
@@ -285,7 +288,8 @@ def winchester_floyd(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
         raise TypeError(f"data must be a DataFrame or a sequence [{x_name}, {y_name}]")
 
     plot_data = values.copy()
-    if isinstance(data, pd.DataFrame) and y_name == "SiO2" and opt["closure"]:
+    normalize = isinstance(data, pd.DataFrame) and y_name == "SiO2" and opt["closure"]
+    if normalize:
         normalized = _normalize_major(data, ["SiO2"])["SiO2"]
         plot_data["SiO2"] = normalized.mask(values["SiO2"].isnull())
 
@@ -304,6 +308,8 @@ def winchester_floyd(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
         if ungrouped > 0:
             print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
                   "value and are not plotted.")
+    if normalize:
+        _warn_incomplete_closure(data, plot_data)
 
     fmt_diagram = {"title": fmt["title"]} if "title" in fmt else {}
     ax = winchester_floyd_diagram(kind, fmt=fmt_diagram, ax=ax)

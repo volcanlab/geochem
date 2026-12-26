@@ -5,10 +5,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import _arrays_to_frame, _check_unique, _finite, _widen
+from ._common import (_arrays_to_frame, _check_unique, _finite, _normalize_major,
+                      _report_not_normalized, _warn_incomplete_closure, _widen)
 from .scatter import scatter
-from ..parameters import getnames_major
-from ..utils import closure
 
 # Boundaries of Cox et al. (1979), as (SiO2, Na2O + K2O) pairs in wt%. They are
 # APPROXIMATE: no table of coordinates is available. They were digitized from
@@ -281,10 +280,10 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
     Plot samples on a TAS diagram (Na2O + K2O against SiO2).
 
     Args:
-        data: DataFrame with the ten major oxides of getnames_major() as numeric
-            columns (wt%), or a sequence of two 1D arrays [SiO2, Na2O + K2O]. It
-            is not modified. Infinite values are treated as missing. If None,
-            only the diagram is drawn.
+        data: DataFrame with numeric 'SiO2', 'Na2O' and 'K2O' columns (wt%), and
+            the other major oxides to normalize, or a sequence of two 1D arrays
+            [SiO2, Na2O + K2O]. It is not modified. Infinite values are treated as
+            missing. If None, only the diagram is drawn.
         fmt: Overrides for 'title', 'abbrev' (see tas_diagram), 'groupby',
             'marker', 'linestyle', 'ms', 'legend', 'grid' (False by default) and
             'show' (True by default). It is not modified.
@@ -292,9 +291,14 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
             'scheme' ('lemaitre'): fields to draw, 'lemaitre', 'cox_volcanic' or
                 'cox_plutonic' (see tas_diagram).
             'closure' (True): normalize the major oxides of a DataFrame to 100
-                wt%. Arrays are never normalized.
-            'dropna' (True): drop the samples of a DataFrame that lack any of the
-                ten major oxides, or the pairs of arrays that lack a value.
+                wt%. The correct way is to use the ten of getnames_major().
+                Samples without TiO2, MnO or P2O5 are normalized with the others,
+                as a first approximation, and a warning is printed. Samples that
+                lack SiO2, Al2O3, FeOT, MgO, CaO, Na2O or K2O are not plotted; if
+                one of these columns does not exist, the values are plotted
+                without normalizing. Arrays are never normalized.
+            'dropna' (True): drop the samples without SiO2, Na2O or K2O, or the
+                pairs of arrays that lack a value.
         ax: Axes to draw on. A new figure is created if None.
 
     Returns:
@@ -304,9 +308,9 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
 
     Raises:
         TypeError: If data is neither a DataFrame nor a two-item sequence.
-        ValueError: If a major oxide is missing, if fmt['groupby'] is one of the
-            axes, if the scheme is unknown, if a column used is repeated, or if
-            the arrays are not 1D or have different lengths.
+        ValueError: If 'SiO2', 'Na2O' or 'K2O' is missing, if fmt['groupby'] is
+            one of the axes, if the scheme is unknown, if a column used is
+            repeated, or if the arrays are not 1D or have different lengths.
     """
     fmt_default = {"abbrev": False, "groupby": None, "marker": "o",
                    "linestyle": "", "ms": 6, "legend": True, "grid": False,
@@ -325,36 +329,37 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
     if data is None:
         plot_data = None
     elif isinstance(data, pd.DataFrame):
-        oxides = getnames_major()
+        oxides = ["SiO2", "Na2O", "K2O"]
         missing = [col for col in oxides if col not in data.columns]
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
-        # The other oxides are only used to normalize
-        used = oxides if opt["closure"] else ["SiO2", "Na2O", "K2O"]
-        _check_unique(data, used + [groupby])
+        _check_unique(data, oxides + [groupby])
         major = _finite(data[oxides])
         incomplete = major.isnull().any(axis=1)
         if opt["closure"]:
-            major = closure(major, 100)
+            major = _normalize_major(data, oxides)
         else:
             print("Major elements have not been normalized (closed) to 100 wt% "
                   "before plotting.")
         plot_data = pd.DataFrame({"SiO2": major["SiO2"],
                                   _ALKALIS: major["Na2O"] + major["K2O"]})
+        # The rows are kept, as NaN, so that scatter still knows every group
+        not_normalized = plot_data.isnull().any(axis=1) & ~incomplete
         if incomplete.any() and opt["dropna"]:
-            # The rows are kept, as NaN, so that scatter still knows every group
-            plot_data = plot_data.mask(incomplete)
             print(f"{incomplete.sum()} samples of a total of {len(data)} have been "
                   "removed for having missing values.")
         elif incomplete.any():
             print(f"{incomplete.sum()} samples with missing values have been kept "
                   "for plotting.")
+        _report_not_normalized(not_normalized.sum(), len(data))
         if groupby is not None and groupby in data.columns:
             plot_data[groupby] = data[groupby]
             ungrouped = data[groupby].isnull().sum()
             if ungrouped > 0:
                 print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
                       "value and are not plotted.")
+        if opt["closure"]:
+            _warn_incomplete_closure(data, plot_data)
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         plot_data = _arrays_to_frame(["SiO2", _ALKALIS], data)
     else:

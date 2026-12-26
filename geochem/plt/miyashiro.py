@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
 from ._common import (_arrays_to_frame, _check_unique, _finite, _normalize_major,
-                      _report_missing, _widen)
+                      _report_missing, _warn_incomplete_closure, _widen)
 from .scatter import scatter
 
 # All points are (SiO2 in wt%, FeO*/MgO). Miyashiro (1974, p. 325) defines the
@@ -105,11 +105,13 @@ def miyashiro(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             'legend' and 'show' (True by default). It is not modified.
         opt: Overrides for the data processing. It is not modified.
             'closure' (True): normalize the major oxides of a DataFrame to 100
-                wt%. This changes SiO2 but not FeOT/MgO. It needs SiO2, Al2O3,
-                FeOT, MgO, CaO, Na2O and K2O; samples that lack any of them are
-                not plotted. TiO2, MnO and P2O5 are included when present. If a
-                needed column does not exist, SiO2 is plotted without
-                normalizing. Arrays are never normalized.
+                wt%. This changes SiO2 but not FeOT/MgO. The correct way is to
+                use the ten of getnames_major(). Samples without TiO2, MnO or
+                P2O5 are normalized with the others, as a first approximation,
+                and a warning is printed. Samples that lack SiO2, Al2O3, FeOT,
+                MgO, CaO, Na2O or K2O are not plotted; if one of these columns
+                does not exist, SiO2 is plotted without normalizing. Arrays are
+                never normalized.
             'dropna' (True): drop samples without SiO2 or FeOT/MgO.
         ax: Axes to draw on. A new figure is created if None.
 
@@ -156,6 +158,8 @@ def miyashiro(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             if ungrouped > 0:
                 print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
                       "value and are not plotted.")
+        if opt["closure"]:
+            _warn_incomplete_closure(data, plot_data)
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         # A ratio calculated by the user with MgO = 0 is infinite
         plot_data = _arrays_to_frame(["SiO2", _RATIO], data)

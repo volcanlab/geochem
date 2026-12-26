@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
 from ._common import (_arrays_to_frame, _check_unique, _finite, _normalize_major,
-                      _report_missing, _widen)
+                      _report_missing, _warn_incomplete_closure, _widen)
 from .scatter import scatter
 
 # All boundaries are (SiO2, K2O) pairs in wt%, from the highest to the lowest K2O.
@@ -150,11 +150,12 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             'legend' and 'show' (True by default). It is not modified.
         opt: Overrides for the data processing. It is not modified.
             'closure' (True): normalize the major oxides of a DataFrame to 100
-                wt%. It needs SiO2, Al2O3, FeOT, MgO, CaO, Na2O and K2O; samples
-                that lack any of them are not plotted. TiO2, MnO and P2O5 are
-                included when present. If a needed column does not exist, the
-                values are plotted without normalizing. Arrays are never
-                normalized.
+                wt%. The correct way is to use the ten of getnames_major().
+                Samples without TiO2, MnO or P2O5 are normalized with the others,
+                as a first approximation, and a warning is printed. Samples that
+                lack SiO2, Al2O3, FeOT, MgO, CaO, Na2O or K2O are not plotted; if
+                one of these columns does not exist, the values are plotted
+                without normalizing. Arrays are never normalized.
             'dropna' (True): drop samples without SiO2 or K2O.
         ax: Axes to draw on. A new figure is created if None.
 
@@ -196,6 +197,8 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             if ungrouped > 0:
                 print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
                       "value and are not plotted.")
+        if opt["closure"]:
+            _warn_incomplete_closure(data, plot_data)
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         plot_data = _arrays_to_frame(["SiO2", "K2O"], data)
     else:

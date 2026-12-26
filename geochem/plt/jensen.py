@@ -5,7 +5,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import _finite, _group_colors, _missing_message
+from ._common import (_arrays_to_frame, _check_unique, _finite, _group_colors,
+                      _missing_message)
 from .trivar import convert_abc_to_xy, triangle, tridata
 from ..utils import cation_percent
 
@@ -148,8 +149,8 @@ def jensen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
 
     Raises:
         TypeError: If data is neither a DataFrame nor a three-item sequence.
-        ValueError: If a required column is missing, or if the arrays have
-            different lengths.
+        ValueError: If a required column is missing, if a column used is repeated,
+            or if the arrays are not 1D or have different lengths.
     """
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
@@ -166,16 +167,14 @@ def jensen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             raise ValueError(
                 f"Required columns not found: {', '.join(missing_cols)}{hint}"
             )
+        _check_unique(data, _OXIDES + [fmt["groupby"]])
         source = _finite(data[_OXIDES]).reset_index(drop=True)
         cations = cation_percent(source)
         values = pd.DataFrame({"A": cations["Al2O3"],
                                "F": cations["FeOT"] + cations["TiO2"],
                                "M": cations["MgO"]})
     elif isinstance(data, (list, tuple)) and len(data) == 3:
-        source = _finite(pd.DataFrame({
-            name: np.asarray(column)
-            for name, column in zip(("A", "F", "M"), data)
-        }))
+        source = _arrays_to_frame(["A", "F", "M"], data)
         values = source
     else:
         raise TypeError("data must be a DataFrame or a sequence [A, F, M]")

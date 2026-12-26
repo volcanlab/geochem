@@ -26,6 +26,7 @@ lower-level workflow.
   - TAS diagram, with the fields of Le Maitre et al. (1989) or Cox et al. (1979),
     the latter for volcanic or plutonic rocks;
   - AFM ternary diagram;
+  - generic ternary diagram of any three components, with optional factors;
   - K2O-SiO2 diagram;
   - FeO*/MgO-SiO2 diagram (Miyashiro, 1974);
   - Al-(Fe+Ti)-Mg cation plot (Jensen, 1976);
@@ -104,6 +105,9 @@ gc.AFM(df, fmt={"groupby": "Source"})
 
 # TAS fields of Cox et al. (1979): "cox_volcanic" or "cox_plutonic"
 gc.TAS(df, opt={"scheme": "cox_volcanic"})
+
+# Any three components (left, top, right), with a factor for each one
+gc.ternary(df, ["Zr", "Sr", "Y"], opt={"factors": (1, 0.5, 3)})
 ```
 
 ## Data Model
@@ -171,11 +175,11 @@ gc.closure(arr, total=100)
 ## Documentation
 
 Tutorial notebooks live in `docs/`. They demonstrate loading data,
-preprocessing, TAS diagrams (Le Maitre and Cox), AFM diagrams, K2O-SiO2 diagrams,
-FeO*/MgO-SiO2 (Miyashiro) diagrams, Jensen cation plots, Shand (A/CNK-A/NK)
-diagrams, R1-R2 (De la Roche) diagrams, spider diagrams, and custom plotting
-workflows. The notebooks are being revised to replace local `sys.path` hacks with
-normal package installation.
+preprocessing, TAS diagrams (Le Maitre and Cox), AFM diagrams, generic ternary
+diagrams, K2O-SiO2 diagrams, FeO*/MgO-SiO2 (Miyashiro) diagrams, Jensen cation
+plots, Shand (A/CNK-A/NK) diagrams, R1-R2 (De la Roche) diagrams, spider
+diagrams, and custom plotting workflows. The notebooks are being revised to
+replace local `sys.path` hacks with normal package installation.
 
 Example datasets are also included in `docs/`. `docs/plutonic_example.csv` is a
 selection from the compilation of Gard et al. (2019,

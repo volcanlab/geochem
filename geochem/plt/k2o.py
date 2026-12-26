@@ -5,7 +5,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import _finite, _normalize_major, _report_missing, _widen
+from ._common import (_arrays_to_frame, _check_unique, _finite, _normalize_major,
+                      _report_missing, _widen)
 from .scatter import scatter
 
 # All boundaries are (SiO2, K2O) pairs in wt%, from the highest to the lowest K2O.
@@ -164,7 +165,8 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     Raises:
         TypeError: If data is neither a DataFrame nor a two-item sequence.
         ValueError: If 'SiO2' or 'K2O' is missing, if fmt['groupby'] is one of
-            them, or if scheme is unknown.
+            them, if scheme is unknown, if a column used is repeated, or if the
+            arrays are not 1D or have different lengths.
     """
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
@@ -181,6 +183,7 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         missing = [col for col in ("SiO2", "K2O") if col not in data.columns]
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
+        _check_unique(data, ["SiO2", "K2O", groupby])
         values = _finite(data[["SiO2", "K2O"]])
         if opt["closure"]:
             plot_data = _normalize_major(data, ["SiO2", "K2O"])
@@ -194,10 +197,7 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                 print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
                       "value and are not plotted.")
     elif isinstance(data, (list, tuple)) and len(data) == 2:
-        plot_data = _finite(pd.DataFrame({
-            "SiO2": np.asarray(data[0]),
-            "K2O": np.asarray(data[1]),
-        }))
+        plot_data = _arrays_to_frame(["SiO2", "K2O"], data)
     else:
         raise TypeError("data must be a DataFrame or a sequence [SiO2, K2O]")
 

@@ -6,6 +6,7 @@ Geochemical diagrams with Matplotlib
 
 from .tas import tas_diagram, TAS
 from .trivar import convert_abc_to_xy, triangle, tridata, AFM, triangle_lineplot
+from .trivar import triangle_boundary, ternary
 from .spider import spider, spider_norm, spiderplot
 from .scatter import scatter
 from .harker import harker

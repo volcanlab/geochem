@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence, Tuple
 
-from ._common import _finite, _report_missing, _widen
+from ._common import _arrays_to_frame, _check_unique, _report_missing, _widen
 from .scatter import scatter
 from ..utils import molar_proportions
 
@@ -189,7 +189,9 @@ def shand(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     Raises:
         TypeError: If data is neither a DataFrame nor a two-item sequence.
         ValueError: If a required column is missing, if fmt['groupby'] is one of
-            the axes ('A/CNK' or 'A/NK'), or if opt['apatite'] is used with arrays.
+            the axes ('A/CNK' or 'A/NK'), if opt['apatite'] is used with arrays,
+            if a column used is repeated, or if the arrays are not 1D or have
+            different lengths.
     """
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
@@ -207,6 +209,7 @@ def shand(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         missing = [col for col in required if col not in data.columns]
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
+        _check_unique(data, required + [groupby])
         plot_data, causes = _shand_ratios(data, opt["apatite"])
         counts = [f"{mask.sum()} {cause}" for cause, mask in causes.items()
                   if mask.any()]
@@ -223,10 +226,7 @@ def shand(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             raise ValueError("opt['apatite'] needs a DataFrame with the oxides: the "
                              "ratios [A/CNK, A/NK] cannot be corrected")
         # A ratio calculated by the user without alkalis is infinite
-        plot_data = _finite(pd.DataFrame({
-            _X: np.asarray(data[0]),
-            _Y: np.asarray(data[1]),
-        }))
+        plot_data = _arrays_to_frame([_X, _Y], data)
     else:
         raise TypeError("data must be a DataFrame or a sequence [A/CNK, A/NK]")
 

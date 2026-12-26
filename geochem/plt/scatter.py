@@ -4,7 +4,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Dict, Any, Sequence
 
-from ._common import _group_colors, _missing_message
+from ._common import (_check_same_shape, _check_unique, _group_colors,
+                      _missing_message)
 from ..utils import _to_float
 
 def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y_col: str = 'Y', fmt: Optional[Dict[str, Any]] = None, opt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> plt.Axes:
@@ -38,6 +39,11 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
 
     Returns:
         matplotlib.axes.Axes: The Axes object containing the plot.
+
+    Raises:
+        TypeError: If data is neither a DataFrame nor a two-item sequence.
+        ValueError: If a column used is missing or repeated, or if the arrays have
+            different lengths.
     """
     opt_default = {'dropna': True, 'report': True}
     opt = {**opt_default, **(opt or {})}
@@ -53,6 +59,12 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
         'grid': True
     }
     fmt = {**fmt_default, **(fmt or {})}
+
+    if isinstance(data, pd.DataFrame):
+        _check_unique(data, [x_col, y_col, fmt['groupby']])
+    elif isinstance(data, (list, tuple)) and len(data) == 2:
+        # Without dropna, one x array can have several series (columns) of y
+        _check_same_shape(["x_array", "y_array"], data, rows_only=not opt['dropna'])
 
     if ax is None:
         _, ax = plt.subplots()

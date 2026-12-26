@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import _finite, _widen
+from ._common import _arrays_to_frame, _check_unique, _finite, _widen
 from .scatter import scatter
 from ..parameters import getnames_major
 from ..utils import closure
@@ -305,7 +305,8 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
     Raises:
         TypeError: If data is neither a DataFrame nor a two-item sequence.
         ValueError: If a major oxide is missing, if fmt['groupby'] is one of the
-            axes, or if the scheme is unknown.
+            axes, if the scheme is unknown, if a column used is repeated, or if
+            the arrays are not 1D or have different lengths.
     """
     fmt_default = {"abbrev": False, "groupby": None, "marker": "o",
                    "linestyle": "", "ms": 6, "legend": True, "grid": False,
@@ -328,6 +329,9 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
         missing = [col for col in oxides if col not in data.columns]
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
+        # The other oxides are only used to normalize
+        used = oxides if opt["closure"] else ["SiO2", "Na2O", "K2O"]
+        _check_unique(data, used + [groupby])
         major = _finite(data[oxides])
         incomplete = major.isnull().any(axis=1)
         if opt["closure"]:
@@ -352,10 +356,7 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
                 print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
                       "value and are not plotted.")
     elif isinstance(data, (list, tuple)) and len(data) == 2:
-        plot_data = _finite(pd.DataFrame({
-            "SiO2": np.asarray(data[0]),
-            _ALKALIS: np.asarray(data[1]),
-        }))
+        plot_data = _arrays_to_frame(["SiO2", _ALKALIS], data)
     else:
         raise TypeError("data must be a DataFrame or a sequence [SiO2, Na2O + K2O]")
 

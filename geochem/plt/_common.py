@@ -37,6 +37,52 @@ def _finite(data: pd.DataFrame) -> pd.DataFrame:
     return _to_float(data).replace([np.inf, -np.inf], np.nan)
 
 
+def _arrays_to_frame(names: Sequence[str], arrays: Sequence[Any]) -> pd.DataFrame:
+    """
+    Return a float DataFrame, with a column for each array, as _finite does.
+
+    Raises:
+        ValueError: If any item is not 1D or if they have different lengths. pandas
+            would repeat a scalar to the length of the other items.
+    """
+    columns = [np.asarray(array) for array in arrays]
+    if any(column.ndim != 1 for column in columns) or (
+        len({len(column) for column in columns}) != 1
+    ):
+        raise ValueError(f"[{', '.join(map(str, names))}] must be 1D arrays of the "
+                         "same length")
+    return _finite(pd.DataFrame(dict(zip(names, columns))))
+
+
+def _check_same_shape(names: Sequence[str], arrays: Sequence[Any],
+                      rows_only: bool = False) -> None:
+    """
+    Raise ValueError if the arrays have different shapes, for example a scalar and
+    a 1D array. Scalars and 2D arrays are valid if all have the same shape.
+
+    Use rows_only=True to compare only the number of rows, as ax.plot does.
+    """
+    shapes = {np.shape(array)[:1] if rows_only else np.shape(array)
+              for array in arrays}
+    if len(shapes) != 1:
+        raise ValueError(f"[{', '.join(names)}] must have the same length")
+
+
+def _check_unique(data: pd.DataFrame, columns: Sequence[Any]) -> None:
+    """
+    Raise ValueError if data has more than one column with any of these names.
+
+    None means that no column was chosen, for example no groupby.
+    """
+    # Index.duplicated also works with column names such as pd.NA
+    duplicated = set(data.columns[data.columns.duplicated()])
+    repeated = [str(col) for col in dict.fromkeys(columns)
+                if col is not None and col in duplicated]
+    if repeated:
+        raise ValueError("data has more than one column with the same name: "
+                         f"{', '.join(repeated)}")
+
+
 def _normalize_major(data: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame:
     """
     Close the major oxides to 100 wt% and return some of them.
@@ -51,6 +97,9 @@ def _normalize_major(data: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame
         that lack any of _CLOSURE_REQUIRED are returned as NaN; report them with
         _report_missing. If one of those columns does not exist, the values are
         returned without normalizing, and a message is printed.
+
+    Raises:
+        ValueError: If a major oxide is repeated in data and has to be normalized.
     """
     columns = list(columns)
     missing = [col for col in _CLOSURE_REQUIRED if col not in data.columns]
@@ -59,6 +108,7 @@ def _normalize_major(data: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame
               f"Columns not found: {', '.join(missing)}.")
         return _finite(data[columns])
 
+    _check_unique(data, getnames_major())
     major = _finite(data[[col for col in getnames_major() if col in data.columns]])
     incomplete = major[list(_CLOSURE_REQUIRED)].isnull().any(axis=1)
     # The rows are kept, as NaN, so that scatter still knows every group.

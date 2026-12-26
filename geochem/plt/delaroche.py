@@ -5,7 +5,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import _finite, _normalize_major, _report_missing, _widen
+from ._common import (_arrays_to_frame, _check_unique, _finite, _normalize_major,
+                      _report_missing, _widen)
 from .scatter import scatter
 from ..parameters import getnames_major
 from ..utils import _TWO_CATIONS, molar_proportions
@@ -288,8 +289,9 @@ def R1R2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
 
     Raises:
         TypeError: If data is neither a DataFrame nor a two-item sequence.
-        ValueError: If scheme is unknown, if a required column is missing, or if
-            fmt['groupby'] is one of the axes ('R1' or 'R2').
+        ValueError: If scheme is unknown, if a required column is missing, if
+            fmt['groupby'] is one of the axes ('R1' or 'R2'), if a column used is
+            repeated, or if the arrays are not 1D or have different lengths.
     """
     _check_scheme(scheme)
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
@@ -304,6 +306,7 @@ def R1R2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                          "the diagram. Use another column to group the samples.")
 
     if isinstance(data, pd.DataFrame):
+        _check_unique(data, [groupby])
         plot_data = _prepare_oxides(data, opt["closure"], opt["dropna"])
         if groupby is not None and groupby in data.columns:
             plot_data[groupby] = data[groupby]
@@ -312,10 +315,7 @@ def R1R2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                 print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
                       "value and are not plotted.")
     elif isinstance(data, (list, tuple)) and len(data) == 2:
-        plot_data = _finite(pd.DataFrame({
-            _X: np.asarray(data[0]),
-            _Y: np.asarray(data[1]),
-        }))
+        plot_data = _arrays_to_frame([_X, _Y], data)
         # A sum of concentrations cannot be negative
         negative = plot_data[_Y] < 0
         plot_data = plot_data.mask(negative)

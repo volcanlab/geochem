@@ -22,6 +22,8 @@ lower-level workflow.
   - calculate `FeOT` from `FeO` and `Fe2O3`.
 - Closure normalization for DataFrames and NumPy arrays.
 - Molar proportions and cation percentages from oxides in wt%.
+- CIPW norm in wt% or cation %, with several options to divide total iron into FeO
+  and Fe2O3 (a fixed ratio, or the equations of Le Maitre, 1976).
 - Matplotlib-based geochemical diagrams:
   - TAS diagram, with the fields of Le Maitre et al. (1989) or Cox et al. (1979),
     the latter for volcanic or plutonic rocks;
@@ -98,6 +100,19 @@ df = pd.read_csv("data_example.csv")
 gc.preproc(df)
 
 df.head()
+```
+
+For the CIPW norm:
+
+```python
+# The example data report total iron only (FeOT), so the oxidation state must be
+# chosen: a Fe2O3/FeO ratio, one ratio for each sample, "lemaitre_volcanic" or
+# "lemaitre_plutonic"
+norm = gc.cipw(df, iron="lemaitre_volcanic")
+norm = gc.cipw(df, iron=0.15, units="cation")
+
+# Leave "iron" out only if your data have measured FeO and Fe2O3
+# norm = gc.cipw(measured_df)
 ```
 
 For plotting:
@@ -207,8 +222,8 @@ diagrams, K2O-SiO2 diagrams, FeO*/MgO-SiO2 (Miyashiro) diagrams, Jensen cation
 plots, Shand (A/CNK-A/NK) diagrams, R1-R2 (De la Roche) diagrams, granite
 diagrams of Pearce et al. (1984), diagrams of Winchester and Floyd (1977), basalt
 diagrams of Pearce and Cann (1973), adakite diagrams ((La/Yb)N-YbN and Sr/Y-Y), spider
-diagrams (with a separate notebook for the OIB normalization), and custom plotting
-workflows.
+diagrams (with a separate notebook for the OIB normalization), the CIPW norm, and
+custom plotting workflows.
 The notebooks are being revised to replace local `sys.path` hacks with normal
 package installation.
 
@@ -225,6 +240,7 @@ geochem/
   parameters.py      Standard names and reference values
   preproc.py         DataFrame preprocessing pipeline
   utils.py           Closure, FeOT and cation utilities
+  norms.py           CIPW norm and division of total iron
   plt/               Plotting functions and diagrams
   coda/              Compositional data analysis utilities
 docs/                Tutorial notebooks and example data

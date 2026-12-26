@@ -1,0 +1,97 @@
+SampleID,Sample,Rock,Type,Volcano,Reference,DOI,SiO2,Sr,Y,La,Yb
+39205,pomez-04,dacite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,64.68,553.0,7.4,12.75,0.63
+39207,ll-015,dacite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,63.45,584.0,8.95,12.2,0.74
+39216,madhst3-13.5,dacite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,63.26,627.5,8.7,11.65,0.86
+39228,ll-046,dacite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,64.08,540.0,7.15,11.55,0.61
+39230,lrbpomez01.2,dacite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,64.8,551.5,7.6,12.25,0.68
+39237,nl135,andesite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,58.63,598.5,10.6,9.35,0.94
+39241,lllb01.3,dacite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,63.25,592.0,8.7,12.55,0.78
+39242,madhst-2,dacite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,63.72,581.0,8.85,12.95,0.86
+39246,madbhst3-13.1,dacite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,63.75,585.0,7.6,9.55,0.71
+39250,lrbpomez01.1,dacite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,64.64,548.0,7.35,12.1,0.62
+39252,lcbs01.1,andesite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,59.44,627.5,10.0,9.95,0.83
+39253,lcbpomez01.1,dacite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,65.09,527.0,7.3,12.2,0.61
+39258,lllb01.1,dacite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,64.05,587.0,7.9,10.8,0.75
+39262,ll-037,dacite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,64.22,579.5,8.0,11.65,0.68
+39264,nl169,dacite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,63.68,571.0,8.4,12.8,0.7
+39269,nl015a,andesite,Adakite,Nevado de Longavi,Rodriguez et al. (2007),10.1093/petrology/egm049,59.03,635.0,9.55,7.8,0.81
+34685,qc-143,adakite,Adakite,Quimsacocha,Beate et al. (2001),10.1016/s0012-821x(01)00466-6,58.8,785.0,9.1,17.5,0.74
+34686,qc-150,adakite,Adakite,Quimsacocha,Beate et al. (2001),10.1016/s0012-821x(01)00466-6,60.1,870.0,20.0,21.0,1.42
+34687,qc-249,adakite,Adakite,Quimsacocha,Beate et al. (2001),10.1016/s0012-821x(01)00466-6,58.85,710.0,34.5,19.4,2.35
+34688,qc-140,adakite,Adakite,Quimsacocha,Beate et al. (2001),10.1016/s0012-821x(01)00466-6,71.0,545.0,5.2,13.5,0.4
+34689,qc-246,adakite,Adakite,Quimsacocha,Beate et al. (2001),10.1016/s0012-821x(01)00466-6,62.0,627.0,8.4,13.3,0.67
+34690,qc-146,adakite,Adakite,Quimsacocha,Beate et al. (2001),10.1016/s0012-821x(01)00466-6,60.3,825.0,11.0,16.5,0.86
+34691,qc-154,adakite,Adakite,Quimsacocha,Beate et al. (2001),10.1016/s0012-821x(01)00466-6,60.7,885.0,9.0,16.0,0.72
+34692,qc-141,adakite,Adakite,Quimsacocha,Beate et al. (2001),10.1016/s0012-821x(01)00466-6,63.0,685.0,12.2,16.5,0.77
+34693,qc-100,adakite,Adakite,Quimsacocha,Beate et al. (2001),10.1016/s0012-821x(01)00466-6,71.0,535.0,4.9,13.5,0.38
+34694,qc-109,adakite,Adakite,Quimsacocha,Beate et al. (2001),10.1016/s0012-821x(01)00466-6,71.7,545.0,4.7,14.0,0.37
+34695,qc-205,adakite,Adakite,Quimsacocha,Beate et al. (2001),10.1016/s0012-821x(01)00466-6,62.0,700.0,8.8,13.0,0.71
+34696,qc-153,adakite,Adakite,Quimsacocha,Beate et al. (2001),10.1016/s0012-821x(01)00466-6,62.4,830.0,7.2,17.0,0.56
+34697,qc-145,adakite,Adakite,Quimsacocha,Beate et al. (2001),10.1016/s0012-821x(01)00466-6,60.5,800.0,9.5,14.0,0.77
+34698,qc-212,adakite,Adakite,Quimsacocha,Beate et al. (2001),10.1016/s0012-821x(01)00466-6,61.4,720.0,10.5,14.5,0.73
+34699,qc-142,adakite,Adakite,Quimsacocha,Beate et al. (2001),10.1016/s0012-821x(01)00466-6,63.25,630.0,13.6,15.8,0.78
+286841,p79818,adakite,Adakite,Solander Islands,Foley et al. (2013),10.1093/petrology/egs082,58.2,2200.0,16.62,97.2,1.437
+286842,p79819,adakite,Adakite,Solander Islands,Foley et al. (2013),10.1093/petrology/egs082,58.2,2269.0,17.5,93.2,1.483
+286843,p79791,adakite,Adakite,Solander Islands,Foley et al. (2013),10.1093/petrology/egs082,60.69,1079.0,10.86,30.0,1.228
+286846,p79777,adakite,Adakite,Solander Islands,Foley et al. (2013),10.1093/petrology/egs082,61.12,1265.0,12.0,41.15,1.361
+286850,p79815,adakite,Adakite,Solander Islands,Foley et al. (2013),10.1093/petrology/egs082,60.26,1349.0,15.5,42.3,1.628
+286851,p79820,adakite,Adakite,Solander Islands,Foley et al. (2013),10.1093/petrology/egs082,60.87,930.8,14.14,34.59,1.555
+286852,p79821,adakite,Adakite,Solander Islands,Foley et al. (2013),10.1093/petrology/egs082,60.68,1140.0,13.02,34.5,1.472
+286853,p79877a,adakite,Adakite,Solander Islands,Foley et al. (2013),10.1093/petrology/egs082,61.31,1088.0,13.94,28.52,1.586
+286855,p79778,adakite,Adakite,Solander Islands,Foley et al. (2013),10.1093/petrology/egs082,62.19,1182.0,11.79,40.4,1.319
+286856,p79781,adakite,Adakite,Solander Islands,Foley et al. (2013),10.1093/petrology/egs082,61.59,1153.0,11.29,24.27,1.309
+286857,p79783,adakite,Adakite,Solander Islands,Foley et al. (2013),10.1093/petrology/egs082,61.54,1165.0,12.58,35.01,1.41
+40213,iii-d2,dacite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,67.9,233.9,52.6,29.5,5.69
+40214,iii-d3,dacite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,68.45,194.8,51.2,28.4,5.62
+40215,iii-d4,dacite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,68.77,182.6,52.1,28.9,5.55
+40216,iii-r2,rhyolite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,70.46,161.2,58.6,33.4,6.41
+40218,iv-a2,andesite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,58.11,381.3,46.7,23.7,4.3
+40219,iv-a3,andesite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,58.71,374.7,33.2,18.1,3.4
+40220,iv-a4,andesite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,62.8,289.283,42.7,24.9,4.6
+40221,iv-d1,dacite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,66.13,230.7,51.9,29.0,5.62
+40222,iv-d2,dacite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,66.69,230.4,52.3,29.4,5.74
+40223,civ-r1,rhyolite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,71.33,141.6,60.3,34.9,6.66
+40224,civ-r2,rhyolite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,71.06,143.1,59.3,34.7,6.62
+40225,civ-r3,rhyolite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,71.41,147.4,60.5,33.8,6.63
+40227,cv-d1,dacite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,68.55,185.9,52.9,29.1,5.57
+40228,cv-d2,dacite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,68.96,188.0,54.4,30.9,5.84
+40231,cvi-d1,dacite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,69.73,168.786,52.9,31.2,5.95
+40232,cvi-d2,dacite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,69.92,160.9,52.7,30.4,5.86
+40233,cvi-d3,dacite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,69.52,162.8,53.6,31.7,6.22
+40234,cvi-d4,dacite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,69.83,168.9,52.9,31.4,5.84
+40235,cvi-r1,rhyolite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,70.01,156.7,54.0,30.2,5.82
+40238,i-a8,andesite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,60.51,353.5,50.0,25.1,5.13
+40239,i-a7,andesite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,59.75,338.5,42.3,22.2,4.41
+40242,i-a3,andesite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,56.59,394.3,36.5,18.0,3.77
+40243,i-a1,andesite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,56.46,347.6,35.0,16.6,3.75
+40251,i-d1,dacite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,64.05,288.8,46.7,28.3,5.08
+40252,i-d2,dacite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,64.57,267.4,57.5,34.5,5.73
+40253,i-d3,dacite,Arc,Puyehue-Cordon Caulle,Gerlach et al. (1988),10.1093/petrology/29.2.333,64.65,244.7,47.4,28.5,5.12
+336528,f0810,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,64.62,293.05,24.11,4.157,2.3
+336529,f0805,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,66.03,292.9,24.99,4.58,2.535
+336530,f0819,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.33,275.6,21.65,3.969,2.227
+336531,f0806d-1,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.31,275.63,22.48,4.097,2.304
+336532,f0818,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.21,279.99,23.07,4.246,2.354
+336533,f0823,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.15,321.03,25.86,4.71,2.619
+336534,f0816,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.11,292.57,24.2,4.135,2.251
+336535,f0806c-1,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.04,309.71,24.86,4.538,2.546
+336536,f0806d-2,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.0,308.52,24.63,4.486,2.509
+336537,f0806c-2,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,64.96,271.92,21.99,3.952,2.235
+336538,f0817,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,64.18,290.71,24.11,4.006,2.153
+336539,f0811,andesite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,60.41,302.23,19.64,2.915,1.66
+336540,f0806b-2,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.14,256.58,20.63,3.759,2.114
+336541,f0813,andesite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,57.14,311.45,18.08,2.774,1.57
+336542,f0804,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,64.46,256.19,21.1,3.5,2.048
+336543,f0802,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.9,202.48,16.69,3.001,1.707
+336544,f0807,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.34,267.88,21.85,4.018,2.237
+336545,f0801a,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.78,333.04,26.62,4.877,2.772
+336546,f0821,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,66.09,290.15,24.18,4.054,2.161
+336547,f0808,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.37,323.83,25.93,4.734,2.631
+336548,f0815a,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.44,288.35,23.8,4.012,2.178
+336549,f0812,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.45,289.14,23.78,4.02,2.182
+336550,f0803,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.45,286.74,23.9,4.17,2.321
+336551,f0809,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.59,287.68,23.89,4.002,2.148
+336552,f0820,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.65,272.02,22.77,4.111,2.307
+336553,f0814,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,66.05,291.78,24.56,4.137,2.23
+336554,f0822,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.83,292.94,24.54,4.011,2.111
+336555,f0801,dacite,Arc,Fonualei,Turner et al. (2012),10.1093/petrology/egs005,65.86,289.83,23.53,4.011,2.225

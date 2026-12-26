@@ -38,6 +38,8 @@ lower-level workflow.
     Zr/TiO2-Nb/Y, SiO2-Nb/Y and SiO2-Zr/TiO2;
   - tectonic setting of basalts (Pearce and Cann, 1973): Ti-Zr-Y, Ti-Zr-Sr and
     Ti-Zr;
+  - adakites and classical arc rocks: (La/Yb)N-YbN (Martin, 1986) and Sr/Y-Y (Defant
+    and Drummond, 1990);
   - spider diagrams;
   - Harker diagrams;
   - generic scatter plots.
@@ -124,6 +126,11 @@ gc.winchester_floyd(df, "Zr/TiO2-Nb/Y")
 # Tectonic setting of basalts: "Ti-Zr-Y", "Ti-Zr-Sr" or "Ti-Zr". The option plots
 # only the samples with 12 < CaO + MgO < 20 wt%
 gc.pearce_cann(df, "Ti-Zr-Y", opt={"basalt_range": True})
+
+# Adakites. La and Yb are normalized to the chondrite of Nakamura (1974), as the
+# fields are; "SM89", "MS95" or a dictionary with other values can be used
+gc.la_yb(df, opt={"normalization": "N74"})
+gc.sr_y(df)
 ```
 
 ## Data Model
@@ -195,12 +202,14 @@ preprocessing, TAS diagrams (Le Maitre and Cox), AFM diagrams, generic ternary
 diagrams, K2O-SiO2 diagrams, FeO*/MgO-SiO2 (Miyashiro) diagrams, Jensen cation
 plots, Shand (A/CNK-A/NK) diagrams, R1-R2 (De la Roche) diagrams, granite
 diagrams of Pearce et al. (1984), diagrams of Winchester and Floyd (1977), basalt
-diagrams of Pearce and Cann (1973), spider diagrams, and custom plotting workflows.
+diagrams of Pearce and Cann (1973), adakite diagrams ((La/Yb)N-YbN and Sr/Y-Y), spider
+diagrams, and custom plotting workflows.
 The notebooks are being revised to replace local `sys.path` hacks with normal
 package installation.
 
-Example datasets are also included in `docs/`. `docs/plutonic_example.csv` and
-`docs/granite_example.csv` are selections from the compilation of Gard et al. (2019,
+Example datasets are also included in `docs/`. `docs/plutonic_example.csv`,
+`docs/granite_example.csv` and `docs/adakite_example.csv` are selections from the
+compilation of Gard et al. (2019,
 [doi:10.5281/zenodo.3359791](https://doi.org/10.5281/zenodo.3359791)), distributed
 under CC BY 4.0.
 

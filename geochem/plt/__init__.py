@@ -10,6 +10,7 @@ from .spider import spider, spider_norm, spiderplot
 from .scatter import scatter
 from .harker import harker
 from .k2o import k2o_diagram, K2O_SiO2
+from .miyashiro import miyashiro_diagram, miyashiro
 
 #Import common utilities from the main path
 from ..utils import closure, calculate_FeOT

@@ -25,6 +25,7 @@ lower-level workflow.
   - TAS diagram;
   - AFM ternary diagram;
   - K2O-SiO2 diagram;
+  - FeO*/MgO-SiO2 diagram (Miyashiro, 1974);
   - spider diagrams;
   - Harker diagrams;
   - generic scatter plots.
@@ -162,9 +163,10 @@ gc.closure(arr, total=100)
 ## Documentation
 
 Tutorial notebooks live in `docs/`. They demonstrate loading data,
-preprocessing, TAS diagrams, AFM diagrams, K2O-SiO2 diagrams, spider diagrams,
-and custom plotting workflows. The notebooks are being revised to replace local
-`sys.path` hacks with normal package installation.
+preprocessing, TAS diagrams, AFM diagrams, K2O-SiO2 diagrams, FeO*/MgO-SiO2
+(Miyashiro) diagrams, spider diagrams, and custom plotting workflows. The
+notebooks are being revised to replace local `sys.path` hacks with normal package
+installation.
 
 Example datasets are also included in `docs/`.
 

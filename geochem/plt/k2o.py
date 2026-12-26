@@ -5,9 +5,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
+from ._common import _finite, _normalize_major, _widen
 from .scatter import scatter
-from ..parameters import getnames_major
-from ..utils import closure
 
 # All boundaries are (SiO2, K2O) pairs in wt%, from the highest to the lowest K2O.
 # They are not extended beyond the published points.
@@ -68,44 +67,11 @@ _SCHEMES = {
     },
 }
 
-# TiO2, MnO and P2O5 are minor: a sample can be normalized without them.
-_CLOSURE_REQUIRED = ("SiO2", "Al2O3", "FeOT", "MgO", "CaO", "Na2O", "K2O")
-
 
 def _set_axis_labels(ax: plt.Axes) -> None:
     """Write the axis labels of the diagram."""
     ax.set_xlabel("SiO$_2$ (wt%)")
     ax.set_ylabel("K$_2$O (wt%)")
-
-
-def _widen(limits: Sequence[float], values: np.ndarray) -> Sequence[float]:
-    """Return the axis limits, extended only where values fall outside them."""
-    low, high = limits
-    margin = 0.03 * (high - low)
-    if values.min() < low:
-        low = values.min() - margin
-    if values.max() > high:
-        high = values.max() + margin
-    return low, high
-
-
-def _normalize(data: pd.DataFrame) -> pd.DataFrame:
-    """Return SiO2 and K2O after closing the major oxides to 100 wt%."""
-    missing = [col for col in _CLOSURE_REQUIRED if col not in data.columns]
-    if missing:
-        print("Plotting without normalizing to 100 wt%. "
-              f"Columns not found: {', '.join(missing)}.")
-        return data[["SiO2", "K2O"]].astype(float)
-
-    oxides = [col for col in getnames_major() if col in data.columns]
-    major = data[oxides].astype(float)
-    incomplete = major[list(_CLOSURE_REQUIRED)].isnull().any(axis=1)
-    if incomplete.any():
-        print(f"{incomplete.sum()} samples out of {len(major)} cannot be normalized "
-              "to 100 wt% and are not plotted: they lack one or more of "
-              f"{', '.join(_CLOSURE_REQUIRED)}.")
-    # The rows are kept, as NaN, so that scatter still knows every group.
-    return closure(major, 100)[["SiO2", "K2O"]].mask(incomplete)
 
 
 def k2o_diagram(scheme: str = "peccerillo",
@@ -176,7 +142,8 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
 
     Args:
         data: DataFrame with numeric 'SiO2' and 'K2O' columns (wt%), or a
-            sequence of two 1D arrays [SiO2, K2O]. It is not modified.
+            sequence of two 1D arrays [SiO2, K2O]. It is not modified. Infinite
+            values are treated as missing.
         scheme: 'peccerillo', 'lemaitre' or 'rickwood' (see k2o_diagram).
         fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
             'legend' and 'show' (True by default). It is not modified.
@@ -215,9 +182,9 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         if opt["closure"]:
-            plot_data = _normalize(data)
+            plot_data = _normalize_major(data, ["SiO2", "K2O"])
         else:
-            plot_data = data[["SiO2", "K2O"]].astype(float)
+            plot_data = _finite(data[["SiO2", "K2O"]])
         if groupby is not None and groupby in data.columns:
             plot_data[groupby] = data[groupby]
             ungrouped = data[groupby].isnull().sum()
@@ -225,10 +192,10 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                 print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
                       "value and are not plotted.")
     elif isinstance(data, (list, tuple)) and len(data) == 2:
-        plot_data = pd.DataFrame({
+        plot_data = _finite(pd.DataFrame({
             "SiO2": np.asarray(data[0], dtype=float),
             "K2O": np.asarray(data[1], dtype=float),
-        })
+        }))
     else:
         raise TypeError("data must be a DataFrame or a sequence [SiO2, K2O]")
 

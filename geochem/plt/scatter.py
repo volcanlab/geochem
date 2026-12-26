@@ -98,7 +98,8 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
                     color = colors[name]
                     ax.plot(group[x_col], group[y_col], label=name,
                             marker=fmt['marker'], linestyle=fmt['linestyle'], ms=fmt['ms'], color=color)
-                if fmt['legend']:
+                # Without samples there is nothing to put in the legend
+                if fmt['legend'] and ax.get_legend_handles_labels()[0]:
                     # Place legend outside plot area if possible, adjust as needed
                     ax.legend(bbox_to_anchor=(1.02, 1.0), loc='upper left', borderaxespad=0.)
                     # Adjust layout to prevent legend overlap

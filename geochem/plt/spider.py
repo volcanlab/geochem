@@ -7,7 +7,7 @@ import matplotlib.cm as cm
 from typing import Union, List, Optional, Any, Dict
 
 from ..parameters import getvalues_SM89
-#from ..utils import closure
+from ..utils import _to_float
 
 def spiderplot(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = None, fmt: Optional[Dict[str, Any]] = None, opt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> plt.Axes:
     """
@@ -56,7 +56,7 @@ def spiderplot(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = None
                 print(f'{element} is not in the data')
                 elements.remove(element)
 
-        df = data[elements].copy()
+        df = _to_float(data[elements])
 
         if opt['dropna']:
             df.dropna(inplace=True)
@@ -166,7 +166,7 @@ def spider_norm(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = Non
                 present_elements.append(element)
 
         if len(present_elements) > 0:
-            df = data[present_elements].copy()
+            df = _to_float(data[present_elements])
             df = df / np.array(found_values)
             return df
         else:

@@ -11,9 +11,10 @@ from .scatter import scatter
 from .harker import harker
 from .k2o import k2o_diagram, K2O_SiO2
 from .miyashiro import miyashiro_diagram, miyashiro
+from .jensen import jensen_diagram, jensen
 
 #Import common utilities from the main path
-from ..utils import closure, calculate_FeOT
+from ..utils import closure, calculate_FeOT, molar_proportions, cation_percent
 from ..preproc import preproc 
 from ..parameters import getnames_all, getnames_major, getnames_REE, getnames_trace
 

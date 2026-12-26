@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from typing import Any, Dict, Sequence, Tuple
 
 from ..parameters import getnames_major
-from ..utils import closure
+from ..utils import _to_float, closure
 
 # TiO2, MnO and P2O5 are minor: a sample can be normalized without them.
 _CLOSURE_REQUIRED = ("SiO2", "Al2O3", "FeOT", "MgO", "CaO", "Na2O", "K2O")
@@ -34,7 +34,7 @@ def _group_colors(groups: pd.Series) -> Dict[Any, np.ndarray]:
 
 def _finite(data: pd.DataFrame) -> pd.DataFrame:
     """Return a float copy of data, with infinite values as missing (NaN)."""
-    return data.astype(float).replace([np.inf, -np.inf], np.nan)
+    return _to_float(data).replace([np.inf, -np.inf], np.nan)
 
 
 def _normalize_major(data: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame:
@@ -65,13 +65,15 @@ def _normalize_major(data: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame
     return closure(major, 100)[columns].mask(incomplete)
 
 
-def _missing_message(count: int, total: int, x_col: str, y_col: str,
+def _missing_message(count: int, total: int, columns: Sequence[str],
                      dropna: bool) -> str:
     """Return the message about the samples without one of the plotted values."""
+    quoted = [f"'{col}'" for col in columns]
+    names = f"{', '.join(quoted[:-1])} or {quoted[-1]}"
     if dropna:
         return (f"{count} samples out of {total} removed due to missing values in "
-                f"'{x_col}' or '{y_col}'.")
-    return (f"Warning: {count} samples with missing values in '{x_col}' or '{y_col}' "
+                f"{names}.")
+    return (f"Warning: {count} samples with missing values in {names} "
             "are being plotted (may cause errors or be ignored by plotting function).")
 
 
@@ -93,7 +95,7 @@ def _report_missing(values: pd.DataFrame, plot_data: pd.DataFrame, dropna: bool,
     missing = values.isnull().any(axis=1)
     not_normalized = plot_data[[x_col, y_col]].isnull().any(axis=1) & ~missing
     if missing.any():
-        message = _missing_message(missing.sum(), len(values), x_col, y_col, dropna)
+        message = _missing_message(missing.sum(), len(values), [x_col, y_col], dropna)
         print(f"{message} {note}".strip())
     if not_normalized.any():
         print(f"{not_normalized.sum()} samples out of {len(values)} cannot be "

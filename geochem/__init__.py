@@ -13,7 +13,7 @@ __author__  = 'Jose Luis Palma, jose@udec.cl'
 
 from .parameters import getnames_all, getnames_major, getnames_REE, getnames_trace
 
-from .utils import closure, calculate_FeOT
+from .utils import closure, calculate_FeOT, molar_proportions, cation_percent
 from .preproc import preproc, preproc_calculate_feot, preproc_make_numeric_columns, preproc_strip_whitespace
 
 # Specific functions that could run directly from the root package
@@ -27,7 +27,7 @@ __all__ = [
     # from parameters
     'getnames_all', 'getnames_major', 'getnames_REE', 'getnames_trace',
     # from utils
-    'closure', 'calculate_FeOT',
+    'closure', 'calculate_FeOT', 'molar_proportions', 'cation_percent',
     # from preproc
     'preproc', 'preproc_calculate_feot', 'preproc_make_numeric_columns', 'preproc_strip_whitespace',
 ]

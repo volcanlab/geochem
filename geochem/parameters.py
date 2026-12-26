@@ -34,6 +34,24 @@ def getnames_trace():
             ]
     return trace
 
+def getvalues_molwt():
+    """
+    Molecular weights of the major oxides (g/mol).
+
+    Calculated from the abridged standard atomic weights of IUPAC (Prohaska et
+    al., 2022, Pure and Applied Chemistry, 94, 573-600): O 15.999, Na 22.990,
+    Mg 24.305, Al 26.982, Si 28.085, P 30.974, K 39.098, Ca 40.078, Ti 47.867,
+    Mn 54.938 and Fe 55.845.
+
+    Returns a dictionary {oxide: molecular weight}. FeOT is total iron expressed
+    as FeO, so it has the weight of FeO.
+    """
+    return {
+        'SiO2': 60.083, 'TiO2': 79.865, 'Al2O3': 101.961, 'Fe2O3': 159.687,
+        'FeO': 71.844, 'FeOT': 71.844, 'MnO': 70.937, 'MgO': 40.304,
+        'CaO': 56.077, 'Na2O': 61.979, 'K2O': 94.195, 'P2O5': 141.943,
+    }
+
 def getvalues_SM89(source='chondrite'):
     """
     getvalues_SM89(source='chondrite')

@@ -353,8 +353,8 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
                       "value and are not plotted.")
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         plot_data = _finite(pd.DataFrame({
-            "SiO2": np.asarray(data[0], dtype=float),
-            _ALKALIS: np.asarray(data[1], dtype=float),
+            "SiO2": np.asarray(data[0]),
+            _ALKALIS: np.asarray(data[1]),
         }))
     else:
         raise TypeError("data must be a DataFrame or a sequence [SiO2, Na2O + K2O]")

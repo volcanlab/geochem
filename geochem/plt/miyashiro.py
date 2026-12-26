@@ -156,8 +156,8 @@ def miyashiro(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         # A ratio calculated by the user with MgO = 0 is infinite
         plot_data = _finite(pd.DataFrame({
-            "SiO2": np.asarray(data[0], dtype=float),
-            _RATIO: np.asarray(data[1], dtype=float),
+            "SiO2": np.asarray(data[0]),
+            _RATIO: np.asarray(data[1]),
         }))
     else:
         raise TypeError("data must be a DataFrame or a sequence [SiO2, FeOT/MgO]")

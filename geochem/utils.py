@@ -1,6 +1,11 @@
 import numpy as np
 import pandas as pd
-from typing import Union, Sequence
+from typing import List, Optional, Union, Sequence
+
+from .parameters import getvalues_molwt
+
+# Oxides with two cations per formula unit; the other major oxides have one
+_TWO_CATIONS = ("Al2O3", "Fe2O3", "Na2O", "K2O", "P2O5")
 
 def closure(data: Union[pd.DataFrame, np.ndarray] = None, total: float = 100.) -> Union[pd.DataFrame, np.ndarray]:
     """
@@ -63,13 +68,13 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
 
         #Create numpy arrays with FeO and Fe2O3
         if "FeO" in df.columns:
-            FeO = df["FeO"].to_numpy(dtype=float, copy=True)
+            FeO = df["FeO"].to_numpy(dtype=float, copy=True, na_value=np.nan)
             FeO[np.isnan(FeO)] = 0. #necessary for calculating FeOT
         else:
             FeO = np.zeros(n_rows)
 
         if "Fe2O3" in df.columns:
-            Fe2O3 = df["Fe2O3"].to_numpy(dtype=float, copy=True)
+            Fe2O3 = df["Fe2O3"].to_numpy(dtype=float, copy=True, na_value=np.nan)
             Fe2O3[np.isnan(Fe2O3)] = 0. #necessary for calculating FeOT
         else:
             Fe2O3 = np.zeros(n_rows)
@@ -80,7 +85,7 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
         if "FeOT" in df.columns:
             #I shouldn't modified FeOT, in a row, 
             #unless it's np.nan or 0, and FeO-Fe2O3 exist.
-            FeOT = df["FeOT"].to_numpy(dtype=float, copy=True)
+            FeOT = df["FeOT"].to_numpy(dtype=float, copy=True, na_value=np.nan)
             for i,feot0 in enumerate(FeOT):
                 #Check if FeOT has a value
                 if np.isnan(feot0) or feot0==0:   
@@ -98,9 +103,9 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
         return None
     elif isinstance(data, (list, tuple)) and len(data) == 3:
         FeO_orig, Fe2O3_orig, FeOT_orig = data
-        FeO = np.array(FeO_orig, dtype=float)
-        Fe2O3 = np.array(Fe2O3_orig, dtype=float)
-        FeOT = np.array(FeOT_orig, dtype=float)
+        FeO = _to_float(FeO_orig)
+        Fe2O3 = _to_float(Fe2O3_orig)
+        FeOT = _to_float(FeOT_orig)
 
         FeO_clean = FeO.copy()
         FeO_clean[np.isnan(FeO_clean)] = 0.
@@ -119,3 +124,126 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
         return [FeO_orig, Fe2O3_orig, FeOT]
     else:
         raise TypeError("Input must be a pandas DataFrame or a sequence of 3 numpy arrays: [FeO, Fe2O3, FeOT]")
+
+
+def _to_float(data: Union[pd.DataFrame, Sequence[float]]
+              ) -> Union[pd.DataFrame, np.ndarray]:
+    """
+    Return a float copy of a DataFrame, or a float array from any other sequence.
+
+    Any missing value, also pd.NA, becomes NaN.
+    """
+    if not isinstance(data, pd.DataFrame):
+        values = np.asarray(data)
+        if values.dtype != object:
+            return values.astype(float)
+        # only object arrays can hold pd.NA
+        return np.where(pd.isna(values), np.nan, values).astype(float)
+    # DataFrame.to_numpy(na_value=...) and astype fail with pd.NA in object columns
+    return data.mask(data.isna(), np.nan).astype(float)
+
+
+def _oxide_names(data: Union[pd.DataFrame, np.ndarray],
+                 oxides: Optional[Sequence[str]]) -> List[str]:
+    """Return the oxide of each column of data, after checking them."""
+    if isinstance(data, pd.DataFrame):
+        names = list(data.columns if oxides is None else oxides)
+        columns = list(data.columns)
+        missing = [name for name in names if name not in columns]
+        if missing:
+            raise ValueError(f"Required columns not found: {', '.join(missing)}")
+    elif isinstance(data, np.ndarray):
+        if oxides is None:
+            raise ValueError("oxides is required when data is a numpy array")
+        names = columns = list(oxides)
+        if data.ndim not in (1, 2) or data.shape[-1] != len(names):
+            raise ValueError("numpy array must be 1D or 2D, with one value or "
+                             f"column for each of the {len(names)} oxides")
+    else:
+        raise TypeError("Input data must be a pandas DataFrame or numpy array")
+
+    repeated = [str(name) for name in dict.fromkeys(names)
+                if names.count(name) > 1 or columns.count(name) > 1]
+    if repeated:
+        raise ValueError(f"Repeated oxides: {', '.join(repeated)}. Each one must be "
+                         "given only once")
+
+    known = getvalues_molwt()
+    unknown = [str(name) for name in names if name not in known]
+    if unknown:
+        raise ValueError(f"No molecular weight for: {', '.join(unknown)}. "
+                         f"Select only these oxides: {', '.join(known)}")
+    return names
+
+
+def molar_proportions(data: Union[pd.DataFrame, np.ndarray],
+                      oxides: Optional[Sequence[str]] = None
+                      ) -> Union[pd.DataFrame, np.ndarray]:
+    """
+    Divide the oxides (wt%) by their molecular weights.
+
+    Args:
+        data: DataFrame with oxides in the columns, or numpy array of one sample
+            (1D) or samples x oxides (2D), in wt%. It is not modified. Infinite
+            values are treated as missing (NaN).
+        oxides: Names of the oxides, as in getvalues_molwt. Required for arrays,
+            in the order of the columns. In a DataFrame, columns to use (all of
+            them by default).
+
+    Returns:
+        New DataFrame or array with the moles of each oxide per 100 g of rock.
+
+    Raises:
+        TypeError: If data is neither a DataFrame nor a numpy array.
+        ValueError: If an oxide is not a column of data or has no molecular
+            weight, if it is repeated, or if oxides does not match the array.
+    """
+    names = _oxide_names(data, oxides)
+    molwt = getvalues_molwt()
+    if isinstance(data, pd.DataFrame):
+        values = _to_float(data[names]).to_numpy()
+    else:
+        values = _to_float(data)
+    moles = values / [molwt[name] for name in names]
+    moles[~np.isfinite(moles)] = np.nan
+    if isinstance(data, pd.DataFrame):
+        return pd.DataFrame(moles, index=data.index, columns=names)
+    return moles
+
+
+def cation_percent(data: Union[pd.DataFrame, np.ndarray],
+                   oxides: Optional[Sequence[str]] = None
+                   ) -> Union[pd.DataFrame, np.ndarray]:
+    """
+    Convert oxides (wt%) to cation percentages that sum to 100.
+
+    The total includes only the oxides given. The result does not depend on the
+    sum of the analysis, so closure is not necessary before.
+
+    Args:
+        data: DataFrame or numpy array, as in molar_proportions. It is not
+            modified.
+        oxides: Names of the oxides, as in molar_proportions.
+
+    Returns:
+        New DataFrame or array. Each column keeps the name of its oxide but
+        contains the percentage of its cation (Al in 'Al2O3'). Samples with any
+        missing value, or with a total that is not positive, are NaN: missing
+        oxides are never taken as zero.
+
+    Raises:
+        TypeError: If data is neither a DataFrame nor a numpy array.
+        ValueError: As in molar_proportions, or if FeOT is given together with
+            FeO or Fe2O3, since iron would be counted twice.
+    """
+    names = _oxide_names(data, oxides)
+    if "FeOT" in names and ("FeO" in names or "Fe2O3" in names):
+        raise ValueError("Use either FeOT or FeO and Fe2O3, not both: iron would "
+                         "be counted twice")
+    moles = molar_proportions(data, oxides)
+    cations = np.asarray(moles) * [2 if name in _TWO_CATIONS else 1 for name in names]
+    total = cations.sum(axis=-1, keepdims=True)
+    percent = 100 * cations / np.where(total > 0, total, np.nan)
+    if isinstance(data, pd.DataFrame):
+        return pd.DataFrame(percent, index=data.index, columns=names)
+    return percent

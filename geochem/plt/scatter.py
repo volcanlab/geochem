@@ -5,6 +5,7 @@ import matplotlib.pyplot as plt
 from typing import Union, Optional, Dict, Any, Sequence
 
 from ._common import _group_colors, _missing_message
+from ..utils import _to_float
 
 def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y_col: str = 'Y', fmt: Optional[Dict[str, Any]] = None, opt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> plt.Axes:
     """
@@ -89,7 +90,7 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
         if Nrows_nan > 0 and opt['dropna']:
             plot_data.dropna(subset=nan_check_cols, inplace=True)
         if Nrows_nan > 0 and opt['report']:
-            print(_missing_message(Nrows_nan, Nrows_orig, x_col, y_col, opt['dropna']))
+            print(_missing_message(Nrows_nan, Nrows_orig, nan_check_cols, opt['dropna']))
 
         # Plotting logic
         if fmt['groupby'] is not None:
@@ -124,8 +125,8 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
             ax.grid(True, linestyle='--', alpha=0.6) # Add a light grid for better readability
 
     elif isinstance(data, (list, tuple)) and len(data) == 2:
-        x_data = np.array(data[0], dtype=float)
-        y_data = np.array(data[1], dtype=float)
+        x_data = _to_float(data[0])
+        y_data = _to_float(data[1])
         
         if opt['dropna']:
             valid = ~(np.isnan(x_data) | np.isnan(y_data))

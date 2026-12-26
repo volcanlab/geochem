@@ -195,8 +195,8 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                       "value and are not plotted.")
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         plot_data = _finite(pd.DataFrame({
-            "SiO2": np.asarray(data[0], dtype=float),
-            "K2O": np.asarray(data[1], dtype=float),
+            "SiO2": np.asarray(data[0]),
+            "K2O": np.asarray(data[1]),
         }))
     else:
         raise TypeError("data must be a DataFrame or a sequence [SiO2, K2O]")

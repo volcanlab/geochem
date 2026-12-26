@@ -7,7 +7,7 @@ import matplotlib.cm as cm
 from typing import Union, List, Tuple, Optional, Any, Dict, Sequence
 
 from ..parameters import getnames_major, getvalues_IB71xy
-from ..utils import closure
+from ..utils import _to_float, closure
 
 def convert_abc_to_xy(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """
@@ -275,9 +275,9 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
             ax.plot(xt,yt, label='All data', **fmt['fmt_plt'])
 
     elif isinstance(data, (list, tuple)) and len(data) == 3:
-        A = np.array(data[0], dtype=float)
-        F = np.array(data[1], dtype=float)
-        M = np.array(data[2], dtype=float)
+        A = _to_float(data[0])
+        F = _to_float(data[1])
+        M = _to_float(data[2])
         
         if opt['dropna']:
             valid = ~(np.isnan(A) | np.isnan(F) | np.isnan(M))

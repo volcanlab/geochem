@@ -5,13 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "geochem"
 dynamic = ["version"]
-description = "A Python package for exploration, description, and analysis of geochemical data."
+description = "A Python package for exploration, description, and analysis of geochemical data of rocks and waters."
 readme = "README.md"
 authors = [{name = "Jose Luis Palma", email = "jose@udec.cl"}]
 requires-python = ">=3.9"
 license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
-keywords = ["geochemistry", "petrology", "volcanology", "CIPW norm", "geochemical diagrams"]
+keywords = ["geochemistry", "petrology", "volcanology", "hydrogeochemistry", "water chemistry",
+            "geothermometry", "CIPW norm", "geochemical diagrams"]
 classifiers = [
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
@@ -24,7 +25,7 @@ classifiers = [
 dependencies = [
     "numpy",
     "pandas",
-    "matplotlib",
+    "matplotlib>=3.7",
 ]
 
 [project.optional-dependencies]

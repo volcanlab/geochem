@@ -196,7 +196,7 @@ gcplt.TAS(df, fmt={**quiet, "abbrev": True}, ax=axes[0, 0])
 gcplt.AFM(df, fmt={**fmt}, ax=axes[0, 1])
 gcplt.shand(df, fmt={**quiet}, ax=axes[1, 0])
 gcplt.pearce_cann(df, "Ti-Zr-Y", fmt={**quiet}, ax=axes[1, 1])
-axes[0, 1].get_legend().remove()                      # 0.8.2 always draws it in AFM
+axes[0, 1].get_legend().remove()                      # or "legend": False (not in 0.8.2)
 for ax, letter in zip(axes.flat, "abcd"):
     ax.set_title(f"({letter})", loc="left", fontweight="bold")
 handles, labels = axes[0, 0].get_legend_handles_labels()

@@ -1,11 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
 Diagrams of water analyses. Corrections of `closure`, `AFM` and the ternary diagrams, and
-new warnings. Diagrams of complete analyses, without negative values, do not change.
+new warnings. The diagrams of rocks do not change with complete analyses, without negative
+values. **If you used `closure` with incomplete analyses, or with negative values, check
+the results:** see *Fixed* and *Changed*.
 
 ### Added
+
+Water analyses:
 
 - `piper` and `piper_diagram`: diagram of Piper (1944) for water analyses, with the optional
   limits of the hydrochemical facies of Back (1966).
@@ -25,10 +29,16 @@ new warnings. Diagrams of complete analyses, without negative values, do not cha
   facies of the Piper diagram. `parameters.getvalues_ions` has the molar masses and charges.
   A missing ion is never taken as zero, and no sample is removed for its balance unless it
   is requested.
-- Two example tables of thermal waters, `colca_water_example.csv` and
-  `yellowstone_water_example.csv`, and the notebooks 68 (Piper), 70 (Stiff), 72
-  (Cl-SO4-HCO3), 74 (Cl-Li-B) and 76 (Na-K-Mg).
-- The Agent Skill explains all the functions of water analyses.
+
+Data and documentation, only in the repository:
+
+- Two example tables of thermal waters: `colca_water_example.csv` (35 samples of Peru, Tyc
+  et al., 2022, CC BY 4.0) and `yellowstone_water_example.csv` (121 samples of the U.S.
+  Geological Survey, McCleskey et al., 2022, CC0 1.0). `DATA_SOURCES.md` describes their
+  origin and changes.
+- The notebooks 68 (Piper), 70 (Stiff), 72 (Cl-SO4-HCO3), 74 (Cl-Li-B) and 76 (Na-K-Mg).
+- The Agent Skill explains all the functions of water analyses, and `skills/README.md` how to
+  ask an AI assistant to install `geochem` and the skill.
 
 ### Fixed
 
@@ -95,6 +105,9 @@ new warnings. Diagrams of complete analyses, without negative values, do not cha
   `"<5"`), and for each geochemical component with any text: Matplotlib plots them as
   categories, in the order of the samples. The figure does not change; use `preproc()` before.
   Labels, such as those of `Sample` or `Source`, are not reported.
+- The package requires Matplotlib 3.7 or newer. It was already necessary, but it was not
+  declared: before 3.6, `import geochem.plt` failed, and with 3.6, `spider` failed in axes
+  that are not a subplot.
 
 ## 0.8.2
 

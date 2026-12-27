@@ -2,13 +2,10 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it using these metadata."
 title: geochem
 type: software
-version: "0.8.2"
-date-released: "2026-12-26"
-doi: 10.5281/zenodo.25673563
+version: "0.9.0"
+date-released: "2026-12-27"
+doi: 10.5281/zenodo.25668593
 identifiers:
-  - type: doi
-    value: 10.5281/zenodo.25673563
-    description: "Version 0.8.2"
   - type: doi
     value: 10.5281/zenodo.25668593
     description: "All versions"
@@ -17,12 +14,15 @@ authors:
     family-names: Palma
     email: jose@udec.cl
     affiliation: "Department of Earth Sciences, University of Concepción, Chile"
-abstract: "A Python package for exploration, description, and analysis of geochemical data."
+abstract: "A Python package for exploration, description, and analysis of geochemical data of rocks and waters."
 repository-code: https://github.com/volcanlab/geochem
 license: MIT
 keywords:
   - geochemistry
   - petrology
   - volcanology
+  - hydrogeochemistry
+  - water chemistry
+  - geothermometry
   - CIPW norm
   - geochemical diagrams

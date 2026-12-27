@@ -1,6 +1,6 @@
 # Water analyses: Piper, Stiff, thermal waters, geothermometers
 
-**From version 0.9.0** (not in 0.8.2). They are there if `hasattr(gcplt, "piper")`. Contents: data and units,
+**They need geochem 0.9.0 or later** (`hasattr(gcplt, "piper")`). Contents: data and units,
 charge balance, `piper`, `piper_facies`, `stiff`, `cl_so4_hco3`, `cl_li_b`, `na_k_mg`, `geothermometers`, `maturity_index`.
 
 ```python

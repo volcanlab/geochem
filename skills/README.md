@@ -2,9 +2,9 @@
 
 [`geochem/`](geochem/) is an [Agent Skill](https://agentskills.io/specification) that teaches an AI
 assistant to use the Python package [geochem](https://github.com/volcanlab/geochem): which diagram to
-use, which columns it needs, and how to customize it. The published skill on GitHub `main` is written
-for geochem 0.8.2, and also explains the diagrams of water analyses, which are available from 0.9.0
-(before its release, only in the code of GitHub). Install the Python package from [PyPI](https://pypi.org/project/geochem/) and get
+use, which columns it needs, and how to customize it. The skill is written for geochem 0.9.0, the first
+version with the diagrams of water analyses. With an older version, update the package
+(`python -m pip install --upgrade geochem`). Install the Python package from [PyPI](https://pypi.org/project/geochem/) and get
 the skill separately from GitHub: `pip install geochem` does **not** include the skill.
 
 ```text

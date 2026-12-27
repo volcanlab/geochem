@@ -109,17 +109,17 @@ AFM(data=None, fmt=None, opt=None, ax=None)
 - **Columns:** `Na2O`, `K2O`, `FeOT`, `MgO` (wt%). It is not necessary to normalize.
 - **opt:** `I&B71` (True): boundary of Irvine and Baragar (1971), tholeiitic above and
   calc-alkaline below; `dropna` (True); `closure` has no effect.
-- **fmt, different from the other diagrams:** `title` (`""`), `verts` (`("A", "F", "M")`),
-  `vertsize` (12), `groupby`, `fmt_plt`, `fmt_str`, `show` (True). After 0.8.2, also `marker`
-  (`"o"`), `linestyle` (`""`), `ms` (6), `legend` (True), and `verts` can be None.
+- **fmt, different from the other diagrams:** `title` (`""`), `verts` (`("A", "F", "M")`, or None),
+  `vertsize` (12), `groupby`, `marker` (`"o"`), `linestyle` (`""`), `ms` (6), `legend` (True), `fmt_plt`,
+  `fmt_str`, `show` (True).
   - `fmt_plt` is a dictionary for `ax.plot`. It replaces the default, so always give `marker` and
-    `linestyle`: with only `{"ms": 8}` you get a line without markers. After 0.8.2, if you
-    also give `marker`, `linestyle` or `ms`, it is added to them.
-  - Do not put `color` in `fmt_plt` with `groupby`: each group has its color (TypeError in 0.8.2; a
-    message later). To change the colors, use `style_groups` (SKILL.md, section 7).
+    `linestyle`: with only `{"ms": 8}` you get a line without markers. If you
+    also give `marker`, `linestyle` or `ms` in `fmt`, it is added to them.
+  - Do not put `color` in `fmt_plt` with `groupby`: each group has its color, and a message
+    says it (TypeError in 0.8.2). To change the colors, use `style_groups` (SKILL.md, section 7).
   - `fmt_str`, such as `"r^"`, replaces `fmt_plt`. With groups, its color is not used.
-- Samples with only zeros are not plotted. After 0.8.2, nor those with a negative value, with a message.
-- **In version 0.8.2** (corrected later):
+- Samples with only zeros, or with a negative value, are not plotted. A message counts the negative ones.
+- **Only in 0.8.2** (corrected in 0.9.0):
   - `marker`, `ms`, `linestyle` and `legend` are **ignored**, and also `fmt_str` with a DataFrame
     without groups: use `fmt_plt`. `ax.get_legend().remove()` removes the legend.
   - `AFM` adds its default keys to your `fmt` and `opt`: **pass new dictionaries**, `{**fmt}`.

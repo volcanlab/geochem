@@ -5,7 +5,7 @@ Do not add references that you did not check. If a boundary is approximate, say 
 
 ## Software
 
-Palma, J. L. (2026). *geochem* (Version 0.8.2) [Software]. Zenodo.
+Palma, J. L. (2026). *geochem* (Version 0.9.0) [Software]. Zenodo.
 https://doi.org/10.5281/zenodo.25668593
 
 Write the installed version. This DOI represents all versions and always shows the latest one; the

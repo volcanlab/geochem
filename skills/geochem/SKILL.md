@@ -2,11 +2,11 @@
 name: geochem
 description: Plot and analyze whole-rock geochemical data (igneous petrology, volcanology) with the Python package geochem. Use when the user wants a geochemical diagram or calculation, or has a table with SiO2, MgO, La, Zr, and similar columns - TAS, AFM, K2O-SiO2, Harker and other variation diagrams, spider / multi-element / REE patterns normalized to chondrite, primitive mantle, N-MORB or OIB, ternary plots, tectonic discrimination of basalts and granites (Pearce, Wood, Meschede, Shervais, Mullen, Harris), Winchester-Floyd, Jensen, Miyashiro, Shand A/CNK, R1-R2, adakite Sr/Y and La/Yb, CMAS, QAPF-like and normative diagrams, CIPW norm, FeOT, closure to 100 wt%, or log-ratios (clr, alr). Also for water analyses - Piper, Stiff, Cl-SO4-HCO3, Cl-Li-B, Na-K-Mg, geothermometers, charge balance. Also use to customize, combine, or export these figures for publication, or when code imports geochem. Not for geochronology, isotope modeling, or mineral chemistry.
 license: MIT
-compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for geochem 0.8.2; the water diagrams need 0.9.0 or later.
+compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for and tested with geochem 0.9.0; the water diagrams need 0.9.0 or later.
 metadata:
   author: Jose Luis Palma
-  version: "1.2"
-  geochem-version: "0.8.2"
+  version: "1.3"
+  geochem-version: "0.9.0"
 ---
 
 # geochem
@@ -23,13 +23,15 @@ python -m pip install geochem            # add "geochem[excel]" to read .xlsx fi
 python -c "import geochem; print(geochem.__version__)"
 ```
 
-This skill describes version 0.8.2. Versions 0.8.0 and 0.8.1 have the same diagrams, but `geochem.coda`
-gives **wrong results without an error** with a DataFrame, and `preproc` loses text without a message: propose
-to update them (`python -m pip install --upgrade geochem`). **After 0.8.2** marks corrections that are not in 0.8.2,
-only in the code of GitHub until the next version (`__version__` can still be 0.8.2: they are there if
-`"legend" in gcplt.AFM.__doc__`). The examples work with both, except those of **water analyses, which are only
-from 0.9.0** (or in the code of GitHub: `hasattr(gcplt, "piper")`). With another version, or if a call fails, check with
-`help(gcplt.TAS)`; do not guess. Ask before installing if the user did not request it.
+This skill describes version 0.9.0. If the version is older, propose to update it (`python -m pip install --upgrade geochem`):
+
+- **0.8.2** does not have the functions of water analyses, and `closure` accepts wrong values without a message. The notes
+  *In 0.8.2* of this skill say what is different; ignore them with 0.9.0. The other examples work with both.
+- **0.8.1 and 0.8.0**, also: `geochem.coda` gives **wrong results without an error** with a DataFrame, and `preproc` loses
+  text without a message.
+
+With another version, or if a call fails, check with `help(gcplt.TAS)`; do not guess. Ask before installing if the
+user did not request it.
 
 ## 2. Data model
 
@@ -39,7 +41,7 @@ One row per sample, one column per component. **Names are exact and case-sensiti
 |---|---|---|
 | Major oxides | wt% | `SiO2 TiO2 Al2O3 FeO Fe2O3 FeOT MnO MgO CaO Na2O K2O P2O5` |
 | Trace elements | ppm | the symbol: `Rb Sr Y Zr Nb Ba La Ce Nd Sm Eu Yb Th U V Cr Ni ...` |
-| Waters, from 0.9.0 | mg/L | `Ca Mg Na K Cl SO4 HCO3`, optional `CO3 Li B` ([waters.md](references/waters.md)) |
+| Waters | mg/L | `Ca Mg Na K Cl SO4 HCO3`, optional `CO3 Li B` ([waters.md](references/waters.md)) |
 | Metadata | - | any other name (`Sample`, `Suite`, `Rock`...), useful to group |
 
 `FeOT` is total iron as FeO. The units are never checked: convert ppb, or oxides in ppm,
@@ -146,7 +148,7 @@ Read the reference file **only when you need it**:
 | [diagrams-tectonic.md](references/diagrams-tectonic.md) | Tectonic setting, adakites, counting samples per field |
 | [normative.md](references/normative.md) | CIPW norm, iron oxidation, and normative diagrams |
 | [spider.md](references/spider.md) | Spider and REE diagrams: modes, gaps, colors, normalization |
-| [waters.md](references/waters.md) | **Before any plot of waters** (from 0.9.0): units, alkalinity, Mg = 0, limits of use |
+| [waters.md](references/waters.md) | **Before any plot of waters**: units, alkalinity, Mg = 0, limits of use |
 | [general-plots.md](references/general-plots.md) | `scatter`, `harker`, `ternary`, and the ternary building blocks |
 | [customization.md](references/customization.md) | Colors, markers, multi-panel and publication figures, new diagrams |
 | [data-and-utilities.md](references/data-and-utilities.md) | Loading and cleaning tables, closure, FeOT, cations, log-ratios |
@@ -183,10 +185,10 @@ major oxides. Seven are mandatory (SiO2 Al2O3 FeOT MgO CaO Na2O K2O) and three a
 tolerated if missing (TiO2 MnO P2O5):
 
 - one of the three is missing: it plots, with a `Warning`: a first approximation;
-- a *sample* lacks one of the seven: it is not plotted (after 0.8.2, nor with a negative oxide);
+- a *sample* lacks one of the seven: it is not plotted, nor with a negative oxide;
 - a *column* of the seven does not exist: the values are plotted **without normalizing**;
-- `opt={"closure": False}` plots the values as they are. **Without normalizing, 0.8.2 also plots negative
-  oxides** (Na2O + K2O can look valid): remove them before. After 0.8.2 they are left out, with a message.
+- `opt={"closure": False}` plots the values as they are. Samples with negative oxides are left out,
+  with a message. **In 0.8.2 they are plotted** (Na2O + K2O can look valid): remove them before.
 
 Do not normalize the table before: the functions do it. Ratios and ternaries do not need it.
 
@@ -198,8 +200,7 @@ Do not normalize the table before: the functions do it. Ratios and ternaries do 
 | ternary diagrams (also `yoder_tilley`) | `title groupby marker linestyle ms legend vertsize show` |
 | `ternary` adds | `verts triangle` |
 | `TAS` adds; `shand` adds; `qz_ab_or` adds | `abbrev`; `is_line`; `minima` |
-| `AFM` (different) | `title groupby verts vertsize fmt_plt fmt_str show` |
-| `AFM` adds, only after 0.8.2 | `marker linestyle ms legend` |
+| `AFM` (`marker linestyle ms legend` are ignored in 0.8.2) | `title groupby marker linestyle ms legend verts vertsize fmt_plt fmt_str show` |
 | `piper` | `title groupby marker linestyle ms legend vertsize grid facies show` |
 | `stiff` | `title label groupby scale ncols labelsize fmt_plt legend show` |
 | `cl_so4_hco3`; `cl_li_b`; `na_k_mg` add to the ternary keys | `verts labels`; `verts`; `verts labels temperatures` |
@@ -223,8 +224,8 @@ Do not normalize the table before: the functions do it. Ratios and ternaries do 
 | `units tolerance drop_unbalanced` | `piper`, `stiff` | `"mg/L"`, `5`, `False` |
 | `trace_units` | `cl_li_b`: units of Li and B, `"mg/L"` or `"ug/L"` | `"mg/L"` |
 
-**Unknown keys are ignored without an error**. In 0.8.2 only `spider` warns, and only for `opt`; after
-0.8.2, all the diagrams and templates print `Warning: unknown fmt keys ignored`, also for `opt`.
+**Unknown keys are ignored without an error**: all the diagrams and templates print
+`Warning: unknown fmt keys ignored`, also for `opt`. In 0.8.2 only `spider` warns, and only for `opt`.
 There is no `color`, `palette`, `figsize`, `alpha`, `xlim`, or `size` key: use Matplotlib.
 
 ## 7. Customize
@@ -330,8 +331,8 @@ gcplt.triangle_boundary([(50, 0, 50), (20, 80, 0)], ax=ax,   # placeholder coord
 | `Repeated columns` | Two columns with the same component, also if only the spaces differ: keep one |
 | `FeOT cannot be calculated` | A value of iron is a text such as `3,2`: correct it with the source ([details](references/data-and-utilities.md#calculate_feot-total-iron-as-feo)) |
 | Few or no numbers in a logarithmic axis; a group hides another | See [customization.md](references/customization.md) |
-| `scatter` or `harker` with an axis in the wrong order, or `has text, such as` | The column is text (`"1"`, `"<5"`), plotted as categories: use `preproc`. **0.8.2 does it without a message** |
-| `module 'geochem.plt' has no attribute 'piper'` | The diagrams of waters are from 0.9.0: update, or install from GitHub |
+| `scatter` or `harker` with an axis in the wrong order, or `has text, such as` | The column is text (`"1"`, `"<5"`), plotted as categories: use `preproc`. In 0.8.2 there is no message |
+| `module 'geochem.plt' has no attribute 'piper'` | geochem is older than 0.9.0: update it |
 | Waters `not plotted: missing values in HCO3`, or `zero in Mg` | Missing is not zero, and Mg = 0 is not a measurement: [waters.md](references/waters.md) |
 | `The norm needs 'FeO' and 'Fe2O3'` | Give `iron` (section 4) |
 | Too few points | Read the messages: missing values, or outside fixed axes |
@@ -340,8 +341,8 @@ gcplt.triangle_boundary([(50, 0, 50), (20, 80, 0)], ax=ax,   # placeholder coord
 | `cannot be ...: it is an axis` | `groupby` must not be a plotted variable |
 | `module 'geochem' has no attribute 'plt'` | `import geochem.plt as gcplt` |
 | Titles or symbols missing after `AFM`, `triangle` or `tridata` | In 0.8.2 they add keys to your `fmt` and `opt`: pass a new dictionary, `fmt={**fmt}`, each time |
-| `data has negative values`, `data has infinite values`, `Columns with text` | `gc.closure` after 0.8.2: correct or leave out these samples or columns. **0.8.2 gives wrong numbers without an error** |
-| `AFM` ignores `marker`, `ms`, `legend` | Version 0.8.2. Use `"fmt_plt": {"marker": "s", "linestyle": "", "ms": 6}` (all three keys) |
+| `data has negative values`, `data has infinite values`, `Columns with text` | `gc.closure`: correct or leave out these samples or columns. **In 0.8.2 there is no error, and the numbers are wrong** |
+| `AFM` ignores `marker`, `ms`, `legend` | geochem 0.8.2: update it, or use `"fmt_plt": {"marker": "s", "linestyle": "", "ms": 6}` (all three keys) |
 
 ## 11. Scientific rules
 

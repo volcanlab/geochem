@@ -114,11 +114,11 @@ closure(data=None, total=100.0)
   give**. Select the ten major oxides, without text columns and without FeO and Fe2O3 (iron would
   count twice).
 - **Missing values are left out of the sum**, so the other oxides are too high. Check that they are complete.
-- **Version 0.8.2 does it without a warning**, and also accepts negative or infinite values, booleans and repeated
-  columns: the numbers look valid. Check the table before. In an array, a missing value makes the row NaN.
-- After 0.8.2, a DataFrame and an array give the same result: a warning counts the samples with missing values, or
+- A DataFrame and an array give the same result: a warning counts the samples with missing values, or
   with iron counted twice, and a ValueError rejects negative or infinite values, text, booleans, dates and
   repeated columns.
+- **In 0.8.2 there are no warnings**, and it also accepts negative or infinite values, booleans and repeated
+  columns: the numbers look valid. Check the table before. In an array, a missing value makes the row NaN.
 
 ```python
 rocks = pd.DataFrame({"SiO2": [48.9, 60.1], "TiO2": [1.5, 0.8], "Al2O3": [16.0, 16.8],
@@ -173,7 +173,7 @@ A, F, M = getvalues_IB71()                # boundary of Irvine and Baragar (1971
 x, y = getvalues_IB71xy()                 # the same, as x-y positions in the triangle
 ```
 
-From 0.9.0 (not in 0.8.2), `getvalues_ions()` has the ions of water analyses, `{ion: (g/mol, charge)}`.
+`getvalues_ions()` has the ions of water analyses, `{ion: (g/mol, charge)}` (not in 0.8.2).
 
 `getvalues_SM89` returns an empty dictionary if the name is wrong, and has an extra key, `"Source"`,
 with the name of the reference.

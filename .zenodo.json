@@ -1,7 +1,7 @@
 {
   "title": "geochem",
-  "version": "0.8.2",
-  "description": "A Python package for exploration, description, and analysis of geochemical data. The MIT License applies to the source code only. Example data keep their own licenses; see docs/data/THIRD_PARTY.md.",
+  "version": "0.9.0",
+  "description": "A Python package for exploration, description, and analysis of geochemical data of rocks and waters. It has diagrams of igneous petrology and tectonic setting, spider diagrams, the CIPW norm, compositional data analysis, and, for water analyses, Piper, Stiff, Cl-SO4-HCO3, Cl-Li-B and Na-K-Mg diagrams with the K-Na and K-Mg geothermometers. The MIT License applies to the source code only. The example data in docs/data/ keep their own terms: CC BY 4.0, CC BY-SA 4.0, CC0 1.0, and, for one table (data_example.csv and datos_ejemplo.xlsx), no open license was found. See docs/data/THIRD_PARTY.md for each table.",
   "creators": [
     {
       "name": "Palma, Jose Luis",
@@ -15,6 +15,9 @@
     "geochemistry",
     "petrology",
     "volcanology",
+    "hydrogeochemistry",
+    "water chemistry",
+    "geothermometry",
     "CIPW norm",
     "geochemical diagrams"
   ]

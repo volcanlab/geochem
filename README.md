@@ -5,8 +5,8 @@
 
 `geochem` is a small Python package for exploring, preprocessing, plotting, and
 analyzing geochemical data. It is designed for notebook-based work with
-volcanic and igneous geochemical datasets, while still exposing reusable
-functions for custom figures and workflows.
+volcanic and igneous rocks, and with water analyses, while still exposing
+reusable functions for custom figures and workflows.
 
 The package works primarily with `pandas.DataFrame` objects where rows are
 samples and columns are geochemical components named with conventional symbols
@@ -23,6 +23,7 @@ lower-level workflow.
 - [Geochemical diagrams](#diagrams) made with Matplotlib, and low-level functions to
   build custom figures.
 - Compositional data analysis in `geochem.coda`.
+- Water analyses: charge balance, facies, geothermometers and diagrams.
 
 ## Use geochem With an AI Assistant
 
@@ -147,16 +148,15 @@ uv run --with jupyter --with openpyxl jupyter lab
 
 ## Citation
 
-If you use this software, cite the version you used. For version 0.8.2:
+If you use this software, cite the version you used. For version 0.9.0:
 
-> Palma, J. L. (2026). *geochem* (Version 0.8.2) [Software]. Zenodo.
-> [doi:10.5281/zenodo.25673563](https://doi.org/10.5281/zenodo.25673563)
+> Palma, J. L. (2026). *geochem* (Version 0.9.0) [Software]. Zenodo.
+> [doi:10.5281/zenodo.25668593](https://doi.org/10.5281/zenodo.25668593)
 
 Machine-readable citation metadata are in
 [CITATION.cff](https://github.com/volcanlab/geochem/blob/main/CITATION.cff).
-The DOI above identifies version 0.8.2;
-[10.5281/zenodo.25668593](https://doi.org/10.5281/zenodo.25668593) represents all
-versions and always points to the latest one.
+The DOI above represents all versions and always points to the latest one. Zenodo lists
+there the DOI of each version.
 
 ## Author
 

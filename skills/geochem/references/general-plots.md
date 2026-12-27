@@ -36,8 +36,8 @@ scatter(data, x_col='X', y_col='Y', fmt=None, opt=None, ax=None)
 - **opt:** `dropna` (True), `report` (True): print how many samples have missing values.
 - It does not normalize. Ratios: calculate them in a new column.
 - The columns must be numeric: text such as `"<5"` is plotted as categories, not as numbers. Use
-  `preproc` before; it converts only the geochemical components. 0.8.2 does not warn; after
-  it, `scatter` and `harker` print a warning for each column.
+  `preproc` before; it converts only the geochemical components. `scatter`
+  and `harker` print a warning for each column (not in 0.8.2).
 
 ```python
 data = df.assign(**{"Rb/Sr": df["Rb"] / df["Sr"]})
@@ -127,17 +127,17 @@ convert_abc_to_xy(a, b, c)
 ```
 
 - `triangle`: the empty triangle. **fmt:** `title` (None), `verts` (`("X", "Y", "Z")`), `vertsize`
-  (12), `fmt_plt` (style of the sides), `show` (False). For no names use `("", "", "")`; None
-  works only after 0.8.2 (TypeError in 0.8.2).
-- `tridata`: points or lines from three **NumPy arrays** (not lists in 0.8.2): left, top, right. It does
-  not filter the samples and has no groups: remove the missing, infinite and negative values before (0.8.2
-  can plot two negative values inside the triangle), and call it once for each group. **fmt:** `fmt_plt`, `fmt_str`,
+  (12), `fmt_plt` (style of the sides), `show` (False). For no names use None
+  (in 0.8.2, `("", "", "")`: None gives a TypeError).
+- `tridata`: points or lines from three arrays or lists (in 0.8.2, only NumPy arrays): left, top, right. Points with
+  infinite values, or with a sum that is not positive, are not plotted, with a message (0.8.2 plots them, even inside the
+  triangle). Other points with negative values plot outside, with a warning: remove them before. It has no groups: call it
+  once for each. **fmt:** `fmt_plt`, `fmt_str`,
   `label` (None), `show` (**True**: write `"show": False`).
 - `triangle_lineplot`: lines parallel to one side, where the component `icomp` (0 left, 1 top, 2
   right) has the fractions `perc` (from 0 to 1). **Always give `ax` and a color**, or each line has its
-  own figure (0.8.2) or color. It returns None, or the points with `returnline=True`. For the points of
-  several lines, call it once for each: 0.8.2 returns only the last value of `perc`; after it, all of them,
-  with a row of NaN between two lines. **fmt:** `fmt_plt`, `fmt_str`, `label`, `show` (False).
+  own color (in 0.8.2, its own figure). It returns None, or the points with `returnline=True`: with several values of
+  `perc`, a row of NaN separates the lines (0.8.2 returns only the last one). **fmt:** `fmt_plt`, `fmt_str`, `label`, `show` (False).
 - `convert_abc_to_xy`: the x, y position in the figure of left, top and right. Use it with any
   artist of Matplotlib: `ax.scatter`, `ax.text`, `ax.annotate`.
 - `fmt_plt` **replaces** the default in `triangle`, `tridata` and `triangle_lineplot`: give `marker` and

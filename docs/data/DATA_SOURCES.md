@@ -4,13 +4,14 @@ This document describes the origin of the example tables that were corrected, th
 corrections, and what was checked. The files were **corrected in place**, with the same
 names, so that the versions with errors are not used by accident. The previous versions
 are in the Git history: for example, `git show 85ed3e1:docs/data_example.csv` prints the
-table before the corrections.
+table before the corrections. Up to version 0.8.0 the tables were in `docs/`, so the
+commands of this document use that path.
 
 The other tables of this folder (`adakite_example.csv`, `granite_example.csv`,
 `granite_hf_example.csv`, `plutonic_example.csv` and `taktip_basalt_example.csv`) were not
-changed. The [README](../README.md#documentation) and their notebooks describe them.
+changed. The [guide](../README.md#example-data-and-licenses) and their notebooks describe them.
 `greenstone_example.csv` is described in the notebook
-[22 Jensen diagram](22%20Jensen%20diagram.ipynb). The licenses of all the tables, and the
+[22 Jensen diagram](../22%20Jensen%20diagram.ipynb). The licenses of all the tables, and the
 sources of the boundaries of the diagrams, are in [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## `data_example.csv` and `datos_ejemplo.xlsx`
@@ -93,7 +94,7 @@ with and without the `georoc` tag. The 27 rows above were checked by matching
 local `SampleID` (without `Gard:`) to `sample_id` in Gard's v1.1.0 `sample.csv`,
 then joining on `ref_id` to `reference.csv` (`data_source = georoc`). The columns
 `Reference` and `DOI` attribute the original study of each sample. The notebook
-[34 Pearce-Cann diagrams](34%20Pearce-Cann%20diagrams.ipynb) describes the selection
+[34 Pearce-Cann diagrams](../34%20Pearce-Cann%20diagrams.ipynb) describes the selection
 and columns.
 
 ### Corrections

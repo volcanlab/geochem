@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.8.1
+
+The functions of the package do not change: this release updates the repository,
+the documentation and the metadata.
+
+### Added
+
+- An [Agent Skill](https://github.com/volcanlab/geochem/tree/main/skills) in `skills/`,
+  to use geochem with AI assistants. It is not included in the PyPI package.
+- The Zenodo DOI in the README and in `CITATION.cff`.
+- `docs/README.md`, a guide with the list of diagrams, the options of the spider
+  diagrams, the data model, more examples, and the sources of the example data.
+
+### Changed
+
+- The example tables, `DATA_SOURCES.md` and `THIRD_PARTY.md` moved from `docs/` to
+  `docs/data/`. Their data are the same. The notebooks read them from the new folder;
+  update the path if your own code reads them from `docs/`.
+- The main README is shorter. The details are now in `docs/README.md`.
+- The Zenodo description states that the MIT License covers the source code only, and
+  that the example data keep their own licenses.
+
+### Removed
+
+- The script `docs/digitize_boundaries.py`, with the author's measurements of some
+  boundaries. The boundaries of the package do not change, and `THIRD_PARTY.md` still
+  lists the figures used and their licenses.
+
 ## 0.8.0
 
 This is the first tagged release. The notes summarize changes since the initial

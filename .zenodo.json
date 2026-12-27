@@ -1,7 +1,7 @@
 {
   "title": "geochem",
-  "version": "0.8.0",
-  "description": "A Python package for exploration, description, and analysis of geochemical data.",
+  "version": "0.8.1",
+  "description": "A Python package for exploration, description, and analysis of geochemical data. The MIT License applies to the source code only. Example data keep their own licenses; see docs/data/THIRD_PARTY.md.",
   "creators": [
     {
       "name": "Palma, Jose Luis",

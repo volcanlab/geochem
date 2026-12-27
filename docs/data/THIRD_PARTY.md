@@ -1,9 +1,9 @@
 # Third-Party Sources
 
-The code of `geochem` is distributed under the [MIT License](../LICENSE). This document
+The code of `geochem` is distributed under the [MIT License](../../LICENSE). This document
 lists the published material used for the boundaries of the diagrams, the reference values
 and the example data, with the licenses that were found. It is a record of sources, not
-legal advice. The MIT License does not apply to the example data of `docs/`, which keep the
+legal advice. The MIT License does not apply to the example data of `docs/data/`, which keep the
 terms given below. The package installed from PyPI does not include `docs/`.
 
 No source code of other programs is included. In particular, no code or coordinates of
@@ -13,9 +13,8 @@ the current version. Some comments mention them only because the results were co
 ## Boundaries Measured on Published Figures
 
 The original articles give these boundaries only as drawings. Their positions were measured
-for `geochem` on the figures of the next table. The figures themselves are not included.
-[digitize_boundaries.py](digitize_boundaries.py) has the measurements in pixels of the first
-six diagrams, and compares them with the corresponding boundaries in the package.
+for `geochem` by its author on the figures of the next table. The figures themselves are not
+included. The modules of `geochem/plt/` have the resulting coordinates, and cite the figure.
 
 For Altermann (1991) and Rollinson (1993), which are all rights reserved, and
 for figures without a verified open license, the author's basis for reuse is
@@ -64,7 +63,7 @@ J. Cortés.
 
 ## Example Data
 
-| File in `docs/` | Source | License |
+| File in `docs/data/` | Source | License |
 |---|---|---|
 | `adakite_example.csv`, `taktip_basalt_example.csv` | GEOROC selections via Gard et al. (2019), v1.1.0; columns renamed | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | `basalt_example.csv` | 27 rows from GEOROC via Gard et al. (2019); 12 other Gard rows; 56 from Stracke et al. (2022) | CC BY-SA 4.0 for the 27 GEOROC rows; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for the other 68. See [DATA_SOURCES.md](DATA_SOURCES.md) for the row identifiers and changes |

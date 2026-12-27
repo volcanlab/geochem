@@ -13,7 +13,7 @@ from .scatter import scatter
 # All points are (x, y): Nb/Y, Zr/TiO2 (both in ppm, that is, Zr / (10000 TiO2 wt%))
 # and SiO2 in wt%. Winchester and Floyd (1977) do not list coordinates, so these are
 # approximate. They were digitized here from figures of other articles that redraw the
-# diagrams (docs/THIRD_PARTY.md):
+# diagrams (docs/data/THIRD_PARTY.md):
 #   Altermann (1991, figs. 2 and 3A): the subalkaline fields and the curves in the three
 #     diagrams. His figures do not show all the alkaline fields.
 #   Dusel-Bacon et al. (2007, fig. B4, U.S. Geological Survey, public domain): the rest

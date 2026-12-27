@@ -12,7 +12,8 @@ from ..parameters import getvalues_SM89
 
 # Closed fields, as (x, y). The original articles give them only as figures, so all of
 # them are approximate, and the versions drawn by other authors differ. They were
-# digitized here from later figures with the license CC BY 4.0 (docs/THIRD_PARTY.md):
+# digitized here from later figures with the license CC BY 4.0
+# (docs/data/THIRD_PARTY.md):
 #   (La/Yb)N-YbN: fields of Martin (1986), from fig. 11a of Jing et al. (2026). The
 #     error of the measurement is about 0.1 of YbN and 1 of (La/Yb)N. In fig. 12b of Liu
 #     et al. (2023), the adakite field differs by up to 0.2 of YbN, and the arc field

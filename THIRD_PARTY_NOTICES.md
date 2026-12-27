@@ -36,5 +36,5 @@ licensed CC BY-NC-ND 4.0; no table or text is reproduced). No open license is
 claimed for tables without a verified license; only cited numerical values are
 used.
 
-See [Third-Party Sources](https://github.com/volcanlab/geochem/blob/main/docs/THIRD_PARTY.md)
+See [Third-Party Sources](https://github.com/volcanlab/geochem/blob/main/docs/data/THIRD_PARTY.md)
 for the detailed provenance and separate example-data terms.

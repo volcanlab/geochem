@@ -2,11 +2,11 @@
 name: geochem
 description: Plot and analyze whole-rock geochemical data (igneous petrology, volcanology) with the Python package geochem. Use when the user wants a geochemical diagram or calculation, or has a table with SiO2, MgO, La, Zr, and similar columns - TAS, AFM, K2O-SiO2, Harker and other variation diagrams, spider / multi-element / REE patterns normalized to chondrite, primitive mantle, N-MORB or OIB, ternary plots, tectonic discrimination of basalts and granites (Pearce, Wood, Meschede, Shervais, Mullen, Harris), Winchester-Floyd, Jensen, Miyashiro, Shand A/CNK, R1-R2, adakite Sr/Y and La/Yb, CMAS, QAPF-like and normative diagrams, CIPW norm, FeOT, closure to 100 wt%, or log-ratios (clr, alr). Also use to customize, combine, or export these figures for publication, or when code imports geochem. Not for geochronology, isotope modeling, or mineral chemistry.
 license: MIT
-compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for and tested with geochem 0.8.0.
+compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for and tested with geochem 0.8.0 and 0.8.1.
 metadata:
   author: Jose Luis Palma
   version: "1.0"
-  geochem-version: "0.8.0"
+  geochem-version: "0.8.1"
 ---
 
 # geochem
@@ -23,8 +23,8 @@ python -m pip install geochem            # add "geochem[excel]" to read .xlsx fi
 python -c "import geochem; print(geochem.__version__)"
 ```
 
-This skill describes version 0.8.0. With another version, or if a call fails, check
-with `help(gcplt.TAS)`; do not guess. Ask before installing if the user did not
+This skill describes versions 0.8.0 and 0.8.1, which have the same functions. With
+another version, or if a call fails, check with `help(gcplt.TAS)`; do not guess. Ask before installing if the user did not
 request it.
 
 ## 2. Data model

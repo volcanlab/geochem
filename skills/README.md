@@ -4,7 +4,7 @@
 [geochem](https://github.com/volcanlab/geochem): which diagram to use, the columns that it needs, and how
 to customize the figures, without reading the source code. It follows the open
 [Agent Skills](https://agentskills.io/specification) format, so the same folder works with different
-assistants. It was written for geochem 0.8.0.
+assistants. It is valid for geochem 0.8.0 and 0.8.1, which have the same functions.
 
 ```text
 geochem/

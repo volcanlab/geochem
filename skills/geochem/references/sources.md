@@ -5,11 +5,11 @@ Do not add references that you did not check. If a boundary is approximate, say 
 
 ## Software
 
-Palma, J. L. (2026). *geochem* (Version 0.8.0) [Software]. Zenodo.
-https://doi.org/10.5281/zenodo.25668594
+Palma, J. L. (2026). *geochem* (Version 0.8.1) [Software]. Zenodo.
+https://doi.org/10.5281/zenodo.25668593
 
-For another version, look for its DOI in https://doi.org/10.5281/zenodo.25668593, which always
-shows the latest one.
+Write the installed version. This DOI represents all versions and always shows the latest one; the
+DOI of each version is listed there. The DOI of version 0.8.0 is https://doi.org/10.5281/zenodo.25668594.
 
 ## Diagrams and reference values
 
@@ -55,10 +55,10 @@ Measured on published figures, not taken from a table of coordinates: both Cox s
 `winchester_floyd`, `sr_y`, `la_yb`, `cr_y`, the colored fields of `shervais`, `streckeisen_lemaitre`, the
 transitional zones of `wood`, one curve of `harris`, and one point of `"Ti-Zr-Sr"` in `pearce_cann`. The list of
 sources is in
-<https://github.com/volcanlab/geochem/blob/main/docs/THIRD_PARTY.md>.
+<https://github.com/volcanlab/geochem/blob/main/docs/data/THIRD_PARTY.md>.
 
 ## Data
 
 The examples of this skill use invented numbers: never present them as real rocks. The example tables of
-the repository (`docs/*.csv`) are not included here and have their own licenses, described in
-<https://github.com/volcanlab/geochem/blob/main/docs/DATA_SOURCES.md>.
+the repository (`docs/data/*.csv`) are not included here and have their own licenses, described in
+<https://github.com/volcanlab/geochem/blob/main/docs/data/DATA_SOURCES.md>.

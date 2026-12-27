@@ -149,7 +149,7 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
 
     Creates the AFM diagram and plots the data given in df.
     The data must be in the format of a pandas DataFrame with the structure
-    explained in the README.md file OR a sequence of three 1D numpy arrays
+    explained in docs/README.md OR a sequence of three 1D numpy arrays
     [A, F, M] for the ternary plot components. 
     If a DataFrame, the following four fields must be present: 'Na2O','K2O','FeOT','MgO'.
     The other major oxides are not used: normalizing the analysis to 100 wt% multiplies

@@ -52,7 +52,7 @@ print(df)
 - Names that are only spaces or case apart (`sio2`, `SIO2`, `FeOt`) are **not** recognized.
 - Be careful with a `Y`, `X` or `Z` column of coordinates: `Y` is yttrium here. Rename it.
 - Use a different table for each analytical method if they repeat an element: repeated column names
-  raise a ValueError.
+  raise a ValueError, in `preproc` too (`SiO2` and `SiO2 ` count as the same name).
 
 ## preproc
 
@@ -70,10 +70,11 @@ print what they do, and need a DataFrame.
 |---|---|
 | `"50.1"` | 50.1 |
 | `"<0.5"` | 0.25, half of the detection limit |
-| `">5"`, `"n.d."`, `"-"`, `"1,234"`, `"52,3"` | missing (NaN), **without a specific message** |
+| `">5"`, `"n.d."`, `"-"`, `"1,234"`, `"52,3"`, dates, booleans | missing (NaN), with a warning |
 
-Compare the missing values before and after, or use `scripts/check_data.py`, which lists the texts
-that are lost. Tell the user how many values are half detection limits. For another treatment of
+For each column, the warning has the number of values lost and up to five examples, and it says if there are
+commas. **Read it and tell the user.** `preproc` does not say how many values are half detection limits:
+`scripts/check_data.py` counts them, without changing the file. Tell the user that number too. For another treatment of
 the limits, change them before `preproc`. To keep the original: `clean = df.copy()`.
 
 ```python
@@ -94,8 +95,13 @@ calculate_FeOT(data)
 - **If only one of `FeO` or `Fe2O3` has a value, the other counts as zero.** With only FeO (ferrous)
   measured, `FeOT` is too low. With only ferric Fe2O3, too. If the column `Fe2O3` is really total iron,
   `FeOT` is correct, but the norm needs `iron` ([normative.md](normative.md)).
-- A text in `FeOT` that is not a number (`"n.d."`) becomes missing, and then `preproc` **replaces it with the
-  calculated value without a message**. `scripts/check_data.py` warns about it.
+- A text without a measurement in `FeOT` (`"n.d."`) becomes missing, and then `preproc` **replaces it with the
+  calculated value**. In `FeO` or `Fe2O3`, `FeOT` uses only the other oxide. `preproc` warns with the index of
+  these samples.
+- **A text that can be a measurement stops `preproc`**: with `FeO` = 6 and `Fe2O3` = `"3,2"`, `FeOT` would be 6, too low.
+  If `FeOT` has to be calculated in that sample, there is a ValueError (`FeOT cannot be calculated`) and the table does
+  not change. Correct the text with the source, or write its `FeOT`. **Do not delete the text only to avoid the
+  error**: an empty value means that the iron was not measured.
 
 ## closure: normalize to 100 wt%
 
@@ -181,19 +187,22 @@ coda.clr(c1)
 |---|---|
 | `closure` | rows that sum to `k` (1 by default, not 100; different from `gc.closure`) |
 | `geom` | geometric mean of a vector |
-| `centrec` | center of a set of samples (2D array), as an array of one row |
-| `pertur` | perturbation of `c1` by the composition `c2`; the total is that of `c1`, or `k` |
-| `power` | powering by the number `p` |
+| `centrec` | center of a table, as a table of one row; its total is that of the first sample |
+| `pertur` | perturbation of `c1` by the composition `c2`; the total is that of each sample of `c1`, or `k` |
+| `power` | powering by the number `p`; `power(c2, -1)` in `pertur` subtracts `c2` |
 | `clr` | centered log-ratio |
-| `alr` | additive log-ratio; `ind` is the position of the denominator, which is removed |
+| `alr` | additive log-ratio; `ind` is the denominator, which is removed: its position, or its name in a DataFrame or a Series |
 
-- **Use NumPy arrays** (samples x components): `df[cols].to_numpy()`. Do not use a DataFrame: in `closure`, `alr`
-  and `clr` its rows are joined in one vector, and in `power` the total is that of the whole table, so the
-  result is **wrong without an error**. `centrec` and `pertur` fail.
-- All the values must be positive: zeros and missing values give inf or NaN. geochem does not
-  replace zeros; do not do it without the user.
-- With one sample, the shape changes: `clr([1, 2, 3])` has the shape (1, 3), but an array of one row
-  gives (3,). Use `np.atleast_2d`.
+- They accept a DataFrame, a 2D array (samples x components), or one composition (list, 1D array or Series). The
+  result has the same dimensions, and it keeps the labels of a DataFrame or a Series.
+- **With geochem 0.8.1 or older, never use a DataFrame here**: the results are wrong without an error. Update it.
+- **Select only the components**: text, dates and booleans raise a ValueError, but a numeric column that is not a component
+  (`LOI`, `Sum`, an age), or `FeOT` together with `FeO`, enters in the calculation without a warning.
+- Use the same units in all the components: do not mix wt% and ppm in `closure`, `power`, `pertur` or `centrec`.
+- Negative values raise a ValueError, and zeros too in `clr`, `alr`, `geom` and `centrec`. geochem does not
+  replace zeros; do not do it without the user. A missing value makes the sample NaN (in `alr`, only its
+  log-ratios; in `centrec`, the whole center): `table.dropna()` before, and say how many samples are left out.
+- `pertur` matches the components by name if both have names, and by position with a list.
 - Use log-ratios before a PCA, a correlation, or a cluster analysis of compositions. The PCA itself is
   not in geochem: use NumPy or scikit-learn.
 
@@ -201,11 +210,11 @@ coda.clr(c1)
 from geochem import coda
 
 cols = ["SiO2", "Al2O3", "MgO", "CaO"]
-X = rocks[cols].to_numpy()
-clr = pd.DataFrame(coda.clr(X), columns=cols, index=rocks.index)
-alr = coda.alr(X, ind=0)                  # log(x / SiO2): one column less
+X = rocks[cols]
+clr = coda.clr(X)                         # DataFrame with the same samples and columns
+alr = coda.alr(X, "SiO2")                 # ln(x / SiO2), without the column SiO2
 center = coda.centrec(coda.closure(X, 100))
 shifted = coda.pertur(X, [1, 1, 2, 1])
 scaled = coda.power(X, 0.5)
-mean = coda.geom(X[:, 2])
+mean = coda.geom(X["MgO"])
 ```

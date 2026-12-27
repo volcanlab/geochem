@@ -4,7 +4,8 @@
 [geochem](https://github.com/volcanlab/geochem): which diagram to use, the columns that it needs, and how
 to customize the figures, without reading the source code. It follows the open
 [Agent Skills](https://agentskills.io/specification) format, so the same folder works with different
-assistants. It is valid for geochem 0.8.0 and 0.8.1, which have the same functions.
+assistants. It is written for geochem 0.8.2. With an older version, update the package
+(`python -m pip install --upgrade geochem`): 0.8.2 corrects wrong results of `geochem.coda`.
 
 ```text
 geochem/

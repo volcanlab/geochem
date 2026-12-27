@@ -2,11 +2,11 @@
 name: geochem
 description: Plot and analyze whole-rock geochemical data (igneous petrology, volcanology) with the Python package geochem. Use when the user wants a geochemical diagram or calculation, or has a table with SiO2, MgO, La, Zr, and similar columns - TAS, AFM, K2O-SiO2, Harker and other variation diagrams, spider / multi-element / REE patterns normalized to chondrite, primitive mantle, N-MORB or OIB, ternary plots, tectonic discrimination of basalts and granites (Pearce, Wood, Meschede, Shervais, Mullen, Harris), Winchester-Floyd, Jensen, Miyashiro, Shand A/CNK, R1-R2, adakite Sr/Y and La/Yb, CMAS, QAPF-like and normative diagrams, CIPW norm, FeOT, closure to 100 wt%, or log-ratios (clr, alr). Also use to customize, combine, or export these figures for publication, or when code imports geochem. Not for geochronology, isotope modeling, or mineral chemistry.
 license: MIT
-compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for and tested with geochem 0.8.0 and 0.8.1.
+compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for and tested with geochem 0.8.2.
 metadata:
   author: Jose Luis Palma
-  version: "1.0"
-  geochem-version: "0.8.1"
+  version: "1.1"
+  geochem-version: "0.8.2"
 ---
 
 # geochem
@@ -23,9 +23,10 @@ python -m pip install geochem            # add "geochem[excel]" to read .xlsx fi
 python -c "import geochem; print(geochem.__version__)"
 ```
 
-This skill describes versions 0.8.0 and 0.8.1, which have the same functions. With
-another version, or if a call fails, check with `help(gcplt.TAS)`; do not guess. Ask before installing if the user did not
-request it.
+This skill describes version 0.8.2. Versions 0.8.0 and 0.8.1 have the same diagrams, but `geochem.coda`
+gives **wrong results without an error** with a DataFrame, and `preproc` loses text without a message: propose
+to update them (`python -m pip install --upgrade geochem`). With another version, or if a call fails, check with
+`help(gcplt.TAS)`; do not guess. Ask before installing if the user did not request it.
 
 ## 2. Data model
 
@@ -69,8 +70,8 @@ ax.figure.savefig("tas.png", dpi=300, bbox_inches="tight")
 ```
 
 - `gc.preproc(df)` strips spaces from the column names, turns text into numbers
-  (`"<0.5"` becomes 0.25, half of the detection limit; other text becomes missing), and
-  fills `FeOT` from `FeO` and `Fe2O3`. **Never write `df = gc.preproc(df)`.**
+  (`"<0.5"` becomes 0.25, half of the detection limit; other text becomes missing, with a
+  message), and fills `FeOT` from `FeO` and `Fe2O3`. **Never write `df = gc.preproc(df)`.**
 - It does not rename columns: rename `SiO2 (wt%)`, `sio2`, or `Fe2O3T` before. See
   [data-and-utilities.md](references/data-and-utilities.md).
 - **Read what the functions print.** They report the samples left out and why. Tell the
@@ -303,7 +304,9 @@ gcplt.triangle_boundary([(50, 0, 50), (20, 80, 0)], ax=ax,   # placeholder coord
 | `df` is `None` | `df = gc.preproc(df)`: it works in place |
 | `Required columns not found` | Rename the columns; `FeOT` missing: run `preproc` |
 | `could not convert string to float`, `TypeError` in the plot | Text in the table: run `preproc` |
-| Many values became missing in `preproc` | Commas, for decimals or for thousands: do not guess ([recipe](references/data-and-utilities.md#load-and-rename)) |
+| `preproc` warns that values become missing | Often commas, for decimals or for thousands: do not guess ([recipe](references/data-and-utilities.md#load-and-rename)) |
+| `Repeated columns` | Two columns with the same component, also if only the spaces differ: keep one |
+| `FeOT cannot be calculated` | A value of iron is a text such as `3,2`: correct it with the source ([details](references/data-and-utilities.md#calculate_feot-total-iron-as-feo)) |
 | Few or no numbers in a logarithmic axis; a group hides another | See [customization.md](references/customization.md) |
 | `The norm needs 'FeO' and 'Fe2O3'` | Give `iron` (section 4) |
 | Too few points | Read the messages: missing values, or outside fixed axes |

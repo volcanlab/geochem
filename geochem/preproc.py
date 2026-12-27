@@ -1,41 +1,130 @@
+"""Preprocessing of DataFrames: column names, text to numbers, and total iron."""
+
+import re
+from decimal import Decimal
+from numbers import Real
+from typing import Any, List
+
 import numpy as np
 import pandas as pd
-from typing import Any
+
 from .parameters import getnames_all
 from .utils import calculate_FeOT
 
+# A plain number. float() also accepts texts such as '1_000', 'inf' and 'nan'
+_UNSIGNED = r"(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"
+_NUMBER = re.compile(rf"[+-]?{_UNSIGNED}", re.ASCII)
+_BELOW_LIMIT = re.compile(rf"<\s*({_UNSIGNED})", re.ASCII)
+# A number with commas, which can be decimals or thousands: '52,3', '<0,5', '1.234,5'
+_WITH_COMMA = re.compile(r"[<>]?\s*[+-]?[\d.,\s]*(?:\d,|,\d)[\d.,\s]*", re.ASCII)
+_IRON = ("FeO", "Fe2O3", "FeOT")
+# Texts without a measurement, in lower case and only with letters and digits: 'n.d.',
+# '-', '<LOD'. Any other text can be a measurement that was not read
+_ABSENT = frozenset([
+    "", "nan", "na", "none", "null", "nodata", "missing", "nd", "notdetected",
+    "notdetermined", "nm", "notmeasured", "notanalysed", "notanalyzed", "nr",
+    "notreported", "sd", "sindato", "sindatos", "dl", "bdl", "bd", "lod", "blod",
+    "loq", "bloq", "belowdetection", "belowdetectionlimit", "tr", "trace", "traces",
+])
+
+
 def _parse_geochem_value(value: Any) -> float:
-    # Handle direct numeric types first (simplest)
-    if isinstance(value, (int, float)):
-        return float(value)
+    """
+    Convert a value to float: '<x' becomes x/2, and what is not a number, NaN.
 
-    # Handle string types
+    Booleans and dates are not numbers.
+    """
     if isinstance(value, str):
-        s_value = value.strip()
-        # Case 1: Starts with '<'
-        if s_value.startswith('<'):
-            try:
-                # Extract numeric part after '<'
-                numeric_part = s_value[1:].strip()
-                # Check if the extracted part is a valid number representation
-                if numeric_part and numeric_part.replace('.', '', 1).isdigit():
-                    return float(numeric_part) / 2.0
-                else:
-                    # Invalid format like '<' alone or '<abc'
-                    return np.nan
-            except (ValueError, IndexError):
-                 # Error during processing the part after '<'
-                 return np.nan
-        # Case 2: Doesn't start with '<', try direct float conversion
+        text = value.strip()
+        below_limit = _BELOW_LIMIT.fullmatch(text)
+        if below_limit:
+            number = float(below_limit.group(1)) / 2.0
+        elif _NUMBER.fullmatch(text):
+            number = float(text)
         else:
-            try:
-                return float(s_value)
-            except ValueError:
-                # String is not a simple float
-                return np.nan
-
-    # Handle other types (None, pd.NA, etc.)
+            return np.nan
+        return number if np.isfinite(number) else np.nan
+    # Real includes the numbers of NumPy, also timedelta64, which is a duration
+    if (isinstance(value, (Real, Decimal))
+            and not isinstance(value, (bool, np.timedelta64))):
+        return float(value)
     return np.nan
+
+
+def _strip_names(df: pd.DataFrame) -> pd.Index:
+    """Return the names of the columns without spaces around, and do not change df."""
+    # rename without inplace, which pandas deprecated; only the names are necessary
+    return df.head(0).rename(columns=lambda x: str(x).strip()).columns
+
+
+def _check_repeated(names: List[Any]) -> None:
+    """Raise a ValueError if a geochemical component is in more than one column."""
+    repeated = [name for name in dict.fromkeys(getnames_all()) if names.count(name) > 1]
+    if repeated:
+        raise ValueError(f"Repeated columns: {', '.join(map(repr, repeated))}, without "
+                         "the spaces around the names. Keep only one column for each "
+                         "component. The DataFrame was not modified")
+
+
+def _some(values: List[Any], limit: int) -> str:
+    """Return the first values between quotes, shortened, and how many remain."""
+    texts = [repr(value if not isinstance(value, str) or len(value) <= 30
+                  else value[:30] + "...") for value in values[:limit]]
+    more = f" and {len(values) - limit} more" if len(values) > limit else ""
+    return ", ".join(texts) + more
+
+
+def _is_absent(value: Any) -> bool:
+    """Tell if a text only says that there is no measurement, such as 'n.d.'."""
+    return isinstance(value, str) and re.sub(r"[\W_]+", "", value.lower()) in _ABSENT
+
+
+def _check_iron(df: pd.DataFrame) -> None:
+    """
+    Raise a ValueError if FeOT would be calculated without a measurement of iron.
+
+    It has to be found before the conversion to numbers: later, a measurement that was
+    not read ('3,2') is NaN, as one that does not exist, and every calculation of FeOT
+    would take it as zero. Texts such as 'n.d.' and samples with FeOT are accepted.
+    """
+    numbers = {name: np.full(len(df), np.nan) for name in _IRON}
+    unread = {}
+    for name in _IRON:
+        if name in df.columns:
+            column = df[name]
+            numbers[name] = np.array([_parse_geochem_value(item) for item in column],
+                                     dtype=float)
+            absent = np.array([_is_absent(item) for item in column], dtype=bool)
+            unread[name] = (np.isnan(numbers[name]) & ~absent
+                            & column.notna().to_numpy(dtype=bool))
+    # The same conditions as calculate_FeOT
+    calculated = ((np.isnan(numbers["FeOT"]) | (numbers["FeOT"] == 0))
+                  & ((numbers["FeO"] > 0) | (numbers["Fe2O3"] > 0)))
+    wrong = np.zeros(len(df), dtype=bool)
+    texts = []
+    for name, mask in unread.items():
+        wrong |= calculated & mask
+        texts += [str(item) for item in df[name][calculated & mask]]
+    if wrong.any():
+        raise ValueError(
+            f"FeOT cannot be calculated in {wrong.sum()} samples, because some values "
+            f"of iron cannot be read: {_some(list(dict.fromkeys(texts)), 5)}. Without "
+            "them, FeOT would be wrong. Check the samples with index "
+            f"{_some(df.index[wrong].tolist(), 10)}: correct the values (3,2 can be "
+            "3.2), write the FeOT of the source, or leave them empty if iron was not "
+            "measured. The DataFrame was not modified")
+
+
+def _report_lost(cname: str, lost: pd.Series) -> None:
+    """Print how many values of a column are lost, with some examples."""
+    texts = list(dict.fromkeys(str(value) for value in lost))
+    print(f">  Warning: {cname}: {len(lost)} values are not numbers and become missing "
+          f"(NaN): {_some(texts, 5)}")
+    if any(_WITH_COMMA.fullmatch(text.strip()) for text in texts):
+        print(f"   {cname}: the commas can be decimals (1,5 is 1.5) or thousands "
+              "(1,500 is 1500). They are not converted: check the source, and correct "
+              "them before the preprocessing")
+
 
 def preproc_strip_whitespace(df: pd.DataFrame) -> None:
     """
@@ -45,107 +134,79 @@ def preproc_strip_whitespace(df: pd.DataFrame) -> None:
 
     Args:
         df (pd.DataFrame): The input DataFrame.
+
+    Raises:
+        ValueError: If a geochemical component is repeated, also if the names only
+            differ in the spaces around them. The DataFrame is not modified.
     """
+    columns = _strip_names(df)
+    _check_repeated(list(columns))
+
     # Strip whitespaces from the column names
     print("Strip whitespaces from column names")
     print(">  column names before:\n", df.columns.to_list())
 
-    df.rename(columns=lambda x: str(x).strip(), inplace=True)
+    df.columns = columns
     print(">  column names after:\n", df.columns.to_list())
     print("")
 
+
 def preproc_make_numeric_columns(df: pd.DataFrame) -> None:
     """
-    Ensures that columns expected to contain geochemical data are numeric.
+    Convert the columns with geochemical data, those of getnames_all(), to float.
 
-    Identifies relevant columns based on `getnames_all()`.
-    For string/object columns, attempts to parse values:
-    - Converts numeric strings to float.
-    - Handles strings like '<X' by converting to X/2.0 using _parse_geochem_value.
-    - Converts unparseable strings to NaN using _parse_geochem_value.
-    Coerces all relevant columns to numeric using pd.to_numeric(errors='coerce').
-    Ensures the final data type of numeric columns is float.
+    - Text with a number becomes that number.
+    - Text such as '<x', below the detection limit, becomes x/2.
+    - Any other text becomes NaN: 'n.d.', '>5', and also numbers with commas, since
+      '1,234' can be 1.234 or 1234. Dates and booleans are not numbers either. The
+      number of values lost in each column is printed, with some examples.
+
     Modifies the DataFrame in place.
 
     Args:
         df (pd.DataFrame): The input DataFrame.
+
+    Raises:
+        ValueError: If a geochemical component is repeated, or if FeOT would have to
+            be calculated in a sample where a value of iron cannot be read ('3,2').
+            The DataFrame is not modified.
     """
+    _check_repeated(list(df.columns))
+    _check_iron(df)
     print("Ensuring geochemical data columns are numeric")
-    COLUMN_NAMES = getnames_all()
-    # Use a dictionary to track processing steps for each column
-    processing_log = {cname: [] for cname in df.columns}
+    relevant_cols = [cname for cname in dict.fromkeys(getnames_all())
+                     if cname in df.columns]
+    processed = []
+    lost_iron = pd.Series(False, index=df.index)
 
-    # Identify relevant columns actually present in the DataFrame
-    relevant_cols = [cname for cname in COLUMN_NAMES if cname in df.columns]
-
-    # Step 1: Apply custom parsing only to object/string columns
     for cname in relevant_cols:
-        if pd.api.types.is_object_dtype(df[cname].dtype) or pd.api.types.is_string_dtype(df[cname].dtype):
-            df[cname] = df[cname].apply(_parse_geochem_value)
-            # Check if parsing actually changed the column content significantly
-            # (ignoring type changes for now, focusing on values like string -> NaN/float)
-            # This check might be complex; simply logging parsing is easier.
-            processing_log[cname].append("parsed")
+        column = df[cname]
+        is_number = (pd.api.types.is_numeric_dtype(column.dtype)
+                     and not pd.api.types.is_bool_dtype(column.dtype))
+        if is_number:
+            if column.dtype.kind != "f" or not isinstance(column.dtype, np.dtype):
+                df[cname] = column.to_numpy(dtype=float, na_value=np.nan)
+                processed.append(f"{cname} (type set to float)")
+            continue
 
+        values = np.array([_parse_geochem_value(item) for item in column], dtype=float)
+        empty = np.array([isinstance(item, str) and item.strip().lower() in ("", "nan")
+                          for item in column], dtype=bool)
+        lost = np.isnan(values) & column.notna().to_numpy(dtype=bool) & ~empty
+        if lost.any():
+            _report_lost(cname, column[lost])
+        if cname in _IRON:
+            lost_iron |= lost
+        df[cname] = values
+        processed.append(f"{cname} (parsed)")
 
-    # Step 2: Coerce all relevant columns to numeric, handling errors
-    for cname in relevant_cols:
-        # Apply to_numeric to handle parsed values (now float/NaN) and other non-numeric types
-        # errors='coerce' turns problematic values into NaN
-        if not pd.api.types.is_numeric_dtype(df[cname].dtype):
-             original_dtype_kind = df[cname].dtype.kind # Check before coercion
-             original_nan_count = df[cname].isnull().sum()
-
-             df[cname] = pd.to_numeric(df[cname], errors='coerce')
-
-             final_dtype_kind = df[cname].dtype.kind
-             final_nan_count = df[cname].isnull().sum()
-
-             # Log if coercion changed type kind (e.g., 'O' to 'f') or introduced NaNs
-             type_changed = original_dtype_kind != final_dtype_kind and final_dtype_kind in ('f', 'i', 'u') # float, int, unsigned int
-             nans_introduced = final_nan_count > original_nan_count
-
-             if type_changed:
-                 processing_log[cname].append("coerced_type")
-             if nans_introduced:
-                 processing_log[cname].append("coerced_nans")
-
-
-    # Step 3: Ensure final type is float for all numeric relevant columns
-    for cname in relevant_cols:
-         # Check if column still exists and is numeric
-         if cname in df.columns and pd.api.types.is_numeric_dtype(df[cname].dtype):
-             if not pd.api.types.is_float_dtype(df[cname].dtype):
-                 df[cname] = df[cname].astype(float)
-                 processing_log[cname].append("finalized_float")
-
-
-    # Construct final log messages
-    final_log_entries = []
-    for cname in relevant_cols:
-        steps = processing_log.get(cname, [])
-        if steps:
-            step_desc = []
-            if "parsed" in steps: step_desc.append("parsed")
-            if "coerced_type" in steps: step_desc.append("coerced")
-            if "coerced_nans" in steps: step_desc.append("coerced (NaNs introduced)")
-            if "finalized_float" in steps: step_desc.append("type set to float")
-            # Remove duplicates if coercion resulted in both type change and NaNs logged separately
-            unique_desc = []
-            seen_coerced = False
-            for desc in step_desc:
-                if "coerced" in desc:
-                    if not seen_coerced:
-                        unique_desc.append(desc)
-                        seen_coerced = True
-                else:
-                    unique_desc.append(desc)
-
-            final_log_entries.append(f"{cname} ({', '.join(unique_desc)})")
-
-
-    if final_log_entries:
-        print(f">  Processed/verified numeric columns: {'; '.join(final_log_entries)}")
+    if lost_iron.any():
+        labels = df.index[lost_iron].tolist()
+        print(f">  Warning: {len(labels)} samples have a text in FeO, Fe2O3 or FeOT. "
+              "If FeOT is calculated for them, it uses only the iron measured. "
+              f"Check the samples with index {_some(labels, 10)}")
+    if processed:
+        print(f">  Processed/verified numeric columns: {'; '.join(processed)}")
     else:
         print(">  No relevant columns found or required processing.")
     print("")
@@ -161,7 +222,12 @@ def preproc_calculate_feot(df: pd.DataFrame) -> None:
 
     Args:
         df (pd.DataFrame): The input DataFrame.
+
+    Raises:
+        ValueError: If a geochemical component is repeated. The DataFrame is not
+            modified.
     """
+    _check_repeated(list(df.columns))
     # Check columns with Fe oxides
     print("Check columns with Fe oxides and calculate FeOT")
     if "FeO" in df.columns:
@@ -180,19 +246,30 @@ def preproc_calculate_feot(df: pd.DataFrame) -> None:
     print('.. Calculating FeOT where necessary')
     calculate_FeOT(df)
 
+
 def preproc(df: pd.DataFrame) -> None:
     """
     Applies a sequence of preprocessing steps to the DataFrame.
 
     1. Strips whitespace from column names.
-    2. Ensures relevant geochemical columns are numeric.
+    2. Ensures relevant geochemical columns are numeric, and reports the values lost.
     3. Calculates FeOT.
 
     Modifies the DataFrame in place.
 
     Args:
         df (pd.DataFrame): The input DataFrame.
+
+    Raises:
+        ValueError: If a geochemical component is repeated, as in
+            preproc_strip_whitespace, or if FeOT would have to be calculated in a
+            sample where a value of iron cannot be read ('3,2'). The DataFrame is not
+            modified.
     """
+    # Every check goes before the first change
+    columns = _strip_names(df)
+    _check_repeated(list(columns))
+    _check_iron(df.set_axis(columns, axis=1))
     preproc_strip_whitespace(df)
     preproc_make_numeric_columns(df)
     preproc_calculate_feot(df)

@@ -2,13 +2,10 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it using these metadata."
 title: geochem
 type: software
-version: "0.8.1"
+version: "0.8.2"
 date-released: "2026-12-26"
-doi: 10.5281/zenodo.25672110
+doi: 10.5281/zenodo.25668593
 identifiers:
-  - type: doi
-    value: 10.5281/zenodo.25672110
-    description: "Version 0.8.1"
   - type: doi
     value: 10.5281/zenodo.25668593
     description: "All versions"

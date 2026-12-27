@@ -292,7 +292,11 @@ and the hollow markers.
 Prepare the table with `gc.preproc(df)` first. These functions do not convert text: a
 value such as `<3` raises a `ValueError` that identifies it, and a column named `TiO2 `
 (with a space) is not used. `preproc` replaces `<x` with `x/2`, half of the detection
-limit, and removes the spaces. The options below do not undo these changes.
+limit, and removes the spaces. Any other text, also numbers with commas such as `52,3`,
+becomes missing, and `preproc` prints which ones. If such a text is in `FeO`, `Fe2O3` or
+`FeOT` and `FeOT` would have to be calculated without it, `preproc` raises a `ValueError`
+and does not change the table; `n.d.`, `-` and similar texts only mean that there is no
+value. The options below do not undo these changes.
 
 Each adjustment has its own key in `opt`:
 
@@ -381,6 +385,21 @@ import geochem as gc
 arr = np.array([[10, 40], [20, 30]])
 gc.closure(arr, total=100)
 ```
+
+The functions of `geochem.coda` (`closure`, `clr`, `alr`, `centrec`, `pertur`, `power`,
+`geom`) work with compositions, in arrays, or in a DataFrame or a Series with only the
+components:
+
+```python
+from geochem import coda
+
+oxides = df[["SiO2", "Al2O3", "MgO", "CaO"]]
+coda.clr(oxides)                 # DataFrame with the same samples and columns
+coda.alr(oxides, "SiO2")         # ln(x / SiO2), without the column SiO2
+```
+
+Zeros and negative values raise a `ValueError` where a logarithm is needed; samples with
+missing values give NaN.
 
 ## Documentation
 

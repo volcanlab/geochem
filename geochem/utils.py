@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
-from typing import List, Optional, Union, Sequence
+from datetime import date, timedelta
+from typing import Any, List, Optional, Union, Sequence
 
 from .parameters import getvalues_molwt
 
@@ -49,9 +50,17 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
         data: A pandas DataFrame (modified in-place), OR
               A sequence (list or tuple) of exactly 3 numpy 1D arrays: [FeO, Fe2O3, FeOT].
               If using numpy arrays, returns the updated [FeO, Fe2O3, FeOT].
+
+    Raises:
+        TypeError: If data is neither a DataFrame nor a sequence of three arrays.
+        ValueError: If an iron oxide has booleans, dates or complex numbers, or it is
+            repeated. data is not modified.
     """
     if isinstance(data, pd.DataFrame):
         df = data
+        for name in ("FeO", "Fe2O3", "FeOT"):
+            if name in df.columns:
+                _check_amounts(name, df[name])
         #Number of rows (samples) in the dataframe
         n_rows = df.shape[0]
 
@@ -92,6 +101,8 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
         return None
     elif isinstance(data, (list, tuple)) and len(data) == 3:
         FeO_orig, Fe2O3_orig, FeOT_orig = data
+        for name, values in zip(("FeO", "Fe2O3", "FeOT"), data):
+            _check_amounts(name, values)
         FeO = _to_float(FeO_orig)
         Fe2O3 = _to_float(Fe2O3_orig)
         FeOT = _to_float(FeOT_orig)
@@ -113,6 +124,28 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
         return [FeO_orig, Fe2O3_orig, FeOT]
     else:
         raise TypeError("Input must be a pandas DataFrame or a sequence of 3 numpy arrays: [FeO, Fe2O3, FeOT]")
+
+
+def _check_amounts(name: str, values: Any) -> None:
+    """
+    Raise a ValueError if values cannot be amounts in wt%.
+
+    A conversion to float makes numbers of booleans and dates, so they are rejected
+    before. Missing values, also NaT and pd.NA, are accepted.
+    """
+    if isinstance(values, pd.DataFrame):
+        raise ValueError(f"{name} is repeated")
+    typed = isinstance(values, (pd.Series, np.ndarray))
+    kind = values.dtype.kind if typed else "O"
+    wrong = kind in tuple("bcmM")
+    if kind == "O":
+        not_amounts = (bool, np.bool_, complex, date, timedelta,
+                       np.datetime64, np.timedelta64)
+        wrong = any(isinstance(value, not_amounts) and not pd.isna(value)
+                    for value in np.asarray(values, dtype=object).ravel())
+    if wrong:
+        raise ValueError(f"{name} has booleans, dates or complex numbers, "
+                         "not amounts in wt%")
 
 
 def _to_float(data: Union[pd.DataFrame, Sequence[float]]

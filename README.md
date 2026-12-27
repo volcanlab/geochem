@@ -137,13 +137,13 @@ uv run --with jupyter --with openpyxl jupyter lab
 If you use this software, cite the version you used. For version 0.8.1:
 
 > Palma, J. L. (2026). *geochem* (Version 0.8.1) [Software]. Zenodo.
-> [doi:10.5281/zenodo.25668593](https://doi.org/10.5281/zenodo.25668593)
+> [doi:10.5281/zenodo.25672110](https://doi.org/10.5281/zenodo.25672110)
 
 Machine-readable citation metadata are in
 [CITATION.cff](https://github.com/volcanlab/geochem/blob/main/CITATION.cff).
-The DOI above represents all versions and always points to the latest one. Each version
-also has its own DOI, listed on that Zenodo page; for example,
-[10.5281/zenodo.25668594](https://doi.org/10.5281/zenodo.25668594) is version 0.8.0.
+The DOI above identifies version 0.8.1;
+[10.5281/zenodo.25668593](https://doi.org/10.5281/zenodo.25668593) represents all
+versions and always points to the latest one.
 
 ## Author
 

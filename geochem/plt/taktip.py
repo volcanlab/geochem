@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Any, Dict, Optional, Sequence, Union
 
-from ._common import _arrays_to_frame, _check_unique, _finite, _widen
+from ._common import _arrays_to_frame, _check_unique, _finite, _options, _widen
 from .scatter import scatter
 
 # Chandrasekharam and Parthasarthy (1978, fig. 2, p. 220), as tabulated by
@@ -36,7 +36,7 @@ def taktip_diagram(fmt: Optional[Dict[str, Any]] = None,
         The Axes containing the diagram.
     """
     fmt_default = {"title": _TITLE, "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
     if ax is None:
         _, ax = plt.subplots(figsize=(8, 5))
     ax.plot(*zip(*_BOUNDARY), color="0.25", zorder=1)
@@ -88,8 +88,8 @@ def taktip(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     fmt_default = {"title": _TITLE, "groupby": None, "marker": "o", "linestyle": "",
                    "ms": 6, "legend": True, "grid": False, "show": True}
     opt_default = {"dropna": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
+    opt = _options("opt", opt_default, opt)
     oxides = list(_OXIDES)
     groupby = fmt["groupby"]
     if isinstance(data, pd.DataFrame):

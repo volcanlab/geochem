@@ -309,8 +309,9 @@ def pearce_cann(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
             print(f"{len(complete) - len(points)} samples out of {total} have no "
                   f"'{groupby}' value and are not plotted.")
         # scatter writes its own title and axis labels
+        fmt_samples = {key: fmt[key] for key in fmt if key != "vertsize"}
         scatter(plot_data, *elements,
-                fmt={**fmt, "title": ax.get_title(), "show": False},
+                fmt={**fmt_samples, "title": ax.get_title(), "show": False},
                 opt={"dropna": opt["dropna"], "report": False}, ax=ax)
         _set_axis_labels(ax)
         if len(points) > 0:

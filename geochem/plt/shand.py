@@ -5,8 +5,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence, Tuple
 
-from ._common import (_arrays_to_frame, _check_unique, _find_negative, _report_missing,
-                      _widen)
+from ._common import (_arrays_to_frame, _check_unique, _find_negative, _options,
+                      _report_missing, _widen)
 from .scatter import scatter
 from ..utils import molar_proportions
 
@@ -146,7 +146,7 @@ def shand_diagram(fmt: Optional[Dict[str, Any]] = None,
     Returns:
         The Axes containing the diagram.
     """
-    fmt = {"show": False, **(fmt or {})}
+    fmt = _options("fmt", {"show": False}, fmt, ("title", "is_line"))
     ax = _draw_diagram(fmt, ax)
     if fmt["show"]:
         plt.show()
@@ -196,8 +196,8 @@ def shand(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
     opt_default = {"apatite": False, "dropna": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title", "is_line", "grid"))
+    opt = _options("opt", opt_default, opt)
 
     groupby = fmt["groupby"]
     if groupby in (_X, _Y):
@@ -241,8 +241,9 @@ def shand(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     ax = _draw_diagram(fmt_diagram, ax, far)
 
     # scatter writes its own title and axis labels
+    fmt_samples = {key: fmt[key] for key in fmt if key != "is_line"}
     scatter(plot_data, _X, _Y,
-            fmt={**fmt, "title": ax.get_title(), "show": False},
+            fmt={**fmt_samples, "title": ax.get_title(), "show": False},
             opt={"dropna": opt["dropna"], "report": False}, ax=ax)
     _set_axis_labels(ax, "CaO*" if opt["apatite"] else "CaO")
 

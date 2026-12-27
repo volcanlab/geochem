@@ -419,8 +419,9 @@ def yoder_tilley(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str = "3
         if groups is not None:
             points[groupby] = groups
         title = ax.get_title()
+        fmt_samples = {key: fmt[key] for key in fmt if key != "vertsize"}
         scatter(points, *columns, ax=ax,
-                fmt={**fmt, "title": title, "grid": False, "show": False,
+                fmt={**fmt_samples, "title": title, "grid": False, "show": False,
                      "groupby": None if groups is None else groupby},
                 opt={"dropna": opt["dropna"], "report": False})
         ax.set(xlabel="", ylabel="")

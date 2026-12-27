@@ -352,7 +352,7 @@ def streckeisen_lemaitre_diagram(fmt: Optional[Dict[str, Any]] = None,
     """
     fmt_default = {"title": "Q'(F')-ANOR (Streckeisen and Le Maitre, 1979)",
                    "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
 
     if ax is None:
         _, ax = plt.subplots(figsize=(7, 6))
@@ -437,8 +437,8 @@ def streckeisen_lemaitre(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "grid": False, "show": True}
     opt_default = {"iron": None, "minor_as_zero": False, "dropna": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title",))
+    opt = _options("opt", opt_default, opt)
 
     groupby = fmt["groupby"]
     is_frame = isinstance(data, pd.DataFrame)

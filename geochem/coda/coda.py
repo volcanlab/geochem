@@ -45,6 +45,11 @@ def _names(data: Composition) -> Optional[List[Any]]:
     return data.index.tolist() if isinstance(data, pd.Series) else None
 
 
+def _index(names: List[Any]) -> pd.Index:
+    """Return names as an Index: unlike a list, it can compare NaN and pd.NA."""
+    return pd.Index(names, dtype=object, tupleize_cols=False)
+
+
 def _read(data: Composition, positive: bool = False, name: str = "c1",
           components: bool = True) -> np.ndarray:
     """
@@ -66,20 +71,23 @@ def _read(data: Composition, positive: bool = False, name: str = "c1",
     """
     names = _names(data)
     if names is not None and components:
-        repeated = [label for label in dict.fromkeys(names) if names.count(label) > 1]
-        if repeated:
+        labels = _index(names)
+        repeated = labels[labels.duplicated()].unique()
+        if len(repeated) > 0:
             raise ValueError(f"Repeated components: {', '.join(map(repr, repeated))}. "
                              "Each one must be given only once")
 
     advice = ". Select only the components, and convert the text with preproc() before"
     if isinstance(data, pd.DataFrame):
-        text = [column for column in data.columns if not _is_numeric(data[column])]
+        columns = [data.iloc[:, i] for i in range(data.shape[1])]
+        text = [label for label, column in zip(names, columns)
+                if not _is_numeric(column)]
         if text:
             raise ValueError("Columns that are not numeric: "
                              f"{', '.join(map(repr, text))}{advice}")
         values = np.empty(data.shape)
-        for i, column in enumerate(data.columns):
-            values[:, i] = _to_floats(data[column])
+        for i, column in enumerate(columns):
+            values[:, i] = _to_floats(column)
     else:
         # np.asarray makes numbers of the booleans of a mixed list, and of the dates
         if isinstance(data, (list, tuple)) and any(
@@ -309,12 +317,16 @@ def _match(a2: np.ndarray, c1: Composition, c2: Composition) -> np.ndarray:
     except if the other composition has the same ones in another order.
     """
     names, own = _names(c1), _names(c2)
-    if names is None or own is None or names == own:
+    if names is None or own is None:
         return a2
-    if set(names) == set(own):
-        return a2[[own.index(name) for name in names]]
-    positions = list(range(len(names)))
-    if names == positions or own == positions:
+    labels, others = _index(names), _index(own)
+    if labels.equals(others):
+        return a2
+    order = others.get_indexer(labels)  # -1 if a label is not in the others
+    if (order >= 0).all():
+        return a2[order]
+    positions = _index(list(range(len(names))))
+    if labels.equals(positions) or others.equals(positions):
         return a2
     raise ValueError(f"c1 and c2 must have the same components: {names} and {own}")
 
@@ -402,9 +414,10 @@ def _denominator(c1: Composition, ind: Union[int, str], size: int) -> int:
         names = _names(c1)
         if names is None:
             raise TypeError("ind can be a name only if c1 is a DataFrame or a Series")
-        if ind not in names:
+        labels = _index(names)
+        if ind not in labels:
             raise ValueError(f"The denominator {ind!r} is not a component of c1")
-        return names.index(ind)
+        return labels.get_loc(ind)
     if isinstance(ind, (bool, np.bool_)) or not hasattr(ind, "__index__"):
         raise TypeError(f"ind must be a position or the name of a column, not {ind!r}")
     try:

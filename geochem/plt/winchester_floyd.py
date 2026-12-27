@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
 from ._common import (_arrays_to_frame, _check_unique, _finite, _normalize_major,
-                      _report_missing, _warn_incomplete_closure, _widen,
+                      _options, _report_missing, _warn_incomplete_closure, _widen,
                       _widen_log)
 from .scatter import scatter
 
@@ -183,7 +183,7 @@ def winchester_floyd_diagram(kind: str, fmt: Optional[Dict[str, Any]] = None,
     title = kind.replace("O2", "O$_2$")
     fmt_default = {"title": f"{title} diagram (Winchester and Floyd, 1977)",
                    "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
 
     if ax is None:
         _, ax = plt.subplots()
@@ -249,8 +249,8 @@ def winchester_floyd(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
     opt_default = {"closure": True, "dropna": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title", "grid"))
+    opt = _options("opt", opt_default, opt)
 
     _check_kind(kind)
     x_name, y_name = _KINDS[kind]["x"], _KINDS[kind]["y"]

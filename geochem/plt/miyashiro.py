@@ -6,8 +6,8 @@ import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
 from ._common import (_arrays_to_frame, _check_unique, _find_negative, _finite,
-                      _normalize_major, _report_missing, _warn_incomplete_closure,
-                      _widen)
+                      _normalize_major, _options, _report_missing,
+                      _warn_incomplete_closure, _widen)
 from .scatter import scatter
 
 # All points are (SiO2 in wt%, FeO*/MgO). Miyashiro (1974, p. 325) defines the
@@ -69,7 +69,7 @@ def miyashiro_diagram(fmt: Optional[Dict[str, Any]] = None,
     """
     fmt_default = {"title": "FeO*/MgO-SiO$_2$ diagram (Miyashiro, 1974)",
                    "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
 
     if ax is None:
         _, ax = plt.subplots()
@@ -129,8 +129,8 @@ def miyashiro(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
     opt_default = {"closure": True, "dropna": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title", "grid"))
+    opt = _options("opt", opt_default, opt)
 
     groupby = fmt["groupby"]
     if groupby in ("SiO2", _RATIO):

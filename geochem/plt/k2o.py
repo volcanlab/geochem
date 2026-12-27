@@ -6,8 +6,8 @@ import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
 from ._common import (_arrays_to_frame, _check_unique, _find_negative, _finite,
-                      _normalize_major, _report_missing, _warn_incomplete_closure,
-                      _widen)
+                      _normalize_major, _options, _report_missing,
+                      _warn_incomplete_closure, _widen)
 from .scatter import scatter
 
 # All boundaries are (SiO2, K2O) pairs in wt%, from the highest to the lowest K2O.
@@ -110,7 +110,7 @@ def k2o_diagram(scheme: str = "peccerillo",
         )
     parts = _SCHEMES[scheme]
     fmt_default = {"title": parts["title"], "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
 
     if ax is None:
         _, ax = plt.subplots()
@@ -173,8 +173,8 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
     opt_default = {"closure": True, "dropna": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title", "grid"))
+    opt = _options("opt", opt_default, opt)
 
     groupby = fmt["groupby"]
     if groupby in ("SiO2", "K2O"):

@@ -146,8 +146,9 @@ lines without sample data and needs no DataFrame columns.
   samples).
 - `opt`: a dictionary of processing overrides, such as `dropna` and, where
   supported, `closure`. Options specific to a diagram are listed below.
-- Ternary diagrams and `AFM` ignore the keys of `fmt` and `opt` that they do not know,
-  with a warning. The X–Y diagrams ignore them without a message.
+- The diagrams ignore the keys of `fmt` and `opt` that they do not know, with a warning.
+- `scatter` and `harker` plot a column of text as categories. If the text has numbers
+  (`"1"`, `"<5"`), or the column is a geochemical component, a warning recommends `preproc`.
 - `ax`: an existing Matplotlib `Axes` to draw on. Most functions create one
   if omitted; `harker` creates and returns a `Figure` instead.
 

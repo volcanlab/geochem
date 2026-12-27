@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 from typing import Union, Optional, Dict, Any, Sequence
 
 from ._common import (_check_same_shape, _check_unique, _group_colors,
-                      _missing_message)
+                      _missing_message, _options, _warn_text)
 from ..utils import _to_float
 
 def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y_col: str = 'Y', fmt: Optional[Dict[str, Any]] = None, opt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> plt.Axes:
@@ -14,6 +14,10 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
 
     Creates a scatter plot of two specified columns from a DataFrame,
     OR from a sequence of two 1D numpy arrays [x_array, y_array].
+
+    A message warns about the keys of fmt and opt that do not exist, and about the
+    columns with numbers written as text ('<5'), which are plotted as categories: use
+    preproc() before.
 
     Args:
         data: The input DataFrame containing the data OR sequence of two numpy arrays.
@@ -46,7 +50,7 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
             different lengths.
     """
     opt_default = {'dropna': True, 'report': True}
-    opt = {**opt_default, **(opt or {})}
+    opt = _options("opt", opt_default, opt)
 
     fmt_default = {
         'title': f"{y_col} vs {x_col}",
@@ -58,8 +62,25 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
         'legend': True,
         'grid': True
     }
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
+    if isinstance(data, pd.DataFrame):
+        _warn_text(data, [x_col, y_col])
+    return _draw_scatter(data, x_col, y_col, fmt, opt, ax)
 
+
+def _draw_scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str,
+                  y_col: str, fmt: Dict[str, Any], opt: Dict[str, Any],
+                  ax: Optional[plt.Axes]) -> plt.Axes:
+    """
+    Draw the plot of scatter, without the warnings about fmt, opt and text columns.
+
+    harker uses it to print these warnings only once, and not in every panel.
+
+    Args:
+        data, x_col, y_col, ax: As in scatter.
+        fmt: Complete formats of scatter. 'groupby' becomes None if it is not a column.
+        opt: Complete options of scatter.
+    """
     if isinstance(data, pd.DataFrame):
         _check_unique(data, [x_col, y_col, fmt['groupby']])
     elif isinstance(data, (list, tuple)) and len(data) == 2:

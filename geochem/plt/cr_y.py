@@ -5,8 +5,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _report_missing,
-                      _widen_log)
+from ._common import (_arrays_to_frame, _check_unique, _finite, _options,
+                      _report_missing, _widen_log)
 from .scatter import scatter
 
 # All points are (Y, Cr), in ppm. They were measured on the scanned page of Rollinson
@@ -99,7 +99,7 @@ def cr_y_diagram(fmt: Optional[Dict[str, Any]] = None,
         The Axes containing the diagram.
     """
     fmt_default = {"title": "Cr-Y diagram (Pearce, 1982)", "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
 
     if ax is None:
         _, ax = plt.subplots()
@@ -155,8 +155,8 @@ def cr_y(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     """
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {"dropna": True, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title", "grid"))
+    opt = _options("opt", {"dropna": True}, opt)
 
     elements = [_X, _Y]
     groupby = fmt["groupby"]

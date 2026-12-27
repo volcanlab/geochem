@@ -35,6 +35,9 @@ scatter(data, x_col='X', y_col='Y', fmt=None, opt=None, ax=None)
   `legend` (True), `grid` (True), `show` (True).
 - **opt:** `dropna` (True), `report` (True): print how many samples have missing values.
 - It does not normalize. Ratios: calculate them in a new column.
+- The columns must be numeric: text such as `"<5"` is plotted as categories, not as numbers. Use
+  `preproc` before; it converts only the geochemical components. 0.8.2 does not warn; after
+  it, `scatter` and `harker` print a warning for each column.
 
 ```python
 data = df.assign(**{"Rb/Sr": df["Rb"] / df["Sr"]})

@@ -15,7 +15,7 @@ from matplotlib.layout_engine import LayoutEngine, PlaceHolderLayoutEngine
 from matplotlib.lines import Line2D
 from typing import Union, List, Optional, Any, Dict, Sequence, Tuple
 
-from ._common import _TI_PPM, _check_unique, _finite, _group_colors
+from ._common import _TI_PPM, _check_unique, _finite, _group_colors, _options
 from ..parameters import getvalues_SM89
 from ..utils import _to_float
 
@@ -62,17 +62,13 @@ def _spider_options(opt: Optional[Dict[str, Any]]) -> Tuple[Dict[str, Any], List
         ValueError: If 'max_gap' is neither None nor an integer of 0 or more.
     """
     user = opt or {}
-    opt = {**_OPT_DEFAULT, **user}
+    opt = _options("opt", _OPT_DEFAULT, opt)
     max_gap = opt["max_gap"]
     if max_gap is not None and (isinstance(max_gap, bool)
                                 or not isinstance(max_gap, Integral) or max_gap < 0):
         raise ValueError("opt['max_gap'] must be None or an integer of 0 or more, not "
                          f"{max_gap!r}")
     messages = []
-    unknown = [str(name) for name in user if name not in _OPT_DEFAULT]
-    if unknown:
-        messages.append(f"Warning: unknown options ignored: {', '.join(unknown)}. The "
-                        f"options are {', '.join(_OPT_DEFAULT)}.")
     if not opt["as_reported"]:
         if max_gap is not None and not opt["bridge_gaps"]:
             messages.append("Option ignored because of 'bridge_gaps': False: max_gap.")
@@ -1256,7 +1252,7 @@ def _spider_formats(data: Union[pd.DataFrame, np.ndarray],
         "note": True,
         "show": True,
     }
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
     _check_mode(data, fmt)
     _check_colors(data, fmt)
     if fmt["fmt_plt"] is not None:

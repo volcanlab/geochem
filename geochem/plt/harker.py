@@ -4,7 +4,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, List, Optional, Any, Dict, Sequence
 
-from .scatter import scatter
+from ._common import _options, _warn_text
+from .scatter import _draw_scatter
 from ..parameters import getnames_major
 
 def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2', y_cols: Optional[List[str]] = None, fmt: Optional[Dict[str, Any]] = None, opt: Optional[Dict[str, Any]] = None) -> plt.Figure:
@@ -19,13 +20,22 @@ def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2',
             the Harker figure shows a single shared legend. Optional
             figure-level legend keys are:
             `legend_loc`, `legend_bbox_to_anchor`, and `legend_ncol`.
-        opt: Options dictionary.
+            `legend` has no effect.
+        opt: Options dictionary (see scatter function).
+
+    Unknown keys of fmt and opt, and columns with numbers written as text, are
+    reported as in scatter, only once for the figure.
         
     Returns:
         plt.Figure: The generated figure containing the grid of subplots.
     """
-    if fmt is None: fmt = {}
-    if opt is None: opt = {}
+    fmt_default = {'title': 'Harker Diagrams', 'legend_loc': 'lower center',
+                   'legend_bbox_to_anchor': (0.5, 0.0), 'legend_ncol': None,
+                   'groupby': None, 'marker': 'o', 'linestyle': '', 'ms': 6,
+                   'legend': True, 'grid': True, 'show': True}
+    opt_default = {'dropna': True, 'report': True}
+    fmt = _options("fmt", fmt_default, fmt)
+    opt = _options("opt", opt_default, opt)
     
     if y_cols is None:
         if isinstance(data, pd.DataFrame):
@@ -37,6 +47,8 @@ def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2',
     num_plots = len(y_cols)
     if num_plots == 0:
         raise ValueError("No y-variables specified or found for plotting.")
+    if isinstance(data, pd.DataFrame):
+        _warn_text(data, [x_col, *y_cols])
         
     # Determine grid size
     ncols = 3
@@ -48,13 +60,13 @@ def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2',
     axes = axes.flatten()
     
     fmt_scatter = fmt.copy()
-    show_final = fmt_scatter.pop('show', True)
+    show_final = fmt_scatter.pop('show')
     fmt_scatter['show'] = False
     
-    main_title = fmt_scatter.pop('title', 'Harker Diagrams')
-    legend_loc = fmt_scatter.pop('legend_loc', 'lower center')
-    legend_bbox_to_anchor = fmt_scatter.pop('legend_bbox_to_anchor', (0.5, 0.0))
-    legend_ncol = fmt_scatter.pop('legend_ncol', None)
+    main_title = fmt_scatter.pop('title')
+    legend_loc = fmt_scatter.pop('legend_loc')
+    legend_bbox_to_anchor = fmt_scatter.pop('legend_bbox_to_anchor')
+    legend_ncol = fmt_scatter.pop('legend_ncol')
     grouped = isinstance(data, pd.DataFrame) and fmt_scatter.get('groupby') is not None
     
     for i, y_col in enumerate(y_cols):
@@ -66,9 +78,9 @@ def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2',
             fmt_sub['legend'] = False
         
         if isinstance(data, pd.DataFrame):
-            scatter(data=data, x_col=x_col, y_col=y_col, fmt=fmt_sub, opt=opt, ax=ax)
+            _draw_scatter(data, x_col, y_col, fmt_sub, opt, ax)
         elif isinstance(data, (list, tuple)):
-            scatter(data=[data[0], data[i+1]], x_col=x_col, y_col=y_col, fmt=fmt_sub, opt=opt, ax=ax)
+            _draw_scatter([data[0], data[i+1]], x_col, y_col, fmt_sub, opt, ax)
 
     if grouped:
         handles_by_label = {}

@@ -5,8 +5,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _report_missing,
-                      _widen)
+from ._common import (_arrays_to_frame, _check_unique, _finite, _options,
+                      _report_missing, _widen)
 from .scatter import scatter
 from ..parameters import getvalues_SM89
 
@@ -100,7 +100,7 @@ def _draw_diagram(kind: str, fmt: Optional[Dict[str, Any]],
                   ax: Optional[plt.Axes]) -> plt.Axes:
     """Draw the fields of one of the diagrams, without data."""
     diagram = _DIAGRAMS[kind]
-    fmt = {"title": diagram["title"], "show": False, **(fmt or {})}
+    fmt = _options("fmt", {"title": diagram["title"], "show": False}, fmt)
 
     if ax is None:
         _, ax = plt.subplots()
@@ -139,7 +139,7 @@ def _plot_samples(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
     """
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title", "grid"))
 
     x_name, y_name = _DIAGRAMS[kind]["x"], _DIAGRAMS[kind]["y"]
     groupby = fmt["groupby"]
@@ -261,7 +261,7 @@ def la_yb(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     if "normalization" in (opt or {}) and not isinstance(data, pd.DataFrame):
         raise ValueError("opt['normalization'] needs a DataFrame with 'La' and 'Yb'. "
                          "The arrays [YbN, (La/Yb)N] must be already normalized")
-    opt = {**opt_default, **(opt or {})}
+    opt = _options("opt", opt_default, opt)
     return _plot_samples(data, "(La/Yb)N-YbN", _chondrite(opt["normalization"]), fmt,
                          opt["dropna"], ax)
 
@@ -315,5 +315,5 @@ def sr_y(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             axes, if a column used is repeated, or if the arrays are not 1D or have
             different lengths.
     """
-    opt = {"dropna": True, **(opt or {})}
+    opt = _options("opt", {"dropna": True}, opt)
     return _plot_samples(data, "Sr/Y-Y", {"Sr": 1, "Y": 1}, fmt, opt["dropna"], ax)

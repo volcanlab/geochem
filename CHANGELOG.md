@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-Corrections of `closure`, `AFM` and the ternary diagrams. Diagrams of complete analyses,
-without negative values, do not change.
+Corrections of `closure`, `AFM` and the ternary diagrams, and new warnings. Diagrams of
+complete analyses, without negative values, do not change.
 
 ### Fixed
 
@@ -19,6 +19,8 @@ without negative values, do not change.
   oxides. With arrays, these functions and `shand` also leave out negative values.
 - `molar_proportions`, `cation_percent` and `cipw` find the oxides of a table in which another
   column has `pd.NA` as its name.
+- The functions of `geochem.coda` raised a `TypeError` if a component had `pd.NA` as its name.
+  One is accepted, and repeated ones raise a `ValueError`, as with `NaN` and `None`.
 - `AFM` ignored `marker`, `linestyle`, `ms` and `legend`, and also `fmt_str` with a
   DataFrame without groups. It failed with groups if `fmt_plt` had a `color`: now each group
   keeps its own color, and a message says it.
@@ -60,8 +62,14 @@ without negative values, do not change.
     is not a positive number raise a `ValueError`. Text in a DataFrame raised a `TypeError`,
     and an array of numbers written as text was accepted;
   - the result is always `float64`, also with `Float64` columns of pandas.
-- The ternary diagrams, their templates and `AFM` print a warning if `fmt` or `opt` has a key
-  that they do not know. The key is still ignored.
+- All the diagrams, and their templates, print a warning if `fmt` or `opt` has a key that they
+  do not know. The key is still ignored. `spider` and `spiderplot` only did it for `opt`; now
+  also for `fmt`, and with `opt={"report": False}` too. `harker` prints it once, not in every
+  panel.
+- `scatter` and `harker` print a warning for each column with numbers written as text (`"1"`,
+  `"<5"`), and for each geochemical component with any text: Matplotlib plots them as
+  categories, in the order of the samples. The figure does not change; use `preproc()` before.
+  Labels, such as those of `Sample` or `Source`, are not reported.
 
 ## 0.8.2
 

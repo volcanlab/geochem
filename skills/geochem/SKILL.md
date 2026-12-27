@@ -207,8 +207,8 @@ Do not normalize the table before: the functions do it. Ratios and ternaries do 
 | `apatite`; `normalization`; `I&B71` | `shand`; `la_yb`; `AFM` | `False`; `"N74"`; `True` |
 | `drop_nonpositive drop_empty bridge_gaps max_gap calc_from_oxides as_reported` | `spider`, `spiderplot` | see spider.md |
 
-**Unknown keys are ignored without an error** (only `spider` warns, and only for `opt`; after 0.8.2,
-also the ternary diagrams, their templates and `AFM`, for `fmt` and `opt`).
+**Unknown keys are ignored without an error**. In 0.8.2 only `spider` warns, and only for `opt`; after
+0.8.2, all the diagrams and templates print `Warning: unknown fmt keys ignored`, also for `opt`.
 There is no `color`, `palette`, `figsize`, `alpha`, `xlim`, or `size` key: use Matplotlib.
 
 ## 7. Customize
@@ -313,6 +313,7 @@ gcplt.triangle_boundary([(50, 0, 50), (20, 80, 0)], ax=ax,   # placeholder coord
 | `Repeated columns` | Two columns with the same component, also if only the spaces differ: keep one |
 | `FeOT cannot be calculated` | A value of iron is a text such as `3,2`: correct it with the source ([details](references/data-and-utilities.md#calculate_feot-total-iron-as-feo)) |
 | Few or no numbers in a logarithmic axis; a group hides another | See [customization.md](references/customization.md) |
+| `scatter` or `harker` with an axis in the wrong order, or `has text, such as` | The column is text (`"1"`, `"<5"`), plotted as categories: use `preproc`. **0.8.2 does it without a message** |
 | `The norm needs 'FeO' and 'Fe2O3'` | Give `iron` (section 4) |
 | Too few points | Read the messages: missing values, or outside fixed axes |
 | Samples invisible in `TAS` | The axes of `"lemaitre"` are fixed (SiO2 40-78, alkalis 0-15): use `ax.set_xlim` |

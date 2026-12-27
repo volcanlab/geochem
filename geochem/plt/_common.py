@@ -5,7 +5,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Any, Dict, Optional, Sequence, Tuple
 
-from ..parameters import getnames_major
+from ..parameters import getnames_all, getnames_major
+from ..preproc import _NUMBER, _WITH_COMMA, _is_absent
 from ..utils import _check_amounts, _close, _to_float
 
 # The correct normalization to 100 wt% uses the ten major oxides. A sample can be
@@ -16,6 +17,19 @@ _CLOSURE_OPTIONAL = ("TiO2", "MnO", "P2O5")
 
 # Ti (ppm) in 1 wt% of TiO2: 10000 * 47.90 / 79.90
 _TI_PPM = 5995
+
+# Columns with labels, in lower case: a text such as '12' is a name there, not a number
+_LABEL_COLUMNS = ("sample", "source", "type", "description")
+
+# Names of getnames_all that are not chemical components: their text can be a label. 'Y'
+# is not here because it is yttrium
+_NOT_CHEMICAL = ("X", "Z")
+
+
+def _is_number_text(text: str) -> bool:
+    """Tell if a text is a number, also with commas or a limit: '1', '<5', '3,2'."""
+    text = text.strip()
+    return bool(_NUMBER.fullmatch(text.lstrip("<> ")) or _WITH_COMMA.fullmatch(text))
 
 
 def _group_colors(groups: pd.Series) -> Dict[Any, np.ndarray]:
@@ -59,6 +73,37 @@ def _options(name: str, defaults: Dict[str, Any], user: Optional[Dict[str, Any]]
         print(f"Warning: unknown {name} keys ignored: {', '.join(unknown)}. The keys "
               f"are {', '.join(known)}.")
     return {**defaults, **{key: user[key] for key in user if key in known}}
+
+
+def _warn_text(data: pd.DataFrame, columns: Sequence[Any]) -> None:
+    """
+    Print a warning for each column to plot that has numbers written as text.
+
+    Matplotlib draws text as categories, in the order of the samples. In a geochemical
+    component any text is reported; in other columns, only if all of it are numbers,
+    such as '1' or '<5', since text can be a valid label.
+    """
+    components = set(getnames_all()) - set(_NOT_CHEMICAL)
+    for name in dict.fromkeys(columns):
+        # scatter raises the error of the missing and the repeated columns
+        if name not in data.columns or isinstance(data[name], pd.DataFrame):
+            continue
+        column = data[name]
+        if pd.api.types.is_numeric_dtype(column.dtype):
+            continue
+        texts = [value for value in column.dropna() if isinstance(value, str)]
+        if str(name).strip() in components:
+            advice = "Use preproc() before"
+        else:
+            texts = [text for text in texts if not _is_absent(text)]
+            if str(name).strip().lower() in _LABEL_COLUMNS or not all(
+                    _is_number_text(text) for text in texts):
+                continue
+            advice = ("If they are not labels, convert them to numbers before: "
+                      "preproc() does it only for the names in getnames_all()")
+        if texts:
+            print(f"Warning: {str(name)!r} has text, such as {texts[0]!r}, which is "
+                  f"plotted as categories and not as numbers. {advice}.")
 
 
 def _finite(data: pd.DataFrame) -> pd.DataFrame:

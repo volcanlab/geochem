@@ -5,8 +5,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _report_missing,
-                      _titanium_ppm, _widen)
+from ._common import (_arrays_to_frame, _check_unique, _finite, _options,
+                      _report_missing, _titanium_ppm, _widen)
 from .scatter import scatter
 
 # Ti/V ratios of the lines that divide the diagram, with both elements in ppm
@@ -104,7 +104,7 @@ def shervais_diagram(fmt: Optional[Dict[str, Any]] = None,
         The Axes containing the diagram.
     """
     fmt_default = {"title": "Ti-V diagram (Shervais, 1982)", "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
 
     if ax is None:
         _, ax = plt.subplots()
@@ -165,8 +165,8 @@ def shervais(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     """
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {"dropna": True, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title", "grid"))
+    opt = _options("opt", {"dropna": True}, opt)
 
     groupby = fmt["groupby"]
     if groupby in (_X, _Y):

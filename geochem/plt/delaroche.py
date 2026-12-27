@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
 from ._common import (_arrays_to_frame, _check_unique, _finite, _normalize_major,
-                      _report_missing, _warn_incomplete_closure, _widen)
+                      _options, _report_missing, _warn_incomplete_closure, _widen)
 from .scatter import scatter
 from ..parameters import getnames_major
 from ..utils import _TWO_CATIONS, molar_proportions
@@ -226,7 +226,7 @@ def R1R2_diagram(scheme: str = "volcanic",
     """
     _check_scheme(scheme)
     parts = _SCHEMES[scheme]
-    fmt = {"title": parts["title"], "show": False, **(fmt or {})}
+    fmt = _options("fmt", {"title": parts["title"], "show": False}, fmt)
 
     if ax is None:
         # The names of the smallest fields need more space than the default size
@@ -300,8 +300,8 @@ def R1R2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
     opt_default = {"closure": False, "dropna": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title", "grid"))
+    opt = _options("opt", opt_default, opt)
 
     groupby = fmt["groupby"]
     if groupby in (_X, _Y):

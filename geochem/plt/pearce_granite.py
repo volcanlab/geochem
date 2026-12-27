@@ -5,8 +5,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence, Tuple
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _report_missing,
-                      _widen_log)
+from ._common import (_arrays_to_frame, _check_unique, _finite, _options,
+                      _report_missing, _widen_log)
 from .scatter import scatter
 
 # All points are (x, y) in ppm, and the lines are straight on logarithmic axes. They
@@ -126,7 +126,7 @@ def pearce_granite_diagram(kind: str, fmt: Optional[Dict[str, Any]] = None,
     _check_kind(kind)
     fmt_default = {"title": f"{kind} diagram for granites (Pearce et al., 1984)",
                    "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
 
     if ax is None:
         _, ax = plt.subplots()
@@ -185,8 +185,8 @@ def pearce_granite(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
     opt_default = {"dropna": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title", "grid"))
+    opt = _options("opt", opt_default, opt)
 
     _check_kind(kind)
     x_name, y_name = _axis_names(kind)

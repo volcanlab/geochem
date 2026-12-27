@@ -6,8 +6,8 @@ import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
 from ._common import (_arrays_to_frame, _check_unique, _find_negative, _finite,
-                      _normalize_major, _report_missing, _report_not_normalized,
-                      _warn_incomplete_closure, _widen)
+                      _normalize_major, _options, _report_missing,
+                      _report_not_normalized, _warn_incomplete_closure, _widen)
 from .scatter import scatter
 
 # Boundaries of Cox et al. (1979), as (SiO2, Na2O + K2O) pairs in wt%. They are
@@ -257,7 +257,7 @@ def tas_diagram(fmt: Optional[Dict[str, Any]] = None,
     _check_scheme(scheme)
     parts = _SCHEMES[scheme]
     fmt_default = {"title": parts["title"], "abbrev": False, "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
 
     if ax is None:
         _, ax = plt.subplots()
@@ -317,8 +317,8 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
                    "linestyle": "", "ms": 6, "legend": True, "grid": False,
                    "show": True}
     opt_default = {"closure": True, "dropna": True, "scheme": "lemaitre"}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title",))
+    opt = _options("opt", opt_default, opt)
 
     scheme = opt["scheme"]
     _check_scheme(scheme)
@@ -379,8 +379,10 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
         # scatter writes its own title and axis labels. Its legend is not used
         # because it changes the size of the axes.
         xlabel, ylabel = ax.get_xlabel(), ax.get_ylabel()
+        fmt_samples = {key: fmt[key] for key in fmt if key != "abbrev"}
         scatter(plot_data, "SiO2", _ALKALIS,
-                fmt={**fmt, "title": ax.get_title(), "legend": False, "show": False},
+                fmt={**fmt_samples, "title": ax.get_title(), "legend": False,
+                     "show": False},
                 opt={"dropna": opt["dropna"], "report": False}, ax=ax)
         ax.set_xlabel(xlabel)
         ax.set_ylabel(ylabel)

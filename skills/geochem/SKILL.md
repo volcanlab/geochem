@@ -25,7 +25,9 @@ python -c "import geochem; print(geochem.__version__)"
 
 This skill describes version 0.8.2. Versions 0.8.0 and 0.8.1 have the same diagrams, but `geochem.coda`
 gives **wrong results without an error** with a DataFrame, and `preproc` loses text without a message: propose
-to update them (`python -m pip install --upgrade geochem`). With another version, or if a call fails, check with
+to update them (`python -m pip install --upgrade geochem`). **After 0.8.2** marks corrections that are not in 0.8.2,
+only in the code of GitHub until the next version (`__version__` can still be 0.8.2: they are there if
+`"legend" in gcplt.AFM.__doc__`). The examples work with both. With another version, or if a call fails, check with
 `help(gcplt.TAS)`; do not guess. Ask before installing if the user did not request it.
 
 ## 2. Data model
@@ -171,9 +173,10 @@ major oxides. Seven are mandatory (SiO2 Al2O3 FeOT MgO CaO Na2O K2O) and three a
 tolerated if missing (TiO2 MnO P2O5):
 
 - one of the three is missing: it plots, with a `Warning`: a first approximation;
-- a *sample* lacks one of the seven: it is not plotted;
+- a *sample* lacks one of the seven: it is not plotted (after 0.8.2, nor with a negative oxide);
 - a *column* of the seven does not exist: the values are plotted **without normalizing**;
-- `opt={"closure": False}` plots the values as they are.
+- `opt={"closure": False}` plots the values as they are. **Without normalizing, 0.8.2 also plots negative
+  oxides** (Na2O + K2O can look valid): remove them before. After 0.8.2 they are left out, with a message.
 
 Do not normalize the table before: the functions do it. Ratios and ternaries do not need it.
 
@@ -186,6 +189,7 @@ Do not normalize the table before: the functions do it. Ratios and ternaries do 
 | `ternary` adds | `verts triangle` |
 | `TAS` adds; `shand` adds; `qz_ab_or` adds | `abbrev`; `is_line`; `minima` |
 | `AFM` (different) | `title groupby verts vertsize fmt_plt fmt_str show` |
+| `AFM` adds, only after 0.8.2 | `marker linestyle ms legend` |
 | `harker` (as `scatter`, except `legend`) | adds `legend_loc legend_bbox_to_anchor legend_ncol` |
 | `spider`, `spiderplot` | `title groupby mode colors markers markersize fmt_plt label note show` |
 | `tridata`, `triangle_lineplot` | `fmt_plt fmt_str label show` |
@@ -203,7 +207,8 @@ Do not normalize the table before: the functions do it. Ratios and ternaries do 
 | `apatite`; `normalization`; `I&B71` | `shand`; `la_yb`; `AFM` | `False`; `"N74"`; `True` |
 | `drop_nonpositive drop_empty bridge_gaps max_gap calc_from_oxides as_reported` | `spider`, `spiderplot` | see spider.md |
 
-**Unknown keys are ignored without an error** (only `spider` warns, and only for `opt`).
+**Unknown keys are ignored without an error** (only `spider` warns, and only for `opt`; after 0.8.2,
+also the ternary diagrams, their templates and `AFM`, for `fmt` and `opt`).
 There is no `color`, `palette`, `figsize`, `alpha`, `xlim`, or `size` key: use Matplotlib.
 
 ## 7. Customize
@@ -314,8 +319,9 @@ gcplt.triangle_boundary([(50, 0, 50), (20, 80, 0)], ax=ax,   # placeholder coord
 | Samples without a group are not drawn | `df["Suite"] = df["Suite"].fillna("Unknown")` |
 | `cannot be ...: it is an axis` | `groupby` must not be a plotted variable |
 | `module 'geochem' has no attribute 'plt'` | `import geochem.plt as gcplt` |
-| Titles or symbols missing after `AFM`, `triangle` or `tridata` | These functions add keys to your `fmt` and `opt`: pass a new dictionary, `fmt={**fmt}`, each time |
-| `AFM` ignores `marker`, `ms`, `legend` | Use `"fmt_plt": {"marker": "s", "linestyle": "", "ms": 6}` (all three keys) |
+| Titles or symbols missing after `AFM`, `triangle` or `tridata` | In 0.8.2 they add keys to your `fmt` and `opt`: pass a new dictionary, `fmt={**fmt}`, each time |
+| `data has negative values`, `data has infinite values`, `Columns with text` | `gc.closure` after 0.8.2: correct or leave out these samples or columns. **0.8.2 gives wrong numbers without an error** |
+| `AFM` ignores `marker`, `ms`, `legend` | Version 0.8.2. Use `"fmt_plt": {"marker": "s", "linestyle": "", "ms": 6}` (all three keys) |
 
 ## 11. Scientific rules
 

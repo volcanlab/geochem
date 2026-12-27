@@ -5,7 +5,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence, Tuple
 
-from ._common import _arrays_to_frame, _check_unique, _report_missing, _widen
+from ._common import (_arrays_to_frame, _check_unique, _find_negative, _report_missing,
+                      _widen)
 from .scatter import scatter
 from ..utils import molar_proportions
 
@@ -225,7 +226,10 @@ def shand(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             raise ValueError("opt['apatite'] needs a DataFrame with the oxides: the "
                              "ratios [A/CNK, A/NK] cannot be corrected")
         # A ratio calculated by the user without alkalis is infinite
-        plot_data = _arrays_to_frame([_X, _Y], data)
+        values = _arrays_to_frame([_X, _Y], data)
+        negative = _find_negative(values)
+        _report_missing(values, values, opt["dropna"], excluded=negative)
+        plot_data = values.mask(negative)
     else:
         raise TypeError("data must be a DataFrame or a sequence [A/CNK, A/NK]")
 
@@ -239,8 +243,7 @@ def shand(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     # scatter writes its own title and axis labels
     scatter(plot_data, _X, _Y,
             fmt={**fmt, "title": ax.get_title(), "show": False},
-            opt={"dropna": opt["dropna"],
-                 "report": not isinstance(data, pd.DataFrame)}, ax=ax)
+            opt={"dropna": opt["dropna"], "report": False}, ax=ax)
     _set_axis_labels(ax, "CaO*" if opt["apatite"] else "CaO")
 
     if len(points) > 0:

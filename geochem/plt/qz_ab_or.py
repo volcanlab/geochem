@@ -6,7 +6,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import _arrays_to_frame, _check_unique, _finite, _widen
+from ._common import _arrays_to_frame, _check_unique, _finite, _options, _widen
 from .scatter import scatter
 from .trivar import convert_abc_to_xy, ternary, triangle, triangle_boundary
 from ..norms import cipw
@@ -202,7 +202,7 @@ def qz_ab_or_diagram(fmt: Optional[Dict[str, Any]] = None,
     """
     fmt_default = {"title": "Normative Q-Ab-Or diagram", "vertsize": 12,
                    "minima": ("H2O", "dry"), "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
     systems = _minima_systems(fmt["minima"])
 
     if ax is None:
@@ -282,8 +282,8 @@ def qz_ab_or(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                    "legend": True, "show": True}
     opt_default = {"iron": None, "minor_as_zero": False, "granitic": False,
                    "dropna": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title", "vertsize", "minima"))
+    opt = _options("opt", opt_default, opt)
 
     groupby = fmt["groupby"]
     is_frame = isinstance(data, pd.DataFrame)
@@ -308,7 +308,8 @@ def qz_ab_or(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                    if key in fmt}
     ax = qz_ab_or_diagram(fmt=fmt_diagram, ax=ax)
     # The samples of a DataFrame that are not plotted were already reported
-    ternary(plot_data, columns, fmt={**fmt, "triangle": False, "show": False},
+    fmt_samples = {key: value for key, value in fmt.items() if key != "minima"}
+    ternary(plot_data, columns, fmt={**fmt_samples, "triangle": False, "show": False},
             opt={"dropna": opt["dropna"], "report": not is_frame}, ax=ax)
 
     if fmt["show"]:

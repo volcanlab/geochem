@@ -125,19 +125,21 @@ convert_abc_to_xy(a, b, c)
 
 - `triangle`: the empty triangle. **fmt:** `title` (None), `verts` (`("X", "Y", "Z")`), `vertsize`
   (12), `fmt_plt` (style of the sides), `show` (False). For no names use `("", "", "")`; None
-  raises an error in this version.
-- `tridata`: points or lines from three **NumPy arrays** (not lists): left, top, right. It does not
-  filter missing values and has no groups: call it once for each group. **fmt:** `fmt_plt`, `fmt_str`,
+  works only after 0.8.2 (TypeError in 0.8.2).
+- `tridata`: points or lines from three **NumPy arrays** (not lists in 0.8.2): left, top, right. It does
+  not filter the samples and has no groups: remove the missing, infinite and negative values before (0.8.2
+  can plot two negative values inside the triangle), and call it once for each group. **fmt:** `fmt_plt`, `fmt_str`,
   `label` (None), `show` (**True**: write `"show": False`).
 - `triangle_lineplot`: lines parallel to one side, where the component `icomp` (0 left, 1 top, 2
   right) has the fractions `perc` (from 0 to 1). **Always give `ax` and a color**, or each line has its
-  own figure or color. It returns None, or the points with `returnline=True` (only those of the last
-  value of `perc`). **fmt:** `fmt_plt`, `fmt_str`, `label`, `show` (False).
+  own figure (0.8.2) or color. It returns None, or the points with `returnline=True`. For the points of
+  several lines, call it once for each: 0.8.2 returns only the last value of `perc`; after it, all of them,
+  with a row of NaN between two lines. **fmt:** `fmt_plt`, `fmt_str`, `label`, `show` (False).
 - `convert_abc_to_xy`: the x, y position in the figure of left, top and right. Use it with any
   artist of Matplotlib: `ax.scatter`, `ax.text`, `ax.annotate`.
 - `fmt_plt` **replaces** the default in `triangle`, `tridata` and `triangle_lineplot`: give `marker` and
-  `linestyle` with the color. These functions also **add keys to your `fmt`**: pass a new dictionary
-  each time.
+  `linestyle` with the color. In 0.8.2, these functions also **add keys to your `fmt`**: pass a new
+  dictionary each time.
 
 ```python
 fig, ax = plt.subplots(figsize=(7, 6))

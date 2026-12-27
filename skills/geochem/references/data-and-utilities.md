@@ -112,8 +112,12 @@ closure(data=None, total=100.0)
 - Returns a new DataFrame or array where each row sums to `total`, using **all the columns that you
   give**. Select the ten major oxides, without text columns and without FeO and Fe2O3 (iron would
   count twice).
-- **In a DataFrame, missing values are ignored in the sum, without a warning**, so the other oxides are
-  too high. Check that they are complete. In an array, a missing value makes the row NaN.
+- **Missing values are left out of the sum**, so the other oxides are too high. Check that they are complete.
+- **Version 0.8.2 does it without a warning**, and also accepts negative or infinite values, booleans and repeated
+  columns: the numbers look valid. Check the table before. In an array, a missing value makes the row NaN.
+- After 0.8.2, a DataFrame and an array give the same result: a warning counts the samples with missing values, or
+  with iron counted twice, and a ValueError rejects negative or infinite values, text, booleans, dates and
+  repeated columns.
 
 ```python
 rocks = pd.DataFrame({"SiO2": [48.9, 60.1], "TiO2": [1.5, 0.8], "Al2O3": [16.0, 16.8],
@@ -121,7 +125,7 @@ rocks = pd.DataFrame({"SiO2": [48.9, 60.1], "TiO2": [1.5, 0.8], "Al2O3": [16.0, 
                       "CaO": [10.2, 6.0], "Na2O": [2.8, 3.8], "K2O": [0.6, 1.9],
                       "P2O5": [0.25, 0.2]})
 major = rocks[gc.getnames_major()]
-complete = major.notna().all(axis=1)
+complete = (np.isfinite(major) & (major >= 0)).all(axis=1)     # False if a value is missing
 anhydrous = gc.closure(major[complete])
 ```
 

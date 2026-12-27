@@ -5,8 +5,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _normalize_major,
-                      _report_missing, _warn_incomplete_closure, _widen)
+from ._common import (_arrays_to_frame, _check_unique, _find_negative, _finite,
+                      _normalize_major, _report_missing, _warn_incomplete_closure,
+                      _widen)
 from .scatter import scatter
 
 # All boundaries are (SiO2, K2O) pairs in wt%, from the highest to the lowest K2O.
@@ -186,11 +187,13 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, ["SiO2", "K2O", groupby])
         values = _finite(data[["SiO2", "K2O"]])
+        negative = _find_negative(values)
         if opt["closure"]:
             plot_data = _normalize_major(data, ["SiO2", "K2O"])
         else:
             plot_data = values.copy()
-        _report_missing(values, plot_data, opt["dropna"])
+        plot_data = plot_data.mask(negative)
+        _report_missing(values, plot_data, opt["dropna"], excluded=negative)
         if groupby is not None and groupby in data.columns:
             plot_data[groupby] = data[groupby]
             ungrouped = data[groupby].isnull().sum()
@@ -200,7 +203,10 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if opt["closure"]:
             _warn_incomplete_closure(data, plot_data)
     elif isinstance(data, (list, tuple)) and len(data) == 2:
-        plot_data = _arrays_to_frame(["SiO2", "K2O"], data)
+        values = _arrays_to_frame(["SiO2", "K2O"], data)
+        negative = _find_negative(values)
+        _report_missing(values, values, opt["dropna"], excluded=negative)
+        plot_data = values.mask(negative)
     else:
         raise TypeError("data must be a DataFrame or a sequence [SiO2, K2O]")
 
@@ -210,8 +216,7 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     # scatter writes its own title and axis labels
     scatter(plot_data, "SiO2", "K2O",
             fmt={**fmt, "title": ax.get_title(), "show": False},
-            opt={"dropna": opt["dropna"],
-                 "report": not isinstance(data, pd.DataFrame)}, ax=ax)
+            opt={"dropna": opt["dropna"], "report": False}, ax=ax)
     _set_axis_labels(ax)
 
     # Only the samples drawn: with both values and, when grouping, with a group

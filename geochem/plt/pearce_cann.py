@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
 from ._common import (_arrays_to_frame, _check_unique, _finite, _missing_message,
-                      _titanium_ppm, _widen)
+                      _options, _titanium_ppm, _widen)
 from .scatter import scatter
 from .trivar import ternary, triangle, triangle_boundary
 
@@ -160,7 +160,7 @@ def pearce_cann_diagram(kind: str, fmt: Optional[Dict[str, Any]] = None,
     _check_kind(kind)
     fmt_default = {"title": f"{kind} diagram for basalts (Pearce and Cann, 1973)",
                    "vertsize": 12, "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
 
     if kind == "Ti-Zr":
         if ax is None:
@@ -239,8 +239,9 @@ def pearce_cann(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
     opt_default = {"basalt_range": False, "dropna": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    others = ("title", "vertsize", "grid") if kind == "Ti-Zr" else ("title", "vertsize")
+    fmt = _options("fmt", fmt_default, fmt, others)
+    opt = _options("opt", opt_default, opt)
 
     _check_kind(kind)
     elements = list(_KINDS[kind]["elements"])

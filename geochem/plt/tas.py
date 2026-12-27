@@ -5,8 +5,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _normalize_major,
-                      _report_not_normalized, _warn_incomplete_closure, _widen)
+from ._common import (_arrays_to_frame, _check_unique, _find_negative, _finite,
+                      _normalize_major, _report_missing, _report_not_normalized,
+                      _warn_incomplete_closure, _widen)
 from .scatter import scatter
 
 # Boundaries of Cox et al. (1979), as (SiO2, Na2O + K2O) pairs in wt%. They are
@@ -336,15 +337,18 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
         _check_unique(data, oxides + [groupby])
         major = _finite(data[oxides])
         incomplete = major.isnull().any(axis=1)
+        negative = _find_negative(major)
         if opt["closure"]:
             major = _normalize_major(data, oxides)
         else:
             print("Major elements have not been normalized (closed) to 100 wt% "
                   "before plotting.")
+        # Before the sum: the other alkali could hide a negative one
+        major = major.mask(negative)
         plot_data = pd.DataFrame({"SiO2": major["SiO2"],
                                   _ALKALIS: major["Na2O"] + major["K2O"]})
         # The rows are kept, as NaN, so that scatter still knows every group
-        not_normalized = plot_data.isnull().any(axis=1) & ~incomplete
+        not_normalized = plot_data.isnull().any(axis=1) & ~incomplete & ~negative
         if incomplete.any() and opt["dropna"]:
             print(f"{incomplete.sum()} samples of a total of {len(data)} have been "
                   "removed for having missing values.")
@@ -361,7 +365,10 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
         if opt["closure"]:
             _warn_incomplete_closure(data, plot_data)
     elif isinstance(data, (list, tuple)) and len(data) == 2:
-        plot_data = _arrays_to_frame(["SiO2", _ALKALIS], data)
+        values = _arrays_to_frame(["SiO2", _ALKALIS], data)
+        negative = _find_negative(values)
+        _report_missing(values, values, opt["dropna"], excluded=negative)
+        plot_data = values.mask(negative)
     else:
         raise TypeError("data must be a DataFrame or a sequence [SiO2, Na2O + K2O]")
 
@@ -374,8 +381,7 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
         xlabel, ylabel = ax.get_xlabel(), ax.get_ylabel()
         scatter(plot_data, "SiO2", _ALKALIS,
                 fmt={**fmt, "title": ax.get_title(), "legend": False, "show": False},
-                opt={"dropna": opt["dropna"],
-                     "report": not isinstance(data, pd.DataFrame)}, ax=ax)
+                opt={"dropna": opt["dropna"], "report": False}, ax=ax)
         ax.set_xlabel(xlabel)
         ax.set_ylabel(ylabel)
         if len(plot_data.columns) == 2:

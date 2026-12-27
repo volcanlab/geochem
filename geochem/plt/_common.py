@@ -3,10 +3,10 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from typing import Any, Dict, Sequence, Tuple
+from typing import Any, Dict, Optional, Sequence, Tuple
 
 from ..parameters import getnames_major
-from ..utils import _to_float, closure
+from ..utils import _check_amounts, _close, _to_float
 
 # The correct normalization to 100 wt% uses the ten major oxides. A sample can be
 # normalized without the last three, as a first approximation: if they add up to
@@ -38,8 +38,38 @@ def _group_colors(groups: pd.Series) -> Dict[Any, np.ndarray]:
     return dict(zip(names, cmap(np.linspace(0, 1, len(names)))))
 
 
+def _options(name: str, defaults: Dict[str, Any], user: Optional[Dict[str, Any]],
+             others: Sequence[str] = ()) -> Dict[str, Any]:
+    """
+    Return a new dictionary with the defaults and the options of the user.
+
+    Keys that the function does not know are left out, after a warning, so that the
+    functions called with the result do not repeat it.
+
+    Args:
+        name: Name of the argument in the message, 'fmt' or 'opt'.
+        defaults: Default values.
+        user: Dictionary given by the user, or None. It is not modified.
+        others: Keys that are valid too, but do not have a default here.
+    """
+    user = {**(user or {})}
+    known = [*defaults, *others]
+    unknown = [repr(key) for key in user if key not in known]
+    if unknown:
+        print(f"Warning: unknown {name} keys ignored: {', '.join(unknown)}. The keys "
+              f"are {', '.join(known)}.")
+    return {**defaults, **{key: user[key] for key in user if key in known}}
+
+
 def _finite(data: pd.DataFrame) -> pd.DataFrame:
-    """Return a float copy of data, with infinite values as missing (NaN)."""
+    """
+    Return a float copy of data, with infinite values as missing (NaN).
+
+    Raises:
+        ValueError: If a column has booleans, dates or complex numbers.
+    """
+    for i, name in enumerate(data.columns):
+        _check_amounts(str(name), data.iloc[:, i])
     return _to_float(data).replace([np.inf, -np.inf], np.nan)
 
 
@@ -65,10 +95,14 @@ def _arrays_to_frame(names: Sequence[str], arrays: Sequence[Any]) -> pd.DataFram
     Return a float DataFrame, with a column for each array, as _finite does.
 
     Raises:
-        ValueError: If any item is not 1D or if they have different lengths. pandas
-            would repeat a scalar to the length of the other items.
+        ValueError: If any item is not 1D, if they have different lengths, or if they
+            have booleans, dates or complex numbers. pandas would repeat a scalar to
+            the length of the other items.
     """
-    columns = [np.asarray(array) for array in arrays]
+    for name, array in zip(names, arrays):
+        _check_amounts(str(name), array)
+    columns = [_to_float(array) if isinstance(array, np.ma.MaskedArray)
+               else np.asarray(array) for array in arrays]
     if any(column.ndim != 1 for column in columns) or (
         len({len(column) for column in columns}) != 1
     ):
@@ -117,11 +151,12 @@ def _normalize_major(data: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame
 
     Returns:
         New DataFrame with the requested columns and every row of data. Samples
-        that lack any of _CLOSURE_REQUIRED are returned as NaN; report them with
-        _report_missing. Those of _CLOSURE_OPTIONAL are used where present; call
-        _warn_incomplete_closure to report the samples without them. If a column
-        of _CLOSURE_REQUIRED does not exist, the values are returned without
-        normalizing, and a message is printed.
+        that lack any of _CLOSURE_REQUIRED, or with a negative oxide, are returned as
+        NaN; report them with _report_missing. Those of _CLOSURE_OPTIONAL are used
+        where present; call _warn_incomplete_closure to report the samples without
+        them. If a column of _CLOSURE_REQUIRED does not exist, the values are returned
+        without normalizing, also the negative ones, and a message is printed: exclude
+        the samples of _find_negative.
 
     Raises:
         ValueError: If a major oxide is repeated in data and has to be normalized.
@@ -136,8 +171,12 @@ def _normalize_major(data: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame
     _check_unique(data, getnames_major())
     major = _finite(data[[col for col in getnames_major() if col in data.columns]])
     incomplete = major[list(_CLOSURE_REQUIRED)].isnull().any(axis=1)
+    # A negative oxide, also one that is not plotted, would give a wrong sum
+    invalid = incomplete | (major < 0).any(axis=1)
     # The rows are kept, as NaN, so that scatter still knows every group.
-    return closure(major, 100)[columns].mask(incomplete)
+    closed = pd.DataFrame(_close(major.to_numpy(), 100), index=major.index,
+                          columns=major.columns)
+    return closed[columns].mask(invalid)
 
 
 def _warn_incomplete_closure(data: pd.DataFrame, plot_data: pd.DataFrame) -> None:
@@ -183,11 +222,31 @@ def _report_not_normalized(count: int, total: int) -> None:
     if count > 0:
         print(f"{count} samples out of {total} cannot be normalized to 100 wt% and are "
               "not plotted: they lack one or more of "
-              f"{', '.join(_CLOSURE_REQUIRED)}.")
+              f"{', '.join(_CLOSURE_REQUIRED)}, or have a negative major oxide, or "
+              "only zeros.")
+
+
+def _find_negative(values: pd.DataFrame) -> pd.Series:
+    """
+    Tell which samples have negative values, and print how many.
+
+    Use it before adding or dividing the columns: the result can look valid, such as
+    Na2O + K2O with a negative K2O. Samples that also lack a value are not included,
+    since they are reported as missing.
+
+    Args:
+        values: The measured values that the diagram uses, as _finite returns them.
+    """
+    negative = (values < 0).any(axis=1) & values.notnull().all(axis=1)
+    if negative.any():
+        names = ", ".join(map(str, values.columns[(values[negative] < 0).any()]))
+        print(f"{negative.sum()} samples out of {len(values)} have negative values "
+              f"({names}) and are not plotted.")
+    return negative
 
 
 def _report_missing(values: pd.DataFrame, plot_data: pd.DataFrame, dropna: bool,
-                    note: str = "") -> None:
+                    note: str = "", excluded: Optional[pd.Series] = None) -> None:
     """
     Print why some samples are not plotted, counting each one only once.
 
@@ -199,10 +258,14 @@ def _report_missing(values: pd.DataFrame, plot_data: pd.DataFrame, dropna: bool,
         plot_data: The same variables as they will be plotted.
         dropna: Whether scatter will drop the samples with missing values.
         note: Explanation to add to the message about missing values.
+        excluded: Samples already reported by _find_negative, which are not counted.
     """
     x_col, y_col = values.columns
     missing = values.isnull().any(axis=1)
     not_normalized = plot_data[[x_col, y_col]].isnull().any(axis=1) & ~missing
+    if excluded is not None:
+        missing &= ~excluded
+        not_normalized &= ~excluded
     if missing.any():
         message = _missing_message(missing.sum(), len(values), [x_col, y_col], dropna)
         print(f"{message} {note}".strip())

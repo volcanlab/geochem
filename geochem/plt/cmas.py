@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import _arrays_to_frame, _check_unique
+from ._common import _arrays_to_frame, _check_unique, _options
 from .trivar import convert_abc_to_xy, ternary, triangle, triangle_boundary
 from ..norms import split_FeOT
 from ..parameters import getvalues_molwt
@@ -212,7 +212,7 @@ def cmas_diagram(kind: str = "CS-MS-A", fmt: Optional[Dict[str, Any]] = None,
     _check_kind(kind)
     options = _KINDS[kind]
     fmt_default = {"title": options["title"], "vertsize": 12, "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
 
     if ax is None:
         _, ax = plt.subplots(figsize=(7, 6))
@@ -303,8 +303,8 @@ def cmas(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str = "CS-MS-A",
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
     opt_default = {"iron": None, "minor_as_zero": False, "dropna": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title", "vertsize"))
+    opt = _options("opt", opt_default, opt)
 
     _check_kind(kind)
     groupby = fmt["groupby"]

@@ -1,15 +1,16 @@
-#!/usr/bin/env python
+"""Ternary diagrams: the triangle, its lines and samples, and the AFM diagram."""
 
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import matplotlib.cm as cm
+from matplotlib import cbook
+from matplotlib.lines import Line2D
 from typing import Union, List, Tuple, Optional, Any, Dict, Sequence
 
 from ._common import (_arrays_to_frame, _check_same_shape, _check_unique, _finite,
-                      _group_colors, _missing_message)
+                      _group_colors, _missing_message, _options)
 from ..parameters import getvalues_IB71xy
-from ..utils import _to_float
+from ..utils import _check_amounts, _to_float
 
 def convert_abc_to_xy(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """
@@ -32,29 +33,32 @@ def convert_abc_to_xy(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> Tuple[np.n
 
 def triangle(fmt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> plt.Axes:
     """
-    triangle(fmt=None, ax=None)
-    
-    This function draws a triangle with labels at the vertices
-    specified in the dictionary *fmt*.
-    If *verts* is None in *fmt*, no labels are added to the plot.
+    Draw an empty triangle with names at the vertices.
 
-    fmt_default = { 'title':None,
-                    'verts':('X','Y','Z'),
-                    'vertsize':12, #fontsize of labels in vertices
-                    'fmt_plt': {'linestyle':'solid', 'color':'black'},
-                    'show':False   #whether it shows it (plt.show)   
-                }    
+    Args:
+        fmt: Overrides for these keys. It is not modified.
+            'title': title of the diagram (None).
+            'verts': names of the left, top and right vertices (('X', 'Y', 'Z')).
+                Use None to draw the triangle without names.
+            'vertsize': font size of the names of the vertices (12).
+            'fmt_plt': properties of the sides. They replace the defaults
+                ({'linestyle': 'solid', 'color': 'black'}).
+            'show': call plt.show() at the end (False).
+        ax: Axes to draw on. A new figure is created if None.
+
+    Returns:
+        The Axes containing the triangle.
+
+    Raises:
+        ValueError: If 'verts' does not have three names.
     """
-    fmt_default = { 'title':None,
-                    'verts':('X','Y','Z'),
-                    'vertsize':12, #fontsize of labels in vertices
-                    'fmt_plt': {'linestyle':'solid', 'color':'black'},
-                    'show':False   #whether it shows the plot (plt.show)   
-                    }
-    if fmt is None: fmt = {}
-    for key in fmt_default:
-        if key not in fmt:
-            fmt[key] = fmt_default[key]
+    fmt_default = {"title": None, "verts": ("X", "Y", "Z"), "vertsize": 12,
+                   "fmt_plt": {"linestyle": "solid", "color": "black"}, "show": False}
+    fmt = _options("fmt", fmt_default, fmt)
+    verts = fmt["verts"]
+    if verts is not None and len(verts) != 3:
+        raise ValueError("fmt['verts'] must have three names, [left, top, right], or "
+                         "be None")
 
     if ax is None:
         fig = plt.figure()
@@ -67,11 +71,12 @@ def triangle(fmt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None
     ax.plot((0.5, 0), (0.86603, 0), **fmt['fmt_plt'])
 
     # Add names in the corners
-    h1 = fmt['vertsize']/500 * len(fmt['verts'][0])
-    h2 = (fmt['vertsize']/500 * len(fmt['verts'][1]))/2
-    ax.text(-0.025-h1 , -0.02, fmt['verts'][0], fontsize=fmt['vertsize'])
-    ax.text(0.5-h2   ,  0.89, fmt['verts'][1], fontsize=fmt['vertsize'])
-    ax.text(1.02     , -0.02, fmt['verts'][2], fontsize=fmt['vertsize'])
+    if verts is not None:
+        h1 = fmt['vertsize']/500 * len(verts[0])
+        h2 = (fmt['vertsize']/500 * len(verts[1]))/2
+        ax.text(-0.025-h1 , -0.02, verts[0], fontsize=fmt['vertsize'])
+        ax.text(0.5-h2   ,  0.89, verts[1], fontsize=fmt['vertsize'])
+        ax.text(1.02     , -0.02, verts[2], fontsize=fmt['vertsize'])
 
     ax.set_xticks([])
     ax.set_yticks([])
@@ -90,130 +95,196 @@ def triangle(fmt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None
 
 def tridata(x: np.ndarray = None, y: np.ndarray = None, z: np.ndarray = None, fmt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> Optional[plt.Axes]:
     """
-    tridata(x, y, z, fmt=None, ax=None)
-    
-    This function plots 3-component compositional data: x, y, z
-    
-    Inputs
-        x, y, z Numpy 1D arrays
-        fmt: dictionary for changing the default format of the elements in the diagram
+    Plot three-component data, as symbols or as a line, on a triangle.
 
-    fmt_default =  {'fmt_str':None,
-                    'fmt_plt': {'marker':'o', 'linestyle':'', 'ms':6},
-                    'label': None,
-                    'show':True
-                    }
+    Only the proportions matter, so the data can have any sum. The samples are not
+    filtered as in ternary: a missing value (NaN) leaves a gap, and samples with a
+    negative component plot outside the triangle, with a warning.
+
+    Args:
+        x, y, z: Left, top and right components: arrays of the same length. Any of them
+            can be a single number, which is the same for all the samples. They are not
+            modified.
+        fmt: Overrides for these keys. It is not modified.
+            'fmt_plt': properties of the symbols or the line. They replace the defaults
+                ({'marker': 'o', 'linestyle': '', 'ms': 6}).
+            'fmt_str': format string of Matplotlib, such as 'r^', used instead of
+                'fmt_plt' (None).
+            'label': name in the legend (None).
+            'show': call plt.show() at the end (True).
+        ax: Axes with the triangle. If None, a new figure is created, without triangle.
+
+    Returns:
+        The Axes containing the data. If x, y or z is None, nothing is plotted and ax
+        is returned.
+
+    Raises:
+        ValueError: If the arrays have different lengths, or have text that is not a
+            number, booleans, dates or complex numbers.
     """
-    fmt_default =  {'fmt_str':None,
-                    'fmt_plt': {'marker':'o', 'linestyle':'', 'ms':6},
-                    'label': None,
-                    'show':True
-                    }
-    if fmt is None: fmt = {}
-    for key in fmt_default:
-        if key not in fmt:
-            fmt[key] = fmt_default[key]
+    fmt_default = {"fmt_str": None,
+                   "fmt_plt": {"marker": "o", "linestyle": "", "ms": 6},
+                   "label": None, "show": True}
+    fmt = _options("fmt", fmt_default, fmt)
 
-    if (x is not None) and (y is not None) and (z is not None):
-
-        if ax is None:
-            fig = plt.figure()
-            ax  = fig.add_subplot(111)
-
-            ax.set_frame_on(False)
-            ax.set_xticks([])
-            ax.set_yticks([])
-
-            ax.set_aspect("equal")
-            
-            ax.set_xlim(-0.1, 1.1)
-            ax.set_ylim(-0.1, 1.)
-
-        xt, yt = convert_abc_to_xy(x, y, z)
-        
-        if fmt['fmt_str'] is None:
-            ax.plot(xt,yt, label=fmt['label'], **fmt['fmt_plt'])
-        else:
-            ax.plot(xt,yt, fmt['fmt_str'], label=fmt['label'])
-
-        if fmt['show']:
-            plt.show()
-        return ax
-    else:
+    if x is None or y is None or z is None:
         print("No data provided to plot")
         return ax
 
-def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Dict[str, Any]] = None, opt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> plt.Axes:
-    """
-    AFM(data=None, fmt=None, opt=None, ax=None)
+    for name, values in zip("xyz", (x, y, z)):
+        _check_amounts(name, values)
+    parts = [_to_float(values) for values in (x, y, z)]
+    # An array of one value would be repeated to the length of the others
+    arrays = [part for part in parts if part.ndim > 0]
+    _check_same_shape(["x", "y", "z"], arrays or parts)
 
-    Creates the AFM diagram and plots the data given in df.
-    The data must be in the format of a pandas DataFrame with the structure
-    explained in docs/README.md OR a sequence of three 1D numpy arrays
-    [A, F, M] for the ternary plot components. 
-    If a DataFrame, the following four fields must be present: 'Na2O','K2O','FeOT','MgO'.
-    The other major oxides are not used: normalizing the analysis to 100 wt% multiplies
-    A, F and M by the same factor, so it does not change their position.
-
-    The fmt dictionary can change the default format of the elements in the diagram. 
-    fmt_default =  {'title': "",
-                    'verts':('A','F','M'),
-                    'vertsize':12, #fontsize of labels in vertices
-                    'groupby':None,
-                    'fmt_str':None,
-                    'fmt_plt': {'marker':'o', 'linestyle':'', 'ms':6},
-                    'show':True
-                    }
-
-    The opt dictionary can change the default behaviour/procedure.
-    opt_default =  {'closure':True,   #kept for compatibility: it has no effect
-                    'dropna':True,
-                    'I&B71':True
-                    }    
-
-    Raises ValueError if a column used is missing or repeated, or if the arrays have
-    different shapes.
-    """
-    fmt_default =  {'title':"",
-                    'verts':('A','F','M'),
-                    'vertsize':12, 
-                    'groupby':None,
-                    'fmt_str':None,
-                    'fmt_plt': {'marker':'o', 'linestyle':'', 'ms':6},
-                    'show':True
-                    }
-    if fmt is None: fmt = {}
-    for key in fmt_default:
-        if key not in fmt:
-            fmt[key] = fmt_default[key]
-
-    opt_default =  {'closure':True, 
-                    'dropna':True,
-                    'I&B71':True
-                    }
-    if opt is None: opt = {}
-    for key in opt_default:
-        if key not in opt:
-            opt[key] = opt_default[key]
-
-    if isinstance(data, pd.DataFrame):
-        used = ['Na2O', 'K2O', 'FeOT', 'MgO']
-        missing = [col for col in used if col not in data.columns]
-        if missing:
-            raise ValueError(f"Required columns not found: {', '.join(missing)}")
-        _check_unique(data, used + [fmt['groupby']])
-    elif isinstance(data, (list, tuple)) and len(data) == 3:
-        _check_same_shape(['A', 'F', 'M'], data)
+    infinite = np.any(np.broadcast_arrays(*[np.isinf(part) for part in parts]), axis=0)
+    with np.errstate(invalid="ignore"):  # inf - inf
+        # Two or three negative values can give a point inside the triangle
+        no_position = infinite | (sum(parts) <= 0)
+    if no_position.any():
+        parts = [np.where(no_position, np.nan, part) for part in parts]
+        print(f"{no_position.sum()} samples out of {no_position.size} have infinite "
+              "values, or a sum that is not positive, and are not plotted.")
+    negative = ~np.isnan(sum(parts)) & np.any(
+        np.broadcast_arrays(*[part < 0 for part in parts]), axis=0)
+    if negative.any():
+        print(f"Warning: {negative.sum()} samples out of {negative.size} have negative "
+              "values and plot outside the triangle.")
 
     if ax is None:
         fig = plt.figure()
         ax  = fig.add_subplot(111)
 
-    # Draw the triangle
-    fmt_fig = fmt.copy()
-    fmt_fig['show'] = False
-    fmt_fig['fmt_plt'] = {'linestyle':'solid', 'color':'black'}
-    triangle(fmt=fmt_fig, ax=ax)
+        ax.set_frame_on(False)
+        ax.set_xticks([])
+        ax.set_yticks([])
+
+        ax.set_aspect("equal")
+        
+        ax.set_xlim(-0.1, 1.1)
+        ax.set_ylim(-0.1, 1.)
+
+    xt, yt = convert_abc_to_xy(*parts)
+
+    if fmt['fmt_str'] is None:
+        ax.plot(xt,yt, label=fmt['label'], **fmt['fmt_plt'])
+    else:
+        ax.plot(xt,yt, fmt['fmt_str'], label=fmt['label'])
+
+    if fmt['show']:
+        plt.show()
+    return ax
+
+
+def _afm_style(fmt: Dict[str, Any], given: Sequence[str],
+               grouped: bool) -> Tuple[List[str], Dict[str, Any]]:
+    """
+    Return the format string, in a list, and the properties of the samples of AFM.
+
+    Args:
+        fmt: Complete options of AFM.
+        given: Keys given by the user.
+        grouped: Whether each group has its own color.
+    """
+    symbols = {key: fmt[key] for key in ("marker", "linestyle", "ms")}
+    if fmt["fmt_str"] is not None:
+        return [fmt["fmt_str"]], {"ms": fmt["ms"]} if "ms" in given else {}
+    style = fmt["fmt_plt"]
+    if style is None:
+        style = symbols
+    elif any(key in given for key in symbols):
+        # normalize_kwargs gives one name to the aliases, such as ms and markersize
+        style = {**cbook.normalize_kwargs(symbols, Line2D),
+                 **cbook.normalize_kwargs(style, Line2D)}
+    # Otherwise fmt_plt replaces the three defaults, as it always did
+    if grouped:
+        style = cbook.normalize_kwargs(style, Line2D)
+        if style.pop("color", None) is not None:
+            print("The color of fmt['fmt_plt'] is not used with 'groupby': each group "
+                  "has its own color.")
+    return [], style
+
+
+def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Dict[str, Any]] = None, opt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> plt.Axes:
+    """
+    Plot samples on the AFM diagram, with the boundary of Irvine and Baragar (1971).
+
+    A = Na2O + K2O, F = FeOT and M = MgO, in wt%. The other major oxides are not used:
+    normalizing the analysis to 100 wt% multiplies A, F and M by the same factor, so it
+    does not change their position.
+
+    Args:
+        data: DataFrame with the columns 'Na2O', 'K2O', 'FeOT' and 'MgO' (wt%), or a
+            sequence of three arrays [A, F, M] of the same length. If None, only the
+            diagram is drawn. It is not modified. Infinite values are treated as
+            missing. Samples with negative values, or with only zeros, are never
+            plotted.
+        fmt: Overrides for these keys. It is not modified.
+            'title': title of the diagram ("").
+            'verts': names of the three vertices (('A', 'F', 'M')), or None.
+            'vertsize': font size of the names of the vertices (12).
+            'groupby': column used to color the samples by group (None).
+            'marker', 'linestyle', 'ms': symbols of the samples ("o", "", 6).
+            'fmt_plt': more properties of the samples for ax.plot (None). Without any
+                of the three keys above, it replaces their defaults, so give 'marker'
+                and 'linestyle' in it. With any of them, it is added to them. Its color
+                is not used with 'groupby'.
+            'fmt_str': format string of Matplotlib, such as 'r^', used instead of
+                'marker', 'linestyle' and 'fmt_plt' (None). With 'groupby', its color
+                is not used.
+            'legend': add a legend when using groupby (True).
+            'show': call plt.show() at the end (True).
+        opt: Overrides for these keys. It is not modified.
+            'dropna': drop samples with missing values (True).
+            'I&B71': draw the boundary of Irvine and Baragar (True).
+            'closure': kept for compatibility, it has no effect (True).
+        ax: Axes to draw on. A new figure is created if None.
+
+    Returns:
+        The Axes containing the plot.
+
+    Raises:
+        TypeError: If data is neither a DataFrame nor a three-item sequence.
+        ValueError: If a column used is missing or repeated, if the arrays have
+            different shapes, or if there are booleans, dates or complex numbers.
+    """
+    fmt_default = {"title": "", "verts": ("A", "F", "M"), "vertsize": 12,
+                   "groupby": None, "marker": "o", "linestyle": "", "ms": 6,
+                   "fmt_plt": None, "fmt_str": None, "legend": True, "show": True}
+    opt_default = {"closure": True, "dropna": True, "I&B71": True}
+    given = list(fmt or {})
+    fmt = _options("fmt", fmt_default, fmt)
+    opt = _options("opt", opt_default, opt)
+    groupby = fmt["groupby"]
+
+    if isinstance(data, pd.DataFrame):
+        used = ['Na2O', 'K2O', 'FeOT', 'MgO']
+        missing_cols = [col for col in used if col not in data.columns]
+        if missing_cols:
+            raise ValueError(f"Required columns not found: {', '.join(missing_cols)}")
+        _check_unique(data, used + [groupby])
+        # Without closure: it does not change the proportions of A, F and M
+        parts = list(_finite(data[used]).to_numpy().T)
+        A, F, M = parts[0] + parts[1], parts[2], parts[3]
+    elif isinstance(data, (list, tuple)) and len(data) == 3:
+        _check_same_shape(['A', 'F', 'M'], data)
+        for name, values in zip("AFM", data):
+            _check_amounts(name, values)
+        parts = [_to_float(values) for values in data]
+        parts = [np.where(np.isinf(part), np.nan, part) for part in parts]
+        A, F, M = parts
+    elif data is not None:
+        raise TypeError("Input data must be a pandas DataFrame or a sequence of three "
+                        "1D numpy arrays: [A, F, M]")
+
+    if groupby is not None and data is not None and not (
+        isinstance(data, pd.DataFrame) and groupby in data.columns
+    ):
+        print(f"No column with the name {groupby}")
+        groupby = None
+
+    ax = triangle(fmt={key: fmt[key] for key in ("title", "verts", "vertsize")}, ax=ax)
 
     # Draw the Irvine and Baragar's line 
     if opt['I&B71']:
@@ -221,87 +292,51 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
         ax.plot(x,y, label='Irvine & Baragar (1971)', 
                 color='black', linestyle='-', linewidth=1)
 
-    if isinstance(data, pd.DataFrame):     # Check that the data is in format of pandas Dataframe
-
-        # Without closure: it does not change the proportions of A, F and M
-        df_major = _finite(data[used])
-
-        if fmt['groupby'] is not None:
-            if fmt['groupby'] in data.columns:
-                # Its own name could be that of an oxide or 'alcalis'
-                column_label = '_group'
-                df_major[column_label] = data[fmt['groupby']]
-            else:
-                print(f"No column with the name {fmt['groupby']}")
-                fmt['groupby'] = None
-
-        #total number of samples
-        Nrows_orig = df_major.shape[0]
-        #samples with NaN values
-        Nrows_nan  = df_major.isnull().any(axis=1).sum()
-
-        #drop samples with NaN
-        if Nrows_nan>0 and opt['dropna']: 
-            df_major.dropna(inplace=True)
-            print(f"{Nrows_nan} samples of a total of {Nrows_orig} have been removed for having missing values.")
-        elif Nrows_nan>0:
-            print(f"{Nrows_nan} samples with missing values have been kept for plotting.")
-
-        #create new column with alcalis
-        df_major['alcalis'] = df_major['Na2O'] + df_major['K2O']
-
-        #scatter plot A-F-M
-        if fmt['groupby'] is not None:
-            unique_groups = df_major[column_label].unique()
-            try:
-                cmap = cm.get_cmap('tab10') if len(unique_groups) <= 10 else cm.get_cmap('viridis')
-            except AttributeError:
-                cmap = plt.colormaps['tab10'] if len(unique_groups) <= 10 else plt.colormaps['viridis']
-            colors = cmap(np.linspace(0, 1, len(unique_groups)))
-            
-            # Group by the Series: the index could have the same name as the column
-            for i, (name, group) in enumerate(df_major.groupby(df_major[column_label])):
-                A = group.alcalis
-                F = group.FeOT
-                M = group.MgO
-                
-                xt, yt = convert_abc_to_xy(A, F, M)
-                color = colors[i]
-                
-                if fmt['fmt_str'] is None:
-                    ax.plot(xt, yt, label=name, color=color, **fmt['fmt_plt'])
-                else:
-                    ax.plot(xt, yt, fmt['fmt_str'], label=name, color=color)
-
-            ax.legend(bbox_to_anchor=(1.02, 1.05), loc='upper left')
-        else:
-            A = df_major.alcalis
-            F = df_major.FeOT
-            M = df_major.MgO
-
-            xt, yt = convert_abc_to_xy(A, F, M)
-
-            ax.plot(xt,yt, label='All data', **fmt['fmt_plt'])
-
-    elif isinstance(data, (list, tuple)) and len(data) == 3:
-        A = _to_float(data[0])
-        F = _to_float(data[1])
-        M = _to_float(data[2])
-        
+    if data is not None:
+        total = A.size
+        missing = np.any([np.isnan(part) for part in parts], axis=0)
+        # They would be drawn outside the triangle, or in a position that looks valid
+        invalid = ~missing & (np.any([part < 0 for part in parts], axis=0)
+                              | (A + F + M <= 0))
+        if missing.any() and opt['dropna']:
+            print(f"{missing.sum()} samples of a total of {total} have been removed for "
+                  "having missing values.")
+        elif missing.any():
+            print(f"{missing.sum()} samples with missing values have been kept for "
+                  "plotting.")
+        if invalid.any():
+            print(f"{invalid.sum()} samples out of {total} have negative values, or only "
+                  "zeros, and are not plotted.")
         if opt['dropna']:
-            valid = ~(np.isnan(A) | np.isnan(F) | np.isnan(M))
-            A = A[valid]
-            F = F[valid]
-            M = M[valid]
-
-        xt, yt = convert_abc_to_xy(A, F, M)
-        if fmt['fmt_str'] is None:
-            ax.plot(xt, yt, label='All data', **fmt['fmt_plt'])
+            keep = ~(missing | invalid)
+            A, F, M = A[keep], F[keep], M[keep]
         else:
-            ax.plot(xt, yt, fmt['fmt_str'], label='All data')
-    else:
-        if data is not None:
-            raise TypeError("Input data must be a pandas DataFrame or a sequence of three 1D numpy arrays: [A, F, M]")
+            A, F, M = (np.where(invalid, np.nan, part) for part in (A, F, M))
+
+        args, style = _afm_style(fmt, given, groupby is not None)
+        if groupby is None:
+            ax.plot(*convert_abc_to_xy(A, F, M), *args, label='All data', **style)
+        else:
+            groups = data[groupby].reset_index(drop=True)
+            # Every group has a color, also those without valid samples
+            colors = _group_colors(groups)
+            if opt['dropna']:
+                groups = groups[keep]
+            ungrouped = groups.isnull().sum()
+            if ungrouped > 0:
+                print(f"{ungrouped} samples out of {total} have no '{groupby}' "
+                      "value and are not plotted.")
+            points = pd.DataFrame({"A": A, "F": F, "M": M}, index=groups.index)
+            for name, group in points.groupby(groups, observed=True):
+                xy = convert_abc_to_xy(*group.to_numpy().T)
+                if args:
+                    # Matplotlib warns if the format string and color are together
+                    line, = ax.plot(*xy, *args, label=name, **style)
+                    line.set_color(colors[name])
+                else:
+                    ax.plot(*xy, label=name, color=colors[name], **style)
+            if fmt['legend'] and ax.get_legend_handles_labels()[0]:
+                ax.legend(bbox_to_anchor=(1.02, 1.05), loc='upper left')
 
     if fmt['show']:
         plt.show()
@@ -310,61 +345,63 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
 
 def triangle_lineplot(icomp: int = 0, perc: Union[float, List[float], np.ndarray] = 0.5, dl: float = 0.01, fmt: Optional[Dict[str, Any]] = None, returnline: bool = False, ax: Optional[plt.Axes] = None) -> Optional[np.ndarray]:
     """
-    x = triangle_lineplot(icomp=0, perc=0.5, dl=0.01, fmt=None, returnline=False)
-    
-    This function draws lines parallel to the sides of the triangle, at 
-    percentages specified as fractions (0-1) in *perc*.
-    
-    Input 
-        icomp: the index 0,1 or 2 of the component opposite to this line 
-        perc: list/tuple/numpy 1darray with the percentages at which the lines are drawn
-        dl: resolution of the line, as a sequence of points
-        fmt: dictionary with detailed formatting 
-        returnline: whether the function returns the line
-        ax: figure axis to draw the lines on
+    Draw lines parallel to a side of the triangle, where one component is constant.
 
-    fmt_default =  {'fmt_str':None,
-                    'fmt_plt': {'marker':'', 'linestyle':'solid', 'ms':6, 'color':'black'},
-                    'label': None,
-                    'show':False
-                    }
+    Args:
+        icomp: Index of the constant component: 0 (left), 1 (top) or 2 (right).
+        perc: Value of the component in each line, as a fraction (0-1): a number, or a
+            sequence of numbers.
+        dl: Distance between the points of a line, as a fraction less than 0.5.
+        fmt: Overrides for these keys. It is not modified.
+            'fmt_plt': properties of the lines. They replace the defaults
+                ({'marker': '', 'linestyle': 'solid', 'ms': 6}). Without 'color', each
+                line has a different one.
+            'fmt_str': format string of Matplotlib, used instead of 'fmt_plt' (None).
+            'label': name in the legend (None).
+            'show': call plt.show() at the end (False).
+        returnline: Return the points of the lines instead of drawing them.
+        ax: Axes with the triangle. If None, a new figure is created, without triangle.
 
-    Output
-        x (only if returnline is True) is a Numpy array with the points 
-        that create the line(s)
+    Returns:
+        None, or with returnline an array with the points in the rows, (left, top,
+        right). With several values in perc, it has all the lines, in the same order,
+        with a row of NaN between them: tridata(*points.T) does not join them.
+
+    Raises:
+        ValueError: If icomp is not 0, 1 or 2, if perc has values that are not
+            fractions, or if dl is not greater than 0 and less than 0.5.
     """
-    fmt_default =  {'fmt_str':None,
-                    'fmt_plt': {'marker':'', 'linestyle':'solid', 'ms':6},
-                    'label': None,
-                    'show':False
-                    }
-    if fmt is None: fmt = {}
-    for key in fmt_default:
-        if key not in fmt:
-            fmt[key] = fmt_default[key]
+    fmt_default = {"fmt_str": None,
+                   "fmt_plt": {"marker": "", "linestyle": "solid", "ms": 6},
+                   "label": None, "show": False}
+    fmt = _options("fmt", fmt_default, fmt)
+    if icomp not in (0, 1, 2):
+        raise ValueError(f"icomp must be 0 (left), 1 (top) or 2 (right), not {icomp!r}")
+    fractions = np.atleast_1d(_to_float(perc))
+    if fractions.ndim != 1 or not ((fractions >= 0) & (fractions <= 1)).all():
+        raise ValueError(f"perc must have fractions between 0 and 1, not {perc!r}")
+    if not 0 < dl < 0.5:
+        # A larger step gives only one point, which is not a line
+        raise ValueError("dl must be greater than 0 and less than 0.5, so that each "
+                         f"line has two or more points, not {dl!r}")
 
-    l  = np.arange(0.+dl, 1., dl)
-
-    if isinstance(perc, (float, int)):
-        perc = [perc]
-        
-    for p in perc:
-        X  = np.array([[1.,0.,0.]])
-        for v1 in l:
-            if icomp == 0:
-                row = (p, (1.-p)*v1, (1.-p)*(1.-v1))
-            elif icomp == 1:
-                row = ((1.-p)*v1, p, (1.-p)*(1.-v1))
-            else:
-                row = ((1.-p)*v1, (1.-p)*(1.-v1), p)
-            X = np.vstack([X, row])
-        X = np.delete(X, 0, 0)
-
-        if not returnline:
-            tridata(X[:,0], X[:,1], X[:,2], fmt=fmt, ax=ax)
+    steps = np.arange(0.+dl, 1., dl)
+    lines = []
+    for p in fractions:
+        # The two other components, in the order of the vertices
+        others = [(1.-p)*steps, (1.-p)*(1.-steps)]
+        others.insert(icomp, np.full(len(steps), p))
+        lines.append(np.column_stack(others))
 
     if returnline:
-        return X
+        gap = np.full((1, 3), np.nan)
+        rows = [part for line in lines for part in (gap, line)][1:]
+        return np.vstack(rows) if rows else np.empty((0, 3))
+
+    for line in lines:
+        ax = tridata(*line.T, fmt={**fmt, "show": False}, ax=ax)
+    if fmt["show"]:
+        plt.show()
 
 
 def triangle_boundary(points: Sequence[Sequence[float]],
@@ -394,9 +431,10 @@ def triangle_boundary(points: Sequence[Sequence[float]],
             only zeros.
     """
     fmt_default = {"fmt_plt": {}, "label": None, "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
+    # normalize_kwargs gives one name to the aliases, such as lw and linewidth
     fmt_plt = {"linestyle": "solid", "color": "black", "linewidth": 1,
-               **fmt["fmt_plt"]}
+               **cbook.normalize_kwargs(fmt["fmt_plt"], Line2D)}
 
     values = np.array(points, dtype=float)
     if values.ndim != 2 or values.shape[0] < 2 or values.shape[1] != 3:
@@ -474,15 +512,15 @@ def ternary(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         TypeError: If data is neither a DataFrame nor a three-item sequence.
         ValueError: If columns, 'verts' or 'factors' do not have three valid
             items, if a column (also that of 'groupby') is repeated, if one of
-            the three is missing, or if the arrays are not 1D or have different
-            lengths.
+            the three is missing, if the arrays are not 1D or have different lengths,
+            or if there are booleans, dates or complex numbers.
     """
     fmt_default = {"title": "", "verts": None, "vertsize": 12, "triangle": True,
                    "groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
     opt_default = {"factors": (1, 1, 1), "dropna": True, "report": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
+    opt = _options("opt", opt_default, opt)
 
     if not pd.api.types.is_list_like(columns, allow_sets=False) or (
         len(columns) != 3 or len(set(columns)) != 3

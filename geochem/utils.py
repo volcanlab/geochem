@@ -1,6 +1,7 @@
 import numpy as np
 import pandas as pd
 from datetime import date, timedelta
+from numbers import Real
 from typing import Any, List, Optional, Union, Sequence
 
 from .parameters import getvalues_molwt
@@ -10,37 +11,111 @@ _TWO_CATIONS = ("Al2O3", "Fe2O3", "Na2O", "K2O", "P2O5")
 
 def closure(data: Union[pd.DataFrame, np.ndarray] = None, total: float = 100.) -> Union[pd.DataFrame, np.ndarray]:
     """
-    closure(data=df, total=100)
+    Normalize each sample to a constant sum, 100 by default.
 
-    Closure operation considering all columns in DataFrame 'data' or 
-    the last axis of numpy array 'data', with closure constant equal to 'total'.
+    A DataFrame and an array with the same values give the same numbers. Missing
+    values are left out of the sum and stay missing, so the other components of these
+    samples are overestimated: a message says how many samples are affected.
 
-    'data' is a pandas DataFrame with geochemical components in the columns
-    and samples in the rows, or a numpy array.
-    
-    Returns a new DataFrame or numpy array with every row summing to 'total'
+    Args:
+        data: DataFrame with only the components in the columns and the samples in the
+            rows, or numpy array of one sample (1D) or samples x components (2D), all
+            of them in the same units. It is not modified.
+        total: Sum of each sample after normalizing, a positive number.
+
+    Returns:
+        New DataFrame or array of floats. Samples with only zeros or missing values are
+        NaN, and a message says how many.
+
+    Raises:
+        TypeError: If data is neither a DataFrame nor a numpy array.
+        ValueError: If total is not a positive number, if a column is repeated, if the
+            array is not 1D or 2D, or if there are negative or infinite values, text,
+            booleans, dates or complex numbers.
     """
+    if (isinstance(total, (bool, np.bool_, np.timedelta64))
+            or not isinstance(total, Real) or not 0 < total < np.inf):
+        raise ValueError(f"total must be a positive number, not {total!r}")
+
+    names = None
     if isinstance(data, pd.DataFrame):
-        #the sum is not a column of the DataFrame: data can have one named 'Sum'
-        row_sum = data.sum(axis=1)
-        return data.div(row_sum.where(row_sum > 0), axis=0) * total
+        names = data.columns.tolist()
+        # Unlike a list, an Index can compare labels such as NaN and pd.NA
+        repeated = data.columns[data.columns.duplicated()].unique().map(str)
+        if len(repeated) > 0:
+            raise ValueError(f"Repeated columns: {', '.join(repeated)}. They would be "
+                             "counted twice in the sum")
+        columns = [data.iloc[:, i] for i in range(len(names))]
+        text = [repr(name) for name, col in zip(names, columns) if _has_text(col)]
+        if text:
+            raise ValueError(f"Columns with text: {', '.join(text)}. Select only the "
+                             "components, and convert the text with preproc() before")
+        values = np.empty(data.shape)
+        for i, column in enumerate(columns):
+            _check_amounts(str(names[i]), column)
+            values[:, i] = _to_float(column)
     elif isinstance(data, np.ndarray):
-        arr = np.array(data, dtype=float)
-        if arr.ndim == 1:
-            s = np.sum(arr)
-            if s <= 0:
-                return np.full_like(arr, np.nan)
-            return arr / s * total
-        elif arr.ndim == 2:
-            s = np.sum(arr, axis=1, keepdims=True)
-            with np.errstate(divide='ignore', invalid='ignore'):
-                res = arr / s * total
-            res[s.flatten() <= 0] = np.nan
-            return res
-        else:
+        if data.ndim not in (1, 2):
             raise ValueError("numpy array must be 1D or 2D")
+        if _has_text(data):
+            raise ValueError("data has text. Convert it to numbers before")
+        _check_amounts("data", data)
+        values = _to_float(data)
     else:
         raise TypeError("Input data must be a pandas DataFrame or numpy array")
+
+    for problem, wrong in (("infinite", np.isinf(values)), ("negative", values < 0)):
+        if wrong.any():
+            row, col = np.argwhere(np.atleast_2d(wrong))[0]
+            place = (f"row {row}, column {col}" if names is None
+                     else f"{names[col]!r}, sample {data.index[row]!r}")
+            more = f", and {wrong.sum() - 1} more" if wrong.sum() > 1 else ""
+            raise ValueError(f"data has {problem} values, which are not valid amounts: "
+                             f"{place}{more}. Correct them, or drop these samples")
+
+    _report_closure(np.atleast_2d(values), names)
+    closed = _close(values, total)
+    if names is None:
+        return closed
+    return pd.DataFrame(closed, index=data.index, columns=data.columns)
+
+
+def _close(values: np.ndarray, total: float) -> np.ndarray:
+    """
+    Normalize the last axis to total, without checks or messages.
+
+    Missing values are left out of the sum. Samples without a positive sum are NaN.
+    """
+    row_sum = np.nansum(values, axis=-1, keepdims=True)
+    return values / np.where(row_sum > 0, row_sum, np.nan) * total
+
+
+def _report_closure(values: np.ndarray, names: Optional[List[Any]]) -> None:
+    """Print which samples of a table (2D) closure cannot normalize correctly."""
+    count = len(values)
+    missing = np.isnan(values)
+    empty = np.nansum(values, axis=1) <= 0
+    if names is None:
+        names = [f"column {i}" for i in range(values.shape[1])]
+    if empty.any():
+        print(f"{empty.sum()} samples out of {count} have only zeros or missing values "
+              "and cannot be normalized: they are NaN.")
+    partial = missing.any(axis=1) & ~empty
+    if partial.any():
+        per_column = missing[partial].sum(axis=0)
+        detail = ", ".join(f"{name} (missing in {number})"
+                           for name, number in zip(names, per_column) if number > 0)
+        print(f"Warning: {partial.sum()} samples out of {count} were normalized without "
+              f"{detail}. The other components of these samples are overestimated.")
+    # A label can be pd.NA, which cannot be compared in a condition
+    position = {name: i for i, name in enumerate(names) if isinstance(name, str)}
+    if "FeOT" in position:
+        iron = [position[name] for name in ("FeO", "Fe2O3") if name in position]
+        twice = (values[:, position["FeOT"]] > 0) & (values[:, iron] > 0).any(axis=1)
+        if twice.any():
+            print(f"Warning: iron is counted twice in {twice.sum()} samples out of "
+                  f"{count}. Use either FeOT or FeO and Fe2O3, not both.")
+
 
 def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[None, Sequence[np.ndarray]]:
     """
@@ -128,7 +203,7 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
 
 def _check_amounts(name: str, values: Any) -> None:
     """
-    Raise a ValueError if values cannot be amounts in wt%.
+    Raise a ValueError if values cannot be amounts of a component.
 
     A conversion to float makes numbers of booleans and dates, so they are rejected
     before. Missing values, also NaT and pd.NA, are accepted.
@@ -145,7 +220,14 @@ def _check_amounts(name: str, values: Any) -> None:
                     for value in np.asarray(values, dtype=object).ravel())
     if wrong:
         raise ValueError(f"{name} has booleans, dates or complex numbers, "
-                         "not amounts in wt%")
+                         "not amounts")
+
+
+def _has_text(values: Any) -> bool:
+    """Tell if an array or a Series has any text, also numbers written as text."""
+    raw = np.asarray(values)
+    return raw.dtype.kind in "SU" or (raw.dtype.kind == "O" and any(
+        isinstance(value, (str, bytes)) for value in raw.ravel()))
 
 
 def _to_float(data: Union[pd.DataFrame, Sequence[float]]
@@ -153,8 +235,11 @@ def _to_float(data: Union[pd.DataFrame, Sequence[float]]
     """
     Return a float copy of a DataFrame, or a float array from any other sequence.
 
-    Any missing value, also pd.NA, becomes NaN.
+    Any missing value, also pd.NA and the masked values of an array, becomes NaN.
     """
+    if isinstance(data, np.ma.MaskedArray):
+        # np.asarray would return the values under the mask
+        return np.where(np.ma.getmaskarray(data), np.nan, _to_float(data.data))
     if not isinstance(data, pd.DataFrame):
         values = np.asarray(data)
         if values.dtype != object:
@@ -170,22 +255,25 @@ def _oxide_names(data: Union[pd.DataFrame, np.ndarray],
     """Return the oxide of each column of data, after checking them."""
     if isinstance(data, pd.DataFrame):
         names = list(data.columns if oxides is None else oxides)
-        columns = list(data.columns)
-        missing = [name for name in names if name not in columns]
+        columns = data.columns
+        missing = [str(name) for name in names if name not in columns]
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
     elif isinstance(data, np.ndarray):
         if oxides is None:
             raise ValueError("oxides is required when data is a numpy array")
-        names = columns = list(oxides)
+        names = list(oxides)
+        columns = pd.Index(names, dtype=object, tupleize_cols=False)
         if data.ndim not in (1, 2) or data.shape[-1] != len(names):
             raise ValueError("numpy array must be 1D or 2D, with one value or "
                              f"column for each of the {len(names)} oxides")
     else:
         raise TypeError("Input data must be a pandas DataFrame or numpy array")
 
-    repeated = [str(name) for name in dict.fromkeys(names)
-                if names.count(name) > 1 or columns.count(name) > 1]
+    # Unlike a list, an Index can compare labels such as NaN and pd.NA
+    given = pd.Index(names, dtype=object, tupleize_cols=False)
+    twice = {*given[given.duplicated()], *columns[columns.duplicated()]}
+    repeated = [str(name) for name in dict.fromkeys(names) if name in twice]
     if repeated:
         raise ValueError(f"Repeated oxides: {', '.join(repeated)}. Each one must be "
                          "given only once")

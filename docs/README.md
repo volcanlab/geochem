@@ -146,6 +146,8 @@ lines without sample data and needs no DataFrame columns.
   samples).
 - `opt`: a dictionary of processing overrides, such as `dropna` and, where
   supported, `closure`. Options specific to a diagram are listed below.
+- Ternary diagrams and `AFM` ignore the keys of `fmt` and `opt` that they do not know,
+  with a warning. The X–Y diagrams ignore them without a message.
 - `ax`: an existing Matplotlib `Axes` to draw on. Most functions create one
   if omitted; `harker` creates and returns a `Figure` instead.
 
@@ -161,7 +163,9 @@ where available; omitting any prints a warning because the resulting positions
 are a first approximation (especially for basalts rich in Ti or P). If a
 required closure column is absent, the plot uses unnormalized values, provided
 its axis columns are present. If the required columns exist but a sample lacks
-one of their values, that sample cannot be normalized and is not plotted.
+one of their values, or has a negative major oxide, that sample cannot be normalized
+and is not plotted. Without normalizing, samples in which a plotted oxide is negative are
+not plotted either.
 Closure does not apply to array inputs.
 
 ### Major-oxide classification and series
@@ -169,7 +173,7 @@ Closure does not apply to array inputs.
 | Diagram | Function(s) | Axes or vertices | DataFrame columns | Variants and options | Notebook |
 |---|---|---|---|---|---|
 | TAS (Le Maitre et al., 1989; Cox et al., 1979; plutonic adaptation by Wilson, 1989) | `TAS`, `tas_diagram` | SiO2, Na2O + K2O (both wt%) | `SiO2`, `Na2O`, `K2O`; major-oxide closure by default | `opt['scheme']` in `TAS`, `scheme` in the template: `lemaitre` (default), `cox_volcanic`, `cox_plutonic`; `fmt['abbrev']` applies only to `lemaitre`. | [Le Maitre](08%20TAS%20diagram.ipynb), [Cox](20%20TAS%20Cox%20diagram.ipynb) |
-| AFM (Irvine and Baragar, 1971, boundary) | `AFM` | Na2O + K2O, FeOT, MgO (from wt%) | `Na2O`, `K2O`, `FeOT`, `MgO` | `opt['I&B71']` toggles the boundary (on by default); whole-analysis closure is not needed and `opt['closure']` has no effect. Omit `data` to draw only the diagram. | [AFM](10%20AFM%20diagram.ipynb) |
+| AFM (Irvine and Baragar, 1971, boundary) | `AFM` | Na2O + K2O, FeOT, MgO (from wt%) | `Na2O`, `K2O`, `FeOT`, `MgO` | `opt['I&B71']` toggles the boundary (on by default); whole-analysis closure is not needed and `opt['closure']` has no effect. `fmt` also accepts `verts`, `fmt_plt` and `fmt_str`. Omit `data` to draw only the diagram. | [AFM](10%20AFM%20diagram.ipynb) |
 | K2O–SiO2 (Peccerillo and Taylor, 1976; Le Maitre et al., 1989; Rickwood, 1989) | `K2O_SiO2`, `k2o_diagram` | SiO2, K2O (both wt%) | `SiO2`, `K2O`; major-oxide closure by default | `scheme`: `peccerillo` (default), `lemaitre`, `rickwood` (shaded boundary bands). | [K2O–SiO2](16%20K2O-SiO2%20diagram.ipynb) |
 | FeO*/MgO–SiO2 (Miyashiro, 1974) | `miyashiro`, `miyashiro_diagram` | SiO2 (wt%), FeOT/MgO (weight ratio) | `SiO2`, `FeOT`, `MgO`; major-oxide closure by default | Closure changes SiO2 but not the ratio. | [Miyashiro](18%20Miyashiro%20diagram.ipynb) |
 | Jensen cation plot (Jensen, 1976; Jensen and Pyke, 1982, revised komatiite boundary) | `jensen`, `jensen_diagram` | Al, Fe(total) + Ti, Mg (cation %) | `Al2O3`, `FeOT`, `TiO2`, `MgO` (wt%) | Converts oxides to cation proportions. | [Jensen](22%20Jensen%20diagram.ipynb) |
@@ -240,9 +244,9 @@ of ratios, `lemaitre_volcanic` or `lemaitre_plutonic`. Set
 | Spider plot of prepared values | `spiderplot` | Ordered `elements`; supplied values on a log scale (e.g., ppm or normalized ratios) | Selected `elements` to plot | No normalization. Same [options](#spider-diagram-options) as `spider`. Several calls can share an `ax`. | [Spider](14%20Spider%20diagram.ipynb) |
 | Generic ternary | `ternary` | Three user-selected components in compatible units (e.g., all wt% or all ppm), closed to their sum | The three named `columns` | `opt['factors']` multiplies the vertices before closure (default `(1, 1, 1)`); `fmt['verts']` sets labels; `fmt['triangle']=False` overlays on existing axes. | [Ternary](28%20Ternary%20diagram.ipynb) |
 | Empty ternary frame | `triangle` | Three user-labeled vertices | None (no sample data) | `fmt['verts']` defaults to `('X', 'Y', 'Z')`; `None` hides labels. | [Ternary](28%20Ternary%20diagram.ipynb) |
-| Points on a ternary plot | `tridata` | `x`, `y`, `z` in compatible units, plotted as proportions | None (three arrays) | Draws points without a frame; `fmt['fmt_str']` or `fmt['fmt_plt']` styles them. | [AFM](10%20AFM%20diagram.ipynb) |
+| Points on a ternary plot | `tridata` | `x`, `y`, `z` in compatible units, plotted as proportions | None (three arrays) | Draws points without a frame; `fmt['fmt_str']` or `fmt['fmt_plt']` styles them. Missing values are gaps; negative values plot outside the triangle, with a warning. | [AFM](10%20AFM%20diagram.ipynb) |
 | Ternary boundary lines | `triangle_boundary` | Triplets of vertex proportions in `points` (after any factors) | None (two or more triplets) | Repeat the first triplet to close a field; a new triangle is created if no `ax` is given. | [Ternary](28%20Ternary%20diagram.ipynb) |
-| Ternary constant-component lines | `triangle_lineplot` | `icomp` selects the opposite vertex (0, 1 or 2); `perc` specifies fractions (0–1) | None (fractions or an array of fractions) | `dl` sets resolution; `returnline=True` returns coordinates instead of drawing. | [Ternary](28%20Ternary%20diagram.ipynb) |
+| Ternary constant-component lines | `triangle_lineplot` | `icomp` selects the opposite vertex (0, 1 or 2); `perc` specifies fractions (0–1) | None (fractions or an array of fractions) | `dl` sets resolution; `returnline=True` returns coordinates instead of drawing, with a row of NaN between two lines. | [Ternary](28%20Ternary%20diagram.ipynb) |
 
 ### Spider Diagram Options
 
@@ -385,6 +389,11 @@ import geochem as gc
 arr = np.array([[10, 40], [20, 30]])
 gc.closure(arr, total=100)
 ```
+
+`closure` leaves missing values out of the sum, so the other components of those samples
+are overestimated: a warning says how many samples are affected. Negative or infinite
+values, text and repeated columns raise a `ValueError`. Select complete analyses, without
+`FeO` and `Fe2O3` if you use `FeOT`.
 
 The functions of `geochem.coda` (`closure`, `clr`, `alr`, `centrec`, `pertur`, `power`,
 `geom`) work with compositions, in arrays, or in a DataFrame or a Series with only the

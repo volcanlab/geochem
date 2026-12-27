@@ -1,5 +1,68 @@
 # Changelog
 
+## Unreleased
+
+Corrections of `closure`, `AFM` and the ternary diagrams. Diagrams of complete analyses,
+without negative values, do not change.
+
+### Fixed
+
+- `closure` (in `geochem` and `geochem.plt`) gave wrong numbers without a message: it left
+  out the missing values of a DataFrame, and accepted negative and infinite values,
+  booleans, dates, a repeated column, and a `total` that is zero or negative. See *Changed*.
+- The diagrams that normalize to 100 wt% (`TAS`, `K2O_SiO2`, `miyashiro`,
+  `winchester_floyd`) added negative oxides to the sum. These samples are not plotted now,
+  and a message counts them, as in `R1R2`.
+- `TAS`, `K2O_SiO2` and `miyashiro` plotted samples with a negative oxide if the data were not
+  normalized (`opt={"closure": False}`, or a missing column): in `TAS`, Na2O = 3 and K2O = -1
+  gave a valid position. They are not plotted now, and a message counts them and names the
+  oxides. With arrays, these functions and `shand` also leave out negative values.
+- `molar_proportions`, `cation_percent` and `cipw` find the oxides of a table in which another
+  column has `pd.NA` as its name.
+- `AFM` ignored `marker`, `linestyle`, `ms` and `legend`, and also `fmt_str` with a
+  DataFrame without groups. It failed with groups if `fmt_plt` had a `color`: now each group
+  keeps its own color, and a message says it.
+- `AFM` plotted samples with negative values, and with arrays it plotted infinite values in
+  the vertex A. They are not plotted now, and a message counts them. It also reports the
+  samples without a group, and those that it drops when the data are arrays.
+- `AFM` gives each group the same color as the other diagrams, also if some group loses all
+  its samples.
+- `AFM`, `triangle`, `tridata` and `triangle_lineplot` do not modify the `fmt` and `opt` that
+  they receive.
+- `triangle(fmt={"verts": None})` draws the triangle without names, as documented. It raised
+  a `TypeError`.
+- `triangle_lineplot(returnline=True)` returned only the last line if `perc` had several
+  values. It returns all of them, with a row of NaN between two lines. With one value, the
+  result is the same as before.
+- `triangle_lineplot` without `ax` draws all its lines in one figure, not one figure for each.
+  It accepts any NumPy number in `perc`, and rejects values that are not fractions, an
+  `icomp` that is not 0, 1 or 2, and a `dl` that is not between 0 and 0.5:
+  a larger step gave only one point, an invisible line.
+- `tridata` plotted samples with two or three negative values as if they were valid. Samples
+  with infinite values, or with a sum that is not positive, are not plotted, and a message
+  counts them. It accepts lists, `pd.NA` and masked values, and raises a `ValueError` with
+  arrays of different lengths: one with a single value was repeated.
+- `triangle_boundary` accepts the short names of Matplotlib in `fmt_plt`, such as `lw`.
+- The ternary diagrams, and the other diagrams with a similar input, reject columns and arrays
+  of booleans, dates or complex numbers, and do not plot the masked values of an array.
+- `AFM` and `scatter` do not use `inplace`, which pandas 3.1 deprecated.
+
+### Changed
+
+- `closure` gives the same result with a DataFrame and with an array, and prints a message if
+  the result is not a correct normalization:
+  - missing values stay missing, and a warning says how many samples were normalized without
+    some component. **With an array, a sample with a missing value was all NaN; now the
+    other components have values, as with a DataFrame;**
+  - samples with only zeros or missing values are still NaN, and a message counts them;
+  - a warning says if iron is counted twice (`FeOT` together with `FeO` or `Fe2O3`);
+  - negative or infinite values, text, booleans, dates, repeated columns, and a `total` that
+    is not a positive number raise a `ValueError`. Text in a DataFrame raised a `TypeError`,
+    and an array of numbers written as text was accepted;
+  - the result is always `float64`, also with `Float64` columns of pandas.
+- The ternary diagrams, their templates and `AFM` print a warning if `fmt` or `opt` has a key
+  that they do not know. The key is still ignored.
+
 ## 0.8.2
 
 Corrections of `geochem.coda` and of the preprocessing. The diagrams and the CIPW norm do

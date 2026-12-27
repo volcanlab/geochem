@@ -74,13 +74,14 @@ oxides = ["SiO2", "TiO2", "Al2O3", "Fe2O3", "FeO", "MnO", "MgO", "CaO", "Na2O", 
 def anhydrous_oxides(data, iron):
     """Return the 11 oxides, with sum 100, and which samples have measured iron."""
     # The equations of Le Maitre use SiO2 and alkalis of the anhydrous analysis
-    major = gc.closure(data[gc.getnames_major()])
+    major = data[gc.getnames_major()].astype(float)
+    major = gc.closure(major.where((np.isfinite(major) & (major >= 0)).all(axis=1)))
     parts = gc.split_FeOT(major, iron)
     split = gc.split_FeOT(data, parts["Fe2O3"] / parts["FeO"])     # in the original total
     table = data.reindex(columns=oxides).astype(float)
     measured = table[["Fe2O3", "FeO"]].notna().all(axis=1)          # keep measured iron
     table[["Fe2O3", "FeO"]] = table[["Fe2O3", "FeO"]].where(measured, split)
-    valid = (np.isfinite(table) & (table >= 0)).all(axis=1)        # closure ignores NaN
+    valid = (np.isfinite(table) & (table >= 0)).all(axis=1)        # without gaps
     return gc.closure(table.where(valid)), measured
 
 base, measured = anhydrous_oxides(df, "lemaitre_volcanic")

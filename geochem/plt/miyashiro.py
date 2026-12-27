@@ -5,8 +5,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _normalize_major,
-                      _report_missing, _warn_incomplete_closure, _widen)
+from ._common import (_arrays_to_frame, _check_unique, _find_negative, _finite,
+                      _normalize_major, _report_missing, _warn_incomplete_closure,
+                      _widen)
 from .scatter import scatter
 
 # All points are (SiO2 in wt%, FeO*/MgO). Miyashiro (1974, p. 325) defines the
@@ -146,12 +147,16 @@ def miyashiro(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         plot_data = values.copy()
         if opt["closure"]:
             plot_data["SiO2"] = _normalize_major(data, ["SiO2"])["SiO2"]
+        # The samples without a ratio, also those with MgO <= 0, are reported below
+        negative = _find_negative(
+            _finite(data[["SiO2", "FeOT"]]).mask(values.isnull().any(axis=1)))
+        plot_data = plot_data.mask(negative)
         not_positive = (_finite(data[["MgO"]])["MgO"] <= 0).sum()
         note = ""
         if not_positive > 0:
             note = (f"Of these, {not_positive} samples out of {len(data)} have "
                     f"MgO <= 0: {_RATIO} cannot be calculated.")
-        _report_missing(values, plot_data, opt["dropna"], note)
+        _report_missing(values, plot_data, opt["dropna"], note, excluded=negative)
         if groupby is not None and groupby in data.columns:
             plot_data[groupby] = data[groupby]
             ungrouped = data[groupby].isnull().sum()
@@ -162,7 +167,10 @@ def miyashiro(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             _warn_incomplete_closure(data, plot_data)
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         # A ratio calculated by the user with MgO = 0 is infinite
-        plot_data = _arrays_to_frame(["SiO2", _RATIO], data)
+        values = _arrays_to_frame(["SiO2", _RATIO], data)
+        negative = _find_negative(values)
+        _report_missing(values, values, opt["dropna"], excluded=negative)
+        plot_data = values.mask(negative)
     else:
         raise TypeError("data must be a DataFrame or a sequence [SiO2, FeOT/MgO]")
 
@@ -172,8 +180,7 @@ def miyashiro(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     # scatter writes its own title and axis labels
     scatter(plot_data, "SiO2", _RATIO,
             fmt={**fmt, "title": ax.get_title(), "show": False},
-            opt={"dropna": opt["dropna"],
-                 "report": not isinstance(data, pd.DataFrame)}, ax=ax)
+            opt={"dropna": opt["dropna"], "report": False}, ax=ax)
     _set_axis_labels(ax)
 
     # Only the samples drawn: with both values and, when grouping, with a group

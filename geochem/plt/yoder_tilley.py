@@ -6,7 +6,8 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import _arrays_to_frame, _check_unique, _finite, _group_colors
+from ._common import (_arrays_to_frame, _check_unique, _finite, _group_colors,
+                      _options)
 from .scatter import scatter
 from ..norms import cipw
 from ..parameters import getvalues_molwt
@@ -177,7 +178,8 @@ def yoder_tilley_norm(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             of iron is necessary or not valid, or if the arrays are not 1D or have
             different lengths.
     """
-    opt = {"iron": None, "minor_as_zero": False, **(opt or {})}
+    # 'dropna' has no effect here, but it is valid in yoder_tilley
+    opt = _options("opt", {"iron": None, "minor_as_zero": False}, opt, ("dropna",))
     minerals = _normative_minerals(data, opt)
     result = minerals @ _compositions()
     result = result.div(result.sum(axis=1, skipna=False), axis=0) * 100
@@ -307,7 +309,7 @@ def yoder_tilley_diagram(kind: str = "3D", fmt: Optional[Dict[str, Any]] = None,
     title = ("Basalt tetrahedron (Yoder and Tilley, 1962)" if kind == "3D"
              else "Normative basalt triangles (Thompson, 1984)")
     fmt_default = {"title": title, "vertsize": 12, "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
 
     if ax is None:
         figsize, projection = ((7, 6), "3d") if kind == "3D" else ((9, 4.5), None)
@@ -377,8 +379,8 @@ def yoder_tilley(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str = "3
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
     opt_default = {"iron": None, "minor_as_zero": False, "dropna": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title", "vertsize"))
+    opt = _options("opt", opt_default, opt)
 
     _check_kind(kind)
     _check_axes(kind, ax)

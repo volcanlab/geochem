@@ -100,7 +100,7 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
             Nrows_nan = 0
 
         if Nrows_nan > 0 and opt['dropna']:
-            plot_data.dropna(subset=nan_check_cols, inplace=True)
+            plot_data = plot_data.dropna(subset=nan_check_cols)
         if Nrows_nan > 0 and opt['report']:
             print(_missing_message(Nrows_nan, Nrows_orig, nan_check_cols, opt['dropna']))
 

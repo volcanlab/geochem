@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import _arrays_to_frame, _check_unique, _finite
+from ._common import _arrays_to_frame, _check_unique, _finite, _options
 from .trivar import ternary, triangle, triangle_boundary
 from ..norms import cipw
 
@@ -110,7 +110,7 @@ def barker_diagram(fmt: Optional[Dict[str, Any]] = None,
     """
     fmt_default = {"title": "Normative An-Ab-Or diagram (Barker, 1979)",
                    "vertsize": 12, "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
 
     if ax is None:
         # The names of the fields need more space than the default size
@@ -180,8 +180,8 @@ def barker(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                    "legend": True, "show": True}
     opt_default = {"iron": None, "minor_as_zero": False, "quartz_rich": False,
                    "dropna": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title", "vertsize"))
+    opt = _options("opt", opt_default, opt)
 
     groupby = fmt["groupby"]
     is_frame = isinstance(data, pd.DataFrame)

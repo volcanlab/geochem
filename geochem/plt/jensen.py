@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
 from ._common import (_arrays_to_frame, _check_unique, _finite, _group_colors,
-                      _missing_message)
+                      _missing_message, _options)
 from .trivar import convert_abc_to_xy, triangle, tridata
 from ..utils import cation_percent
 
@@ -101,7 +101,7 @@ def jensen_diagram(fmt: Optional[Dict[str, Any]] = None,
     """
     fmt_default = {"title": "Jensen cation plot (Jensen, 1976; Jensen and Pyke, 1982)",
                    "vertsize": 12, "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
 
     if ax is None:
         # The names of the smallest fields need more space than the default size
@@ -155,8 +155,8 @@ def jensen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
     opt_default = {"dropna": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title", "vertsize"))
+    opt = _options("opt", opt_default, opt)
 
     if isinstance(data, pd.DataFrame):
         missing_cols = [col for col in _OXIDES if col not in data.columns]

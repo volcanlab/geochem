@@ -50,7 +50,7 @@ up to 10 groups, and `viridis` for more. They are not the first colors of `tab10
 | 10 | all, in order |
 
 Therefore, **the colors change if the number of groups changes**, for example after a filter. All the groups
-of the table count, also those without valid samples (exception: `AFM`). For figures that must agree, or
+of the table count, also those without valid samples (exception: `AFM` in 0.8.2). For figures that must agree, or
 for a paper, choose the colors yourself: `style_groups`, or `colors` in `spider`.
 
 ## Style of each group
@@ -196,7 +196,7 @@ gcplt.TAS(df, fmt={**quiet, "abbrev": True}, ax=axes[0, 0])
 gcplt.AFM(df, fmt={**fmt}, ax=axes[0, 1])
 gcplt.shand(df, fmt={**quiet}, ax=axes[1, 0])
 gcplt.pearce_cann(df, "Ti-Zr-Y", fmt={**quiet}, ax=axes[1, 1])
-axes[0, 1].get_legend().remove()                      # AFM always draws it
+axes[0, 1].get_legend().remove()                      # 0.8.2 always draws it in AFM
 for ax, letter in zip(axes.flat, "abcd"):
     ax.set_title(f"({letter})", loc="left", fontweight="bold")
 handles, labels = axes[0, 0].get_legend_handles_labels()

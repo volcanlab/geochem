@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Any, Dict, Optional, Sequence, Union
 
-from ._common import _arrays_to_frame, _check_unique, _finite
+from ._common import _arrays_to_frame, _check_unique, _finite, _options
 from .trivar import ternary, triangle, triangle_boundary
 
 # Closed percentages (K2O, TiO2, P2O5), left/top/right. Pearce et al. (1975),
@@ -35,7 +35,7 @@ def tkp_diagram(fmt: Optional[Dict[str, Any]] = None,
     """
     fmt_default = {"title": "TiO2-K2O-P2O5 diagram (Pearce et al., 1975)",
                    "vertsize": 12, "show": False}
-    fmt = {**fmt_default, **(fmt or {})}
+    fmt = _options("fmt", fmt_default, fmt)
     if ax is None:
         _, ax = plt.subplots(figsize=(7, 6))
     triangle(fmt={"title": fmt["title"], "verts": _OXIDES,
@@ -83,8 +83,8 @@ def tkp(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     fmt_default = {"groupby": None, "marker": "o", "linestyle": "", "ms": 6,
                    "legend": True, "show": True}
     opt_default = {"dropna": True}
-    fmt = {**fmt_default, **(fmt or {})}
-    opt = {**opt_default, **(opt or {})}
+    fmt = _options("fmt", fmt_default, fmt, ("title", "vertsize"))
+    opt = _options("opt", opt_default, opt)
     oxides = list(_OXIDES)
     groupby = fmt["groupby"]
     if groupby in oxides:

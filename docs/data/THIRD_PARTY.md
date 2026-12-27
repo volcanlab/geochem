@@ -57,6 +57,11 @@ report is [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/);
 no table or text is reproduced. The few analyses used to check calculations in
 the notebooks are individual published numbers, with citation.
 
+The Piper and Stiff diagrams are drawn from their geometric definition (Piper, 1944; Hem,
+1985, p. 175), and the limits of the facies of `piper` are the percentages of Back (1966, fig.
+5 and table 2). The last two are reports of the U.S. Geological Survey. The code and the
+templates of other programs were not used.
+
 The projection `"Ne-Di-Qz"` of `cmas` is calculated from the formulas of the minerals. The
 same projection exists in Pingu, a program of J. L. Palma (author of `geochem`) and
 J. Cortés.
@@ -69,6 +74,8 @@ J. Cortés.
 | `basalt_example.csv` | 27 rows from GEOROC via Gard et al. (2019); 12 other Gard rows; 56 from Stracke et al. (2022) | CC BY-SA 4.0 for the 27 GEOROC rows; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) for the other 68. See [DATA_SOURCES.md](DATA_SOURCES.md) for the row identifiers and changes |
 | `plutonic_example.csv` | 70 selections from Gard et al. (2019), v1.1.0; sample `kg-30` shares a Gard major-oxide record with a GEOROC entry | CC BY-SA 4.0 for `kg-30` as a conservative choice; CC BY 4.0 for the other 69. See [DATA_SOURCES.md](DATA_SOURCES.md#plutonic_examplecsv) |
 | `granite_example.csv`, `granite_hf_example.csv`, `greenstone_example.csv` | Selections from Gard et al. (2019), v1.1.0; columns renamed | See Gard's [CC BY 4.0 deposit](https://doi.org/10.5281/zenodo.3359791) |
+| `colca_water_example.csv` | Table 2 of Tyc et al. (2022), transcribed; two typographical errors corrected, columns renamed and one column added. See [DATA_SOURCES.md](DATA_SOURCES.md#colca_water_examplecsv) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `yellowstone_water_example.csv` | 121 samples selected from McCleskey et al. (2022), ver. 2.0, U.S. Geological Survey; columns renamed. See [DATA_SOURCES.md](DATA_SOURCES.md#yellowstone_water_examplecsv) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
 | `data_example.csv`, `datos_ejemplo.xlsx` | Analyses of five published studies of Andean volcanoes, transcribed in one table. See [DATA_SOURCES.md](DATA_SOURCES.md) | No open license was found for the original tables. The values are cited as published measurements |
 
 For the GEOROC-derived rows, cite [GEOROC (Geochemistry of Rocks of the Oceans and Continents)](https://georoc.eu/georoc/cite.asp)
@@ -84,6 +91,9 @@ has samples of Sappin et al. (2018).
 - Altermann, W. (1991). New Permo-Carboniferous geochemical data from central Thailand:
   implication for a volcanic arc model. *Palaeogeography, Palaeoclimatology,
   Palaeoecology*, 87, 191-210. doi:10.1016/0031-0182(91)90135-E
+- Back, W. (1966). Hydrochemical facies and ground-water flow patterns in northern part of
+  Atlantic Coastal Plain. *U.S. Geological Survey Professional Paper* 498-A.
+  doi:10.3133/pp498A
 - Bylina, P. (2006). Low-grade metamorphism of Permian mafic rocks from the Gorzów
   Wielkopolski block (Fore Sudetic Monocline, NW Poland): age and mechanism. *Mineralogia
   Polonica*, 37(1). doi:10.2478/v10002-007-0004-y
@@ -94,6 +104,8 @@ has samples of Sappin et al. (2018).
 - Gard, M., Hasterok, D., and Halpin, J. A. (2019). Global whole-rock geochemical database
   compilation. *Earth System Science Data*, 11, 1553-1566. Data, version 1.1.0:
   doi:10.5281/zenodo.3359791
+- Hem, J. D. (1985). Study and interpretation of the chemical characteristics of natural
+  water, 3rd ed. *U.S. Geological Survey Water-Supply Paper* 2254. doi:10.3133/wsp2254
 - Jing, J., Liu, Q., Han, Y., Yao, J., Zhang, D., Sun, C., Zheng, J., and Zhao, G. (2026).
   Discovery of 2.45 Ga trondhjemitic gneiss in Eastern Hebei, North China Craton: A
   constraint on Precambrian crustal evolution. *EGUsphere* [preprint].
@@ -108,6 +120,12 @@ has samples of Sappin et al. (2018).
   Mongolia-Okhotsk Ocean subduction: evidence from granitoids in the Greater Khingan
   Mountains. *Minerals*, 13, 493. doi:10.3390/min13040493 (only to compare the adakite
   fields; CC BY 4.0)
+- McCleskey, R. B., et al. (2022). Water-Chemistry and Isotope Data for Selected Springs,
+  Geysers, Streams, and Rivers in Yellowstone National Park, Wyoming (ver. 2.0, March 2025).
+  *U.S. Geological Survey data release*. doi:10.5066/P92XKJU7
+- Piper, A. M. (1944). A graphic procedure in the geochemical interpretation of
+  water-analyses. *Transactions, American Geophysical Union*, 25, 914-928.
+  doi:10.1029/TR025i006p00914
 - Prohaska, T., et al. (2022). Standard atomic weights of the elements 2021 (IUPAC
   Technical Report). *Pure and Applied Chemistry*, 94, 573–600.
   [doi:10.1515/pac-2019-0603](https://doi.org/10.1515/pac-2019-0603)
@@ -122,3 +140,7 @@ has samples of Sappin et al. (2018).
 - Stracke, A., Willig, M., Genske, F., Béguelin, P., and others (2022). Major and trace
   element concentrations and Sr, Nd, Hf, Pb isotope ratios of global mid ocean ridge and
   ocean island basalts. doi:10.5880/digis.e.2024.008
+- Tyc, A., Gaidzik, K., Ciesielczuk, J., Masías, P., Paulo, A., Postawa, A., and Żaba, J.
+  (2022). Thermal springs and active fault network of the central Colca River basin, Western
+  Cordillera, Peru. *Journal of Volcanology and Geothermal Research*, 424, 107513.
+  doi:10.1016/j.jvolgeores.2022.107513

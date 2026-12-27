@@ -52,6 +52,25 @@ def getvalues_molwt():
         'CaO': 56.077, 'Na2O': 61.979, 'K2O': 94.195, 'P2O5': 141.943,
     }
 
+def getvalues_ions():
+    """
+    Molar mass (g/mol) and charge of the ions of water analyses.
+
+    Calculated from the abridged standard atomic weights of IUPAC (Prohaska et
+    al., 2022), as in getvalues_molwt: H 1.008, Li 6.94, C 12.011, N 14.007,
+    O 15.999, F 18.998, Na 22.990, Mg 24.305, S 32.06, Cl 35.45, K 39.098,
+    Ca 40.078, Br 79.904 and Sr 87.62.
+
+    Returns a dictionary {ion: (molar mass, charge)}. The equivalent weight is the
+    molar mass divided by the absolute charge: meq/L = mg/L * |charge| / molar mass.
+    """
+    return {
+        'Ca': (40.078, 2), 'Mg': (24.305, 2), 'Na': (22.990, 1), 'K': (39.098, 1),
+        'Cl': (35.45, -1), 'SO4': (96.056, -2), 'HCO3': (61.016, -1),
+        'CO3': (60.008, -2), 'Li': (6.94, 1), 'Sr': (87.62, 2), 'F': (18.998, -1),
+        'Br': (79.904, -1), 'NO3': (62.004, -1), 'NH4': (18.039, 1),
+    }
+
 def getvalues_SM89(source='chondrite'):
     """
     getvalues_SM89(source='chondrite')

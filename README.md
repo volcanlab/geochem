@@ -103,6 +103,7 @@ adjustments that they make. The guide has [more examples](https://github.com/vol
   Cabanis–Lecolle, Mullen, Harris, TAKTIP, La/Yb and Sr/Y, among others.
 - **Normative diagrams and projections**: Barker, CMAS, Yoder–Tilley, Q–Ab–Or and
   Streckeisen–Le Maitre.
+- **Water analyses**: Piper and Stiff.
 - **General plots**: Harker, X–Y, spider and ternary diagrams.
 
 The [list of diagrams](https://github.com/volcanlab/geochem/blob/main/docs/README.md#available-diagrams)

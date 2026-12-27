@@ -29,12 +29,19 @@ modules, including Rickwood (1989, *Lithos* 22, 247–263), Rollinson (1993),
 Le Maitre et al. (1989), and the original articles. Reference values include
 Sun and McDonough (1989, *Geological Society, London, Special Publications* 42,
 313–345), Nakamura (1974, *Geochimica et Cosmochimica Acta* 38, 757–775),
-McDonough and Sun (1995, *Chemical Geology* 120, 223–253), and oxide molecular
-weights calculated from the IUPAC values of Prohaska et al. (2022,
+McDonough and Sun (1995, *Chemical Geology* 120, 223–253), and the molecular
+weights of oxides and ions calculated from the IUPAC values of Prohaska et al. (2022,
 [doi:10.1515/pac-2019-0603](https://doi.org/10.1515/pac-2019-0603); report
 licensed CC BY-NC-ND 4.0; no table or text is reproduced). No open license is
 claimed for tables without a verified license; only cited numerical values are
 used.
+
+The Piper and Stiff diagrams of water analyses are drawn from their geometric
+definition (Piper, 1944, [doi:10.1029/TR025i006p00914](https://doi.org/10.1029/TR025i006p00914);
+Hem, 1985, [doi:10.3133/wsp2254](https://doi.org/10.3133/wsp2254)). The limits of the
+hydrochemical facies are the percentages of Back (1966,
+[doi:10.3133/pp498A](https://doi.org/10.3133/pp498A)), a report of the U.S. Geological
+Survey.
 
 See [Third-Party Sources](https://github.com/volcanlab/geochem/blob/main/docs/data/THIRD_PARTY.md)
 for the detailed provenance and separate example-data terms.

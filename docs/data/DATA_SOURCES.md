@@ -121,6 +121,83 @@ conservatively distributed under [CC BY-SA 4.0](https://creativecommons.org/lice
 with attribution to GEOROC, Gard et al., and Dhuime et al. The other 69 rows are
 from Gard's [CC BY 4.0 compilation](https://doi.org/10.5281/zenodo.3359791).
 
+## `colca_water_example.csv`
+
+35 waters of springs and geysers of the central Colca River basin, southern Peru: all the
+rows of Table 2 (p. 6) of Tyc et al. (2022), under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The article is also in
+[Zenodo](https://zenodo.org/records/8094987). It is not a file of the authors: the table was
+transcribed from the PDF, which is not included.
+
+| Columns | Content |
+|---|---|
+| `Sample`, `Location` | Number, and place with the type of discharge |
+| `Group` | Group of the water in section 5.1 of the article. **Added** |
+| `Temperature`, `EC`, `pH` | °C, µS/cm, and pH measured in the laboratory |
+| `Ca`, `Mg`, `Na`, `K`, `Li`, `HCO3`, `F`, `Cl`, `NO2`, `Br`, `NO3`, `SO4`, `TDS` | mg/L |
+| `d18O`, `dD` | ‰ relative to V-SMOW |
+| `WaterType` | Hydrochemical type given by the authors |
+
+`n.d.` is "not determined" in the article. The values of 0.00 (Mg in eight samples, and
+others) are printed in this way; they are probably below the detection limit, which is not in
+the table.
+
+Changes made for `geochem`:
+
+1. Two typographical errors, spaces inside a number: Na of sample 8, `34. 5`, is 34.5, and Mg
+   of sample 16, `41. 9`, is 41.9.
+2. The names of the columns. `Location` is repeated in every row; in the article it is only in
+   the first one of each place.
+3. The column `Group`. The article describes samples 1-4, 10-14 and 25-33 as chloride-rich,
+   15-18 and 22 as sulfate-rich, 19, 20, 23, 24 and 34 as bicarbonate-rich, and 5-9, 21 and
+   35 as cold waters.
+4. The typographic minus sign and dash are a hyphen: `-13.45`, `17-18`.
+
+All the cells of the 35 rows were compared with the text of the PDF: there are no other
+differences. With the major ions, the charge balance error is over 5 % in 8 samples, and the
+maximum is 10.7 %. The article itself says that SO4 of Llahuar (samples 15 and 16) can be
+overestimated.
+
+## `yellowstone_water_example.csv`
+
+121 thermal waters of Yellowstone National Park, USA, selected from the file `YNP_WQ.csv` of
+the data release of McCleskey et al. (2022), version 2.0 (March 2025), of the U.S. Geological
+Survey, under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). **No value was
+changed**: they are the same texts of the source, also those below the detection limit
+(`<0.001`) and the empty cells, which the source defines as "No Data". Only the names of
+the columns are different.
+
+The selection was made with code, in three steps:
+
+1. `WaterType` is `thermal water`;
+2. `Area` is one of these eight: Norris Geyser Basin, Upper Geyser Basin, Bechler, Mud Volcano
+   Area, Secret Valley Hot Springs, Snake Hot Springs Area, Mammoth Hot Springs and Washburn
+   Hot Springs. They were chosen because their waters are different;
+3. the first sample of each `SampleSite` of an area, by `CollectionDate` and then by
+   `SampleID`. The rows keep the order of the source.
+
+| Columns | Column of the source, and units |
+|---|---|
+| `SampleID`, `SampleSite`, `Area`, `WaterType`, `CollectionDate` | The same names. Dates are month/day/year |
+| `Latitude`, `Longitude` | `Latitude_NAD83`, `Longitude_NAD83` |
+| `pH_field`, `pH_lab` | `pH_Field_StandardUnits`, `pH_Lab_StandardUnits` |
+| `Temperature` | `WaterTemperature_DegreesCelsius` |
+| `Ca`, `Mg`, `Na`, `K`, `Cl`, `SO4`, `F`, `NH4`, `Li`, `B` | `..._Dissolved_MilligramsPerLiter_...`, mg/L |
+| `HCO3` | `Alkalinity_Dissolved_MilligramsPerLiter_HCO3`: **alkalinity expressed as HCO3**, not measured bicarbonate, mg/L |
+| `ChargeBalance` | `ChargeBalance_Percent`, calculated by the authors, % |
+
+`HCO3` is the alkalinity from a titration with sulfuric acid. It is a good approximation of
+HCO3 + CO3, in equivalents, only if other species, such as OH, borate, silicate, sulfide or
+organic acids, contribute little. This was not checked for each sample.
+
+`HCO3` is empty in 56 samples. It means that there are no data, and not that the water has no
+bicarbonate. These samples have a pH under 4.5, so to take it as zero can be a reasonable
+assumption, but it is an assumption of the user: the table does not have this value.
+
+The two samples of Washburn Hot Springs have 316 and 679 mg/L of NH4. Their charge balance
+error is about -72 % without NH4, and 2.1 and -0.7 % with it. It explains the imbalance, but
+it does not prove that the analyses are correct.
+
 ## References
 
 - Gard, M., Hasterok, D., and Halpin, J. A. (2019). Global whole-rock geochemical database
@@ -128,8 +205,17 @@ from Gard's [CC BY 4.0 compilation](https://doi.org/10.5281/zenodo.3359791).
   [doi:10.5281/zenodo.3359791](https://doi.org/10.5281/zenodo.3359791).
 - Hildreth, W., and Drake, R. E. (1992). Volcán Quizapu, Chilean Andes. *Bulletin of
   Volcanology*, 54, 93-125.
+- McCleskey, R. B., Roth, D. A., Hurwitz, S., Bliznik, P. A., Peek, S. E., Hunt, A. G.,
+  Repert, D. A., Nordstrom, D. K., Holloway, J. M., Ball, J. W., and Price, M. B. (2022).
+  Water-Chemistry and Isotope Data for Selected Springs, Geysers, Streams, and Rivers in
+  Yellowstone National Park, Wyoming (ver. 2.0, March 2025). *U.S. Geological Survey data
+  release*. [doi:10.5066/P92XKJU7](https://doi.org/10.5066/P92XKJU7).
 - Ruprecht, P., Bergantz, G. W., Cooper, K. M., and Hildreth, W. (2012). The crustal magma
   storage system of Volcán Quizapu, Chile, and the effects of magma mixing on magma
   diversity. *Journal of Petrology*, 53(4), 801-840.
   [doi:10.1093/petrology/egs002](https://doi.org/10.1093/petrology/egs002).
 - Stracke, A., et al. (2022). [doi:10.5880/digis.e.2024.008](https://doi.org/10.5880/digis.e.2024.008).
+- Tyc, A., Gaidzik, K., Ciesielczuk, J., Masías, P., Paulo, A., Postawa, A., and Żaba, J.
+  (2022). Thermal springs and active fault network of the central Colca River basin, Western
+  Cordillera, Peru. *Journal of Volcanology and Geothermal Research*, 424, 107513.
+  [doi:10.1016/j.jvolgeores.2022.107513](https://doi.org/10.1016/j.jvolgeores.2022.107513).

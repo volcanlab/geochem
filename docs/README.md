@@ -9,6 +9,7 @@ main [README](../README.md) to install the package, and the
   - [Major-oxide classification and series](#major-oxide-classification-and-series)
   - [Altered volcanic rocks, tectonic discrimination and adakites](#altered-volcanic-rocks-tectonic-discrimination-and-adakites)
   - [Normative diagrams and projections](#normative-diagrams-and-projections)
+  - [Water analyses](#water-analyses)
   - [General-purpose plots and ternary building blocks](#general-purpose-plots-and-ternary-building-blocks)
   - [Spider Diagram Options](#spider-diagram-options)
 - [Data Model](#data-model)
@@ -19,7 +20,8 @@ main [README](../README.md) to install the package, and the
 
 ## Examples
 
-These examples read [data_example.csv](data/data_example.csv). Save it in your working
+These examples read [data_example.csv](data/data_example.csv), and those of waters,
+[colca_water_example.csv](data/colca_water_example.csv). Save them in your working
 directory, or change the path.
 
 ```python
@@ -120,6 +122,12 @@ gc.qz_ab_or(df, opt={"iron": "lemaitre_volcanic", "granitic": True})
 
 # Normative classification of Streckeisen and Le Maitre (1979): ANOR and Q' (or F')
 gc.streckeisen_lemaitre(df, opt={"iron": "lemaitre_volcanic"})
+
+# Water analyses, with Ca, Mg, Na, K, Cl, SO4 and HCO3 in mg/L
+waters = pd.read_csv("colca_water_example.csv")
+gc.piper(waters, fmt={"groupby": "Group"})
+gc.stiff(waters.head(6), fmt={"groupby": "Group"})
+balance = gc.ion_balance(waters)
 
 # Spider diagram: norm is "chondrite", "mantle", "nmorb" or "oib"
 gc.spider(df, elements=gc.getnames_trace(), norm="oib")
@@ -234,6 +242,45 @@ of ratios, `lemaitre_volcanic` or `lemaitre_plutonic`. Set
 | Unfolded basalt tetrahedron (Thompson, 1984, after Yoder and Tilley, 1962) | `yoder_tilley`, `yoder_tilley_diagram` | Ne–Ol–Di, Ol–Di–Hy and Di–Hy–Q (proportions from norm wt%; Ne = ne + lc + kp) | Norm/projection oxides | `kind='2D'`; samples are assigned to one of the three triangles. | [Yoder–Tilley](46%20Yoder-Tilley%20tetrahedron.ipynb) |
 | Normative Q–Ab–Or (granite system; Tuttle and Bowen, 1958, and others) | `qz_ab_or`, `qz_ab_or_diagram` | Ab, Q, Or (from norm wt%) | Norm/projection oxides | `fmt['minima']`: `H2O`, `dry` (both drawn by default), `An`, `F` or `None` for no reference points. `opt['granitic']=True` requires ab + or + Q >80 wt% of the norm. | [Q–Ab–Or](48%20Q-Ab-Or%20diagrams.ipynb) |
 | Normative Q'(F')–ANOR (Streckeisen and Le Maitre, 1979) | `streckeisen_lemaitre`, `streckeisen_lemaitre_diagram` | ANOR = 100 An/(Or + An); Q' = 100 Q/(Q + Or + Ab + An) above zero, or −F' below, where F' = 100 (Ne + Lc + Kp)/(Ne + Lc + Kp + Or + Ab + An) (cation-norm proportions, %) | Norm/projection oxides | `fmt['grid']` is off by default. | [Q'(F')–ANOR](48%20Q-Ab-Or%20diagrams.ipynb) |
+
+### Water analyses
+
+The columns are the ions `Ca`, `Mg`, `Na`, `K`, `Cl`, `SO4` and `HCO3`, and `CO3` if it was
+measured, in mg/L by default, or in meq/L with `opt={"units": "meq/L"}`. The arrays go in
+this order.
+
+| Diagram | Function(s) | Axes or vertices | DataFrame columns | Variants and options | Notebook |
+|---|---|---|---|---|---|
+| Piper (Piper, 1944) | `piper`, `piper_diagram` | Ca, Mg, Na + K; HCO3 + CO3, SO4, Cl (% of the meq of the cations and of the anions), and their projection on a diamond | The ions above | `fmt['facies']=True` draws the limits of the hydrochemical facies of Back (1966); `fmt['grid']` is on by default. | [Piper](68%20Piper%20diagram.ipynb) |
+| Stiff (Stiff, 1951; order of the ions of Hem, 1985) | `stiff`, `stiff_sample`, `stiff_diagram` | Na + K, Ca, Mg (left) and Cl, HCO3 + CO3, SO4 (right), in meq/L | The ions above | `stiff` returns a figure with a panel for each sample. `fmt['scale']`: `common` (default), `sample` (one scale for each panel) or a number. `fmt['label']` is the column with the names. `stiff_sample` draws one sample on an `ax`. | [Stiff](70%20Stiff%20diagram.ipynb) |
+
+`piper` and `stiff` have the same `opt` for the data, and `opt['report']=False` hides the
+messages. The functions of the last rows are in `geochem` and in `geochem.plt`, and have
+these options as arguments:
+
+| Option | Default | What it does |
+|---|---|---|
+| `units` | `mg/L` | Units of the table: `mg/L` or `meq/L`. Wrong units cannot be detected. |
+| `censored` | `half` | `half` takes the text `<x` as x/2, as `preproc`; `missing` takes it as missing. |
+| `tolerance` | `5` | A warning counts the samples with a charge balance error over this value (%). `None` skips it. |
+| `drop_unbalanced` | `False` | Leaves out these samples. Only in the diagrams. |
+
+- **A missing ion is not zero.** Samples without one of the seven ions, or with a negative,
+  infinite or unreadable value, are not plotted, and a message counts them. If `CO3` exists
+  but is missing in a sample, the sample is plotted without it, with a warning.
+- `HCO3` can be the total alkalinity expressed as HCO3 only if HCO3 and CO3 are practically
+  the only species that contribute to it: not with a pH over about 9.5, or with much borate,
+  silicate, sulfide or organic acids (Hem, 1985). If you give the alkalinity, do not give
+  `CO3`, which would be counted twice. The `HCO3` of `yellowstone_water_example.csv` is an alkalinity.
+- `preproc` is not necessary. It converts `Ca`, `Mg`, `Na`, `K`, `Cl` and `SO4`, but not
+  `HCO3` and `CO3`, which these functions read in any case.
+
+| Function | Returns |
+|---|---|
+| `water_meq` | The ions in meq/L. |
+| `ion_balance` | Sums of cations and anions (meq/L) and charge balance error (%). `extra` adds other ions, such as `["Li", "F", "NO3", "NH4"]`. No sample is removed. |
+| `piper_coordinates` | Percentages, and positions in the axes of `piper_diagram`. |
+| `piper_facies` | Dominant ions and hydrochemical facies of Back (1966). |
 
 ### General-purpose plots and ternary building blocks
 
@@ -441,6 +488,11 @@ for the row identifiers and corrections.
 that row is distributed under CC BY-SA 4.0 with the same attribution practice.
 Its other rows and the `granite_example.csv`, `granite_hf_example.csv`
 and `greenstone_example.csv` tables come from Gard et al. (2019).
+`colca_water_example.csv` is Table 2 of Tyc et al. (2022,
+[doi:10.1016/j.jvolgeores.2022.107513](https://doi.org/10.1016/j.jvolgeores.2022.107513)),
+under CC BY 4.0, and `yellowstone_water_example.csv`, a selection of the data release of
+McCleskey et al. (2022, [doi:10.5066/P92XKJU7](https://doi.org/10.5066/P92XKJU7)), under
+CC0 1.0. See [DATA_SOURCES.md](data/DATA_SOURCES.md#colca_water_examplecsv) for the changes.
 Sources and licenses of the diagram boundaries and example data are listed in
 [data/THIRD_PARTY.md](data/THIRD_PARTY.md).
 The MIT License covers the code, not the example data.
@@ -453,6 +505,7 @@ geochem/
   preproc.py         DataFrame preprocessing pipeline
   utils.py           Closure, FeOT and cation utilities
   norms.py           CIPW norm and division of total iron
+  water.py           Units, charge balance and Piper facies of water analyses
   plt/               Plotting functions and diagrams
   coda/              Compositional data analysis utilities
 docs/                Tutorial notebooks and this guide

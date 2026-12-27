@@ -33,10 +33,16 @@ from .cmas import cmas_diagram, cmas
 from .yoder_tilley import yoder_tilley_diagram, yoder_tilley, yoder_tilley_norm
 from .qz_ab_or import qz_ab_or_diagram, qz_ab_or
 from .qz_ab_or import streckeisen_lemaitre_diagram, streckeisen_lemaitre
+from .piper import piper_diagram as piper_diagram, piper as piper
+from .stiff import stiff_diagram as stiff_diagram, stiff as stiff
+from .stiff import stiff_sample as stiff_sample
 
 #Import common utilities from the main path
 from ..utils import closure, calculate_FeOT, molar_proportions, cation_percent
 from ..preproc import preproc 
+from ..water import water_meq as water_meq, ion_balance as ion_balance
+from ..water import piper_coordinates as piper_coordinates
+from ..water import piper_facies as piper_facies
 from ..parameters import getnames_all, getnames_major, getnames_REE, getnames_trace
 
 #To restric functions imported with *

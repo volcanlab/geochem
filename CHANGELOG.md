@@ -2,8 +2,22 @@
 
 ## Unreleased
 
-Corrections of `closure`, `AFM` and the ternary diagrams, and new warnings. Diagrams of
-complete analyses, without negative values, do not change.
+Diagrams of water analyses. Corrections of `closure`, `AFM` and the ternary diagrams, and
+new warnings. Diagrams of complete analyses, without negative values, do not change.
+
+### Added
+
+- `piper` and `piper_diagram`: diagram of Piper (1944) for water analyses, with the optional
+  limits of the hydrochemical facies of Back (1966).
+- `stiff`, `stiff_sample` and `stiff_diagram`: diagrams of Stiff (1951), for all the samples
+  of a table with a common scale, or for one sample.
+- `water_meq`, `ion_balance`, `piper_coordinates` and `piper_facies`, in `geochem` and
+  `geochem.plt`: conversion from mg/L to meq/L, charge balance error, and positions and
+  facies of the Piper diagram. `parameters.getvalues_ions` has the molar masses and charges.
+  A missing ion is never taken as zero, and no sample is removed for its balance unless it
+  is requested.
+- Two example tables of thermal waters, `colca_water_example.csv` and
+  `yellowstone_water_example.csv`, and the notebooks 68 (Piper) and 70 (Stiff).
 
 ### Fixed
 

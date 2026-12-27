@@ -26,12 +26,23 @@ lower-level workflow.
 
 ## Use geochem With an AI Assistant
 
-The folder [`skills/geochem`](https://github.com/volcanlab/geochem/tree/main/skills/geochem)
-is an [Agent Skill](https://agentskills.io): instructions that teach an AI assistant
-(Claude Code, Codex, Gemini CLI, and others) to choose, plot and customize the diagrams
-of `geochem`. It is not included in the PyPI package. See
-[skills/README.md](https://github.com/volcanlab/geochem/blob/main/skills/README.md) to
-install and update it.
+The [Agent Skill](https://github.com/volcanlab/geochem/tree/main/skills/geochem) teaches
+assistants to choose, plot and customize `geochem` diagrams. It is not included on PyPI.
+Paste this into a local assistant with terminal and file access (e.g. OpenAI Codex CLI,
+Claude Code or Gemini CLI):
+
+> Install `geochem` from PyPI in my project with `python -m pip install geochem`
+> in its virtual environment, or `uv add geochem` for a uv project. Copy
+> the full `skills/geochem` folder from `main` at
+> https://github.com/volcanlab/geochem into your documented project skill directory.
+> Confirm the real environment and destination first; never guess paths or replace
+> anything without asking. Import `geochem` to report its version, and verify that
+> `geochem/SKILL.md` exists in the destination. If you can't run this locally, give me
+> the commands instead and say what you couldn't verify.
+
+ChatGPT and other web chats don't install into your local Python environment. See
+[the skill guide](https://github.com/volcanlab/geochem/blob/main/skills/README.md)
+for manual installation and options for web chats.
 
 ## Installation
 

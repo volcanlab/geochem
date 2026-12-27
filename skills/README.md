@@ -1,107 +1,176 @@
 # Agent skill for geochem
 
-[`geochem/`](geochem/) is a skill that teaches an AI assistant to use the Python package
-[geochem](https://github.com/volcanlab/geochem): which diagram to use, the columns that it needs, and how
-to customize the figures, without reading the source code. It follows the open
-[Agent Skills](https://agentskills.io/specification) format, so the same folder works with different
-assistants. It is written for geochem 0.8.2. With an older version, update the package
-(`python -m pip install --upgrade geochem`): 0.8.2 corrects wrong results of `geochem.coda`.
+[`geochem/`](geochem/) is an [Agent Skill](https://agentskills.io/specification) that teaches an AI
+assistant to use the Python package [geochem](https://github.com/volcanlab/geochem): which diagram to
+use, which columns it needs, and how to customize it. The published skill on GitHub `main` is written
+for geochem 0.8.2. Install the Python package from [PyPI](https://pypi.org/project/geochem/) and get
+the skill separately from GitHub: `pip install geochem` does **not** include the skill.
 
 ```text
 geochem/
   SKILL.md        Main instructions
   references/     Details of each diagram, options, and recipes
-  scripts/        check_data.py: which diagrams a data file allows (it only reads the file)
+  scripts/        check_data.py: reports which diagrams a data file supports (read-only)
 ```
 
-## 1. Get the folder
+## Ask a local assistant to install both
 
-Clone the repository:
+Open Claude Code, OpenAI Codex CLI, Gemini CLI, or another tool that can run commands and write files
+**on your computer**. Start it in the project where you want to use `geochem`. A cloud coding agent can
+only install into the environment it can access; check where it is running before approving writes.
+For account requirements, see [Claude Code](https://code.claude.com/docs/en/quickstart),
+[Codex](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan), and
+[Gemini CLI](https://geminicli.com/plans/).
+
+Copy and paste this prompt:
+
+```text
+Install the geochem Python package and its Agent Skill for this project.
+First confirm that you can run commands on my computer. Identify the project root,
+its Python environment, and your documented project skill directory. Tell me the
+actual paths. Do not guess; ask if you cannot determine them or need permissions.
+
+Install the released package from https://pypi.org/project/geochem/ using
+`python -m pip install geochem` in the project's virtual environment, or
+`uv add geochem` if this is a uv project. If no environment exists, propose one;
+do not install globally or replace an existing installation without asking.
+If I ask for the GitHub source instead of PyPI, use the installation instructions
+in the official repository's README.
+
+Get the complete `skills/geochem` folder from the `main` branch of the official
+repository, https://github.com/volcanlab/geochem. Copy it into your documented
+project skill directory as `geochem/`, keeping SKILL.md, references/ and scripts/.
+If the target already exists, stop and ask before replacing or merging anything.
+
+In the same Python environment, import geochem and report its version and file
+path. Verify that the copied geochem/SKILL.md is present. Report the exact
+paths, commands and results. If you cannot run the commands or reach either
+source, say what was not done and give me manual steps instead.
+```
+
+For use across projects, ask for the **user** skill location instead. The assistant still needs
+`geochem` in the Python environment it uses to run your code.
+
+## Install manually
+
+### Get the skill
+
+From a directory that does not already contain a `geochem` checkout:
 
 ```bash
-git clone https://github.com/volcanlab/geochem.git
+git clone --branch main --depth 1 https://github.com/volcanlab/geochem.git
 cd geochem
 ```
 
-Or without Git: on <https://github.com/volcanlab/geochem>, choose **Code > Download ZIP**, unzip it, and open a
-terminal in the unzipped folder. The skill is in `skills/geochem`. `pip install geochem` does **not**
-include it.
+Without Git, use **Code > Download ZIP** on [the official repository](https://github.com/volcanlab/geochem)
+with `main` selected. Unzip it and open the extracted directory. Use `skills/geochem`, not the whole repository.
 
-## 2. Copy it to your assistant
+### Copy the folder to your assistant
 
-Copy the complete folder, and keep its name, `geochem`:
-
-| Assistant | For all your projects | For one project |
+| Local assistant and official instructions | For all your projects | For one project (relative to its root) |
 |---|---|---|
-| Claude Code | `~/.claude/skills/geochem/` | `.claude/skills/geochem/` |
-| Codex | `~/.agents/skills/geochem/` | `.agents/skills/geochem/` |
-| Gemini CLI | `~/.gemini/skills/geochem/` or `~/.agents/skills/geochem/` | `.gemini/skills/geochem/` or `.agents/skills/geochem/` |
+| [Claude Code](https://code.claude.com/docs/en/skills) | `~/.claude/skills/geochem/` | `.claude/skills/geochem/` |
+| [OpenAI Codex CLI](https://learn.chatgpt.com/docs/build-skills) | `~/.agents/skills/geochem/` | `.agents/skills/geochem/` |
+| [Gemini CLI](https://geminicli.com/docs/cli/skills/) | `~/.gemini/skills/geochem/` or `~/.agents/skills/geochem/` | `.gemini/skills/geochem/` or `.agents/skills/geochem/` |
 
-One copy in `~/.agents/skills` is enough for Codex and Gemini CLI. On macOS or Linux, from the folder of
-the repository:
+One copy in `~/.agents/skills/` can serve both Codex CLI and Gemini CLI. For another assistant,
+use its own documented location. On macOS or Linux, from the downloaded repository directory:
 
 ```bash
-# Claude Code
-mkdir -p ~/.claude/skills
-cp -R skills/geochem ~/.claude/skills/
-
-# Codex and Gemini CLI
-mkdir -p ~/.agents/skills
-cp -R skills/geochem ~/.agents/skills/
+skill_dir="$HOME/.agents/skills"  # Codex CLI and Gemini CLI
+# For Claude Code, use: skill_dir="$HOME/.claude/skills"
+# For project scope, use the actual absolute path to that project's skill directory.
+if [ -e "$skill_dir/geochem" ] || [ -L "$skill_dir/geochem" ]; then
+    printf 'Already exists: %s\n' "$skill_dir/geochem"
+else
+    mkdir -p "$skill_dir" &&
+        cp -R skills/geochem "$skill_dir/geochem" &&
+        test -f "$skill_dir/geochem/SKILL.md" &&
+        printf 'Verified: %s\n' "$skill_dir/geochem/SKILL.md"
+fi
 ```
 
-On Windows (PowerShell), for Claude Code; use `.agents` instead of `.claude` for the others:
+On Windows, use File Explorer to create the chosen skills directory under your user profile or
+project. If it does not already contain `geochem`, copy the entire `skills/geochem` folder into it.
+Verify that `geochem/SKILL.md` is present. On any platform, open a new assistant session to try the skill.
 
-```powershell
-New-Item -ItemType Directory -Force "$HOME\.claude\skills"
-Copy-Item -Recurse skills\geochem "$HOME\.claude\skills\"
+### Install and verify the Python package
+
+Run these commands in your project's activated Python virtual environment, not in the downloaded
+source tree (which can shadow the installed package):
+
+```bash
+python -m pip install geochem
+python -c "import geochem; print(geochem.__version__, geochem.__file__)"
 ```
 
-Start a new session after copying it. The assistant also needs Python with the package:
-`python -m pip install geochem`.
+Or, from your existing [uv project](https://docs.astral.sh/uv/concepts/projects/dependencies/):
 
-Locations, according to the documentation of [Claude Code](https://code.claude.com/docs/en/skills),
-[Codex](https://developers.openai.com/codex/skills), and
-[Gemini CLI](https://geminicli.com/docs/cli/skills/). Other assistants that support Agent Skills have their own
-folder: see their documentation.
+```bash
+uv add geochem
+uv run python -c "import geochem; print(geochem.__version__, geochem.__file__)"
+```
 
-## 3. Use it
+For a direct install from the official GitHub source rather than PyPI, see the
+[main README](https://github.com/volcanlab/geochem/blob/main/README.md#installation).
+
+## Use the skill in a web chat
+
+A regular web chat does **not** install the skill or package on your computer. Uploading a skill
+adds instructions to the provider's service; it does not install any Python packages. Uploads,
+execution and network access depend on the product and account.
+
+- **ChatGPT:** [Skills in ChatGPT](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)
+  documents skill uploads for eligible Business, Enterprise, Healthcare and Edu workspaces,
+  subject to workspace settings. If enabled, go to **Plugins > Skills > Add > Upload from your
+  computer**, then follow the upload dialog. If Skills is unavailable, use [file attachments](https://help.openai.com/en/articles/8555545-uploading-files-audio-and-videos-to-chatgpt)
+  where supported, or paste the instructions. [Data Analysis](https://help.openai.com/en/articles/8437071-data-analysis-with-chatgpt)
+  can run Python in its own environment, but that environment cannot make external requests, so
+  do not expect it to fetch `geochem` from PyPI or GitHub.
+- **Claude (claude.ai):** [Upload a custom skill](https://support.claude.com/en/articles/12512180-use-skills-in-claude)
+  as a ZIP containing the top-level `geochem/` folder, following [Anthropic's ZIP format](https://support.claude.com/en/articles/12512198-how-to-create-custom-skills).
+  Skills are available on Free, Pro, Max, Ultra, Team and Enterprise when code execution is enabled
+  and organization policy permits it. Python runs in [Claude's sandbox](https://support.claude.com/en/articles/12111783-create-and-edit-files-with-claude);
+  installing from PyPI there requires package-manager network access, which can be restricted.
+  On macOS or Linux, from the downloaded repository, create the ZIP with:
+
+  ```bash
+  (cd skills && zip -r ../geochem-skill.zip geochem)
+  ```
+
+- **Gemini (web):** [Gemini Apps Skills](https://support.google.com/gemini/answer/17094296?hl=en)
+  documents **Customize > Skills > Create > Upload** for signed-in users aged 18 or older. Select
+  the `skills/geochem` folder or a ZIP with `SKILL.md` in its main folder. Skill scripts cannot
+  access the internet. Separately, when [Gemini Tasks](https://support.google.com/gemini/answer/17094507?hl=en)
+  is available to your account, its [remote computer](https://support.google.com/gemini/answer/18789153?hl=en)
+  can run code and install packages if network access is available and you turn it on (off by
+  default). If Skills is unavailable, use [file attachments](https://support.google.com/gemini/answer/14903178?hl=en).
+
+If you cannot upload a skill, attach `SKILL.md` and the relevant file from `references/` (for
+example, `spider.md`) if supported, or paste their contents. Try this prompt:
+
+```text
+Follow the geochem SKILL.md and references I provided. Tell me whether you are
+using them as chat context or as an installed web skill. Do not try to install
+anything on my computer. If you can run Python, check whether geochem imports
+and report its version. Only if your remote environment permits package downloads,
+try installing geochem from PyPI there and check the import again. If you cannot
+run it, give me the Python code and the commands to run it in my own environment.
+Do not claim that an installation or an import succeeded unless you ran the check.
+```
+
+## Try it or update it
 
 Ask in your language, for example:
 
-- "Plot a TAS diagram of `samples.csv`, with a color for each volcano."
+- "Use the geochem skill to plot a TAS diagram of `samples.csv`, with a color for each volcano."
 - "Which tectonic diagrams can I make with this table?"
 - "Make a figure for a paper with TAS, AFM, and a REE diagram."
 
-The assistant loads the skill when the request is about geochemical diagrams. You can also ask for it: "use
-the geochem skill". Check the figures and the messages of the functions: the assistant can make mistakes.
-
-### Assistants without skills
-
-Attach `SKILL.md` to the conversation or to the files of your project, and add the file of `references/` that you
-need (for example, `spider.md`). Then write: "Follow SKILL.md to use geochem". If the assistant cannot run Python,
-ask for the code and run it yourself.
-
-## 4. Update it
-
-Get the new version, move the old copy to a backup outside the folder of the skills, and copy the folder
-again. In this way no old files are mixed with the new ones, and nothing is lost:
-
-```bash
-git pull                                  # or download the ZIP again
-mv ~/.claude/skills/geochem ~/geochem-skill-backup-$(date +%Y%m%d-%H%M%S)
-cp -R skills/geochem ~/.claude/skills/
-```
-
-On Windows (PowerShell):
-
-```powershell
-Move-Item "$HOME\.claude\skills\geochem" "$HOME\geochem-skill-backup-$(Get-Date -Format yyyyMMdd-HHmmss)"
-Copy-Item -Recurse skills\geochem "$HOME\.claude\skills\"
-```
-
-Do the same in `~/.agents/skills` if you use it. If you edited your copy, your changes are in the backup. Delete
-the backup when you do not need it. Update the package too: `python -m pip install --upgrade geochem`.
+Check the figures and the messages of the functions: the assistant can make mistakes.
+For a manual update, download the new skill, move your existing `geochem/` folder to a backup
+outside the skills directory, then repeat the copy step. This keeps old and new files from
+mixing. Check that the release of the Python package matches the skill you are using.
 
 ## License
 

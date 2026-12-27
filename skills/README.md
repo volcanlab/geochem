@@ -3,7 +3,8 @@
 [`geochem/`](geochem/) is an [Agent Skill](https://agentskills.io/specification) that teaches an AI
 assistant to use the Python package [geochem](https://github.com/volcanlab/geochem): which diagram to
 use, which columns it needs, and how to customize it. The published skill on GitHub `main` is written
-for geochem 0.8.2. Install the Python package from [PyPI](https://pypi.org/project/geochem/) and get
+for geochem 0.8.2, and also explains the diagrams of water analyses, which are available from 0.9.0
+(before its release, only in the code of GitHub). Install the Python package from [PyPI](https://pypi.org/project/geochem/) and get
 the skill separately from GitHub: `pip install geochem` does **not** include the skill.
 
 ```text
@@ -165,6 +166,7 @@ Ask in your language, for example:
 
 - "Use the geochem skill to plot a TAS diagram of `samples.csv`, with a color for each volcano."
 - "Which tectonic diagrams can I make with this table?"
+- "Plot these hot springs on Piper and Na-K-Mg diagrams, and check the charge balance."
 - "Make a figure for a paper with TAS, AFM, and a REE diagram."
 
 Check the figures and the messages of the functions: the assistant can make mistakes.

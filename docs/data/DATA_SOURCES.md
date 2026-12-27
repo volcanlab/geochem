@@ -188,7 +188,9 @@ The selection was made with code, in three steps:
 
 `HCO3` is the alkalinity from a titration with sulfuric acid. It is a good approximation of
 HCO3 + CO3, in equivalents, only if other species, such as OH, borate, silicate, sulfide or
-organic acids, contribute little. This was not checked for each sample.
+organic acids, contribute little. This was not checked for each sample. In mass, as in the
+Cl-SO4-HCO3 diagram, CO3 must also be negligible: eight samples with alkalinity have a pH
+over 9.
 
 `HCO3` is empty in 56 samples. It means that there are no data, and not that the water has no
 bicarbonate. These samples have a pH under 4.5, so to take it as zero can be a reasonable

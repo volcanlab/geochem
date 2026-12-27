@@ -1,4 +1,4 @@
-"""Water analyses: units, charge balance, and coordinates and facies of Piper."""
+"""Water analyses: units, charge balance, facies of Piper, and geothermometers."""
 
 from numbers import Real
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
@@ -24,6 +24,14 @@ PIPER_GAP = 20
 _HEIGHT = np.sqrt(3) / 2
 
 _PERCENT = ("Ca", "Mg", "Na+K", "HCO3+CO3", "SO4", "Cl")
+# Geothermometers of Giggenbach (1988, abstract), with the components in mg/kg and T in
+# kelvins: log(K/Na) = 1.75 - 1390/T, and log(K**2/Mg) = 14.0 - 4410/T
+_K_NA = (1.75, 1390)
+_K_MG = (14.0, 4410)
+_KELVIN = 273.15
+# Coefficient of log(K**2/Mg) in the maturity index, from Mitrofan et al. (2010, eq. 1)
+_MATURITY = 0.315
+
 _XY = ("x_cation", "y_cation", "x_anion", "y_anion", "x_diamond", "y_diamond")
 
 WaterData = Union[pd.DataFrame, Sequence[np.ndarray]]
@@ -511,3 +519,147 @@ def piper_facies(data: WaterData, units: str = "mg/L",
     facies = pd.DataFrame(result, index=percent.index, dtype=object)
     facies[~valid] = None
     return facies
+
+
+def _positive_na_k_mg(values: pd.DataFrame, what: str) -> pd.DataFrame:
+    """
+    Return the values of Na, K and Mg with the zeros as missing, and report them.
+
+    Args:
+        values: Columns of 'Na', 'K' and 'Mg', as _read_water returns them.
+        what: What cannot be done with these samples, for the message; '' to be silent.
+    """
+    zero = values == 0
+    if zero.any(axis=None) and what:
+        print(f"{zero.any(axis=1).sum()} samples out of {len(values)} {what}: zero in "
+              f"{_count_text(zero.sum().to_dict())}. A zero is usually a value below "
+              "the detection limit, and it has no logarithm. If you know the limit, "
+              "write '<limit'.")
+    return values.mask(zero)
+
+
+def _solve_temperature(logarithm: pd.Series, constants: Tuple[float, float]
+                       ) -> pd.Series:
+    """Return T (deg C) from log = a - b/T, NaN where no temperature is possible."""
+    a, b = constants
+    difference = a - logarithm
+    return b / difference.where(difference > 0) - _KELVIN
+
+
+def geothermometers(data: WaterData, censored: str = "half") -> pd.DataFrame:
+    """
+    Calculate the K-Na and K-Mg temperatures of Giggenbach (1988).
+
+    log(K/Na) = 1.75 - 1390/T and log(K**2/Mg) = 14.0 - 4410/T, with mg/kg and T in
+    kelvins. The equations were taken from the abstract of the article.
+
+    If T(K-Mg) < T(K-Na), the water could have lost its equilibrium by mixing, or by
+    adjusting K-Mg near the surface. If T(K-Mg) > T(K-Na), it is not immature: Mg can be
+    near the detection limit, or the water could have boiled.
+
+    The result is a number for any water, but it is a temperature of the reservoir only
+    if the water was in equilibrium with the minerals. It is not the case of acid
+    waters, nor of immature ones: see maturity_index.
+
+    Args:
+        data: DataFrame with the columns 'Na', 'K' and, if it was measured, 'Mg', in
+            mg/L, or a sequence of 1D arrays in this order. It is not modified. mg/L is
+            practically mg/kg in dilute waters. In brines, divide mg/L by the density
+            (kg/L): it changes T(K-Mg), but not T(K-Na), which is a ratio.
+        censored: 'half' takes the text '<x' as x/2, as preproc; 'missing', as missing.
+
+    Returns:
+        New DataFrame, with the index of data, and the columns 'T(K-Na)' and 'T(K-Mg)'
+        in deg C. T(K-Mg) is NaN where Mg is missing or zero, and both are NaN without
+        Na or K, or if any of the three is negative, infinite or an unreadable text.
+        Messages count these samples.
+
+    Raises:
+        TypeError: If data is neither a DataFrame nor a sequence of two or three arrays.
+        ValueError: If a column is missing or repeated, if the arrays are not 1D or have
+            different lengths, if there are booleans, dates or complex numbers, or if
+            censored is not valid.
+    """
+    values = _read_water(data, ("Na", "K"), ("Mg",), censored)
+    if "Mg" not in values.columns:
+        print("T(K-Mg) is not calculated: there is no column 'Mg'.")
+        values["Mg"] = np.nan
+    values = _positive_na_k_mg(values, "lack one or both temperatures")
+    result = pd.DataFrame({
+        "T(K-Na)": _solve_temperature(np.log10(values["K"] / values["Na"]), _K_NA),
+        "T(K-Mg)": _solve_temperature(np.log10(values["K"] ** 2 / values["Mg"]), _K_MG),
+    })
+    if isinstance(data, pd.DataFrame):
+        result.index = data.index
+    return result
+
+
+def _maturity_index(values: pd.DataFrame) -> pd.Series:
+    """Return the maturity index of positive Na, K and Mg, in mg/kg."""
+    return (_MATURITY * np.log10(values["K"] ** 2 / values["Mg"])
+            - np.log10(values["K"] / values["Na"]))
+
+
+def maturity_index(data: WaterData, censored: str = "half") -> pd.Series:
+    """
+    Calculate the maturity index (MI) of Giggenbach (1988).
+
+    MI = 0.315 * log(K**2/Mg) - log(K/Na), with mg/kg. It is about 2.66 if T(K-Na) and
+    T(K-Mg) are equal, lower if T(K-Mg) is lower, and higher if T(K-Mg) is higher.
+    Waters with MI < 2.0 are called immature, and their T(K-Na) is not reliable. This
+    limit is somewhat arbitrary, and a rough guide. An MI well over 2.66 is not a better
+    equilibrium: the two temperatures do not agree either.
+
+    The equation and the limit are attributed to Giggenbach (1988) by secondary sources
+    (Mitrofan et al., 2010, doi:10.5194/nhess-10-217-2010; Yang et al., 2021,
+    doi:10.3390/w13213111). They were not checked in the original article.
+
+    Args:
+        data: DataFrame with the columns 'Na', 'K' and 'Mg', in mg/L, or a sequence of
+            three 1D arrays in this order. It is not modified. In brines, divide mg/L by
+            the density (kg/L), as in geothermometers.
+        censored: 'half' takes the text '<x' as x/2, as preproc; 'missing', as missing.
+
+    Returns:
+        New Series named 'MI', with the index of data. It is NaN where one of the three
+        is missing, zero, negative, infinite or an unreadable text, and messages count
+        these samples.
+
+    Raises:
+        TypeError: If data is neither a DataFrame nor a sequence of three arrays.
+        ValueError: As in geothermometers.
+    """
+    values = _read_water(data, ("Na", "K", "Mg"), (), censored)
+    result = _maturity_index(_positive_na_k_mg(values, "have no maturity index"))
+    if isinstance(data, pd.DataFrame):
+        result.index = data.index
+    return result.rename("MI")
+
+
+def na_k_mg_equilibrium(temperature: Union[float, Sequence[float]]) -> pd.DataFrame:
+    """
+    Calculate the waters with T(K-Na) = T(K-Mg), the full equilibrium curve.
+
+    Args:
+        temperature: One or more temperatures, in deg C.
+
+    Returns:
+        New DataFrame with a row for each temperature, which is the index, and the
+        columns 'K/100', 'Na/1000' and 'sqrt(Mg)', in %. They are the left, top and
+        right vertices of na_k_mg_diagram, in the order of triangle_boundary.
+
+    Raises:
+        ValueError: If a temperature is not a finite number over -273.15.
+    """
+    celsius = np.atleast_1d(_to_float(temperature))
+    if celsius.ndim != 1 or not (np.isfinite(celsius) & (celsius > -_KELVIN)).all():
+        raise ValueError("temperature must have finite numbers over -273.15 (deg C), "
+                         f"not {temperature!r}")
+    kelvin = celsius + _KELVIN
+    # With K = 1: K/Na, and K/sqrt(Mg), which is the square root of K**2/Mg
+    k_na = 10 ** (_K_NA[0] - _K_NA[1] / kelvin)
+    k_mg = 10 ** ((_K_MG[0] - _K_MG[1] / kelvin) / 2)
+    parts = np.column_stack([np.full(len(kelvin), 0.01), 0.001 / k_na, 1 / k_mg])
+    return pd.DataFrame(100 * parts / parts.sum(axis=1, keepdims=True),
+                        index=pd.Index(celsius, name="T"),
+                        columns=["K/100", "Na/1000", "sqrt(Mg)"])

@@ -36,6 +36,10 @@ from .qz_ab_or import streckeisen_lemaitre_diagram, streckeisen_lemaitre
 from .piper import piper_diagram as piper_diagram, piper as piper
 from .stiff import stiff_diagram as stiff_diagram, stiff as stiff
 from .stiff import stiff_sample as stiff_sample
+from .giggenbach import cl_so4_hco3 as cl_so4_hco3
+from .giggenbach import cl_so4_hco3_diagram as cl_so4_hco3_diagram
+from .giggenbach import cl_li_b as cl_li_b, cl_li_b_diagram as cl_li_b_diagram
+from .giggenbach import na_k_mg as na_k_mg, na_k_mg_diagram as na_k_mg_diagram
 
 #Import common utilities from the main path
 from ..utils import closure, calculate_FeOT, molar_proportions, cation_percent
@@ -43,6 +47,9 @@ from ..preproc import preproc
 from ..water import water_meq as water_meq, ion_balance as ion_balance
 from ..water import piper_coordinates as piper_coordinates
 from ..water import piper_facies as piper_facies
+from ..water import geothermometers as geothermometers
+from ..water import maturity_index as maturity_index
+from ..water import na_k_mg_equilibrium as na_k_mg_equilibrium
 from ..parameters import getnames_all, getnames_major, getnames_REE, getnames_trace
 
 #To restric functions imported with *

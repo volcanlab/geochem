@@ -93,6 +93,18 @@ def triangle(fmt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None
         plt.show()
     return ax
 
+def _align_names(ax: plt.Axes) -> None:
+    """
+    Align the names of the vertices, just after calling triangle.
+
+    triangle estimates their width from the number of letters. Aligning them is exact,
+    also for long names and for mathtext.
+    """
+    left, top, _ = ax.texts[-3:]
+    left.set(x=-0.025, ha="right")
+    top.set(x=0.5, ha="center")
+
+
 def tridata(x: np.ndarray = None, y: np.ndarray = None, z: np.ndarray = None, fmt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> Optional[plt.Axes]:
     """
     Plot three-component data, as symbols or as a line, on a triangle.
@@ -569,11 +581,7 @@ def ternary(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     if ax is None or fmt["triangle"]:
         ax = triangle(fmt={"title": fmt["title"], "verts": verts,
                            "vertsize": fmt["vertsize"], "show": False}, ax=ax)
-        # triangle estimates the width of the names from their number of letters.
-        # Aligning them is exact, also for long names and for mathtext.
-        left, top, _ = ax.texts[-3:]
-        left.set(x=-0.025, ha="right")
-        top.set(x=0.5, ha="center")
+        _align_names(ax)
 
     fmt_plt = {key: fmt[key] for key in ("marker", "linestyle", "ms")}
     if groupby is None:

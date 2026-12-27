@@ -10,7 +10,8 @@ import geochem as gc
 ```
 
 `geochem.plt` also has `preproc`, `closure`, `calculate_FeOT`, `molar_proportions`, `cation_percent`, and
-the four `getnames_*`. They are the same functions.
+the four `getnames_*`. They are the same functions. For water analyses (units in meq/L, charge balance), see
+[waters.md](waters.md).
 
 ## Load and rename
 
@@ -171,6 +172,8 @@ weights = getvalues_molwt()               # g/mol of the oxides
 A, F, M = getvalues_IB71()                # boundary of Irvine and Baragar (1971) in AFM
 x, y = getvalues_IB71xy()                 # the same, as x-y positions in the triangle
 ```
+
+From 0.9.0 (not in 0.8.2), `getvalues_ions()` has the ions of water analyses, `{ion: (g/mol, charge)}`.
 
 `getvalues_SM89` returns an empty dictionary if the name is wrong, and has an extra key, `"Source"`,
 with the name of the reference.

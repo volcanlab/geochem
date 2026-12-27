@@ -43,5 +43,11 @@ hydrochemical facies are the percentages of Back (1966,
 [doi:10.3133/pp498A](https://doi.org/10.3133/pp498A)), a report of the U.S. Geological
 Survey.
 
+The curves of the Na–K–Mg diagram are calculated from the equations of Giggenbach (1988,
+[doi:10.1016/0016-7037(88)90143-3](https://doi.org/10.1016/0016-7037%2888%2990143-3)) and
+of Mitrofan et al. (2010,
+[doi:10.5194/nhess-10-217-2010](https://doi.org/10.5194/nhess-10-217-2010), CC BY 3.0).
+The Cl–SO4–HCO3 and Cl–Li–B diagrams have no boundaries.
+
 See [Third-Party Sources](https://github.com/volcanlab/geochem/blob/main/docs/data/THIRD_PARTY.md)
 for the detailed provenance and separate example-data terms.

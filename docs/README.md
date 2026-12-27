@@ -129,6 +129,13 @@ gc.piper(waters, fmt={"groupby": "Group"})
 gc.stiff(waters.head(6), fmt={"groupby": "Group"})
 balance = gc.ion_balance(waters)
 
+# Thermal waters: main anions, and equilibrium with the rock. The third diagram,
+# gc.cl_li_b, needs Cl, Li and B
+gc.cl_so4_hco3(waters, fmt={"groupby": "Group"})
+gc.na_k_mg(waters, fmt={"groupby": "Group"})
+temperatures = gc.geothermometers(waters)
+index = gc.maturity_index(waters)
+
 # Spider diagram: norm is "chondrite", "mantle", "nmorb" or "oib"
 gc.spider(df, elements=gc.getnames_trace(), norm="oib")
 
@@ -245,18 +252,25 @@ of ratios, `lemaitre_volcanic` or `lemaitre_plutonic`. Set
 
 ### Water analyses
 
-The columns are the ions `Ca`, `Mg`, `Na`, `K`, `Cl`, `SO4` and `HCO3`, and `CO3` if it was
-measured, in mg/L by default, or in meq/L with `opt={"units": "meq/L"}`. The arrays go in
-this order.
+In `piper` and `stiff`, the columns are the ions `Ca`, `Mg`, `Na`, `K`, `Cl`, `SO4` and
+`HCO3`, and `CO3` if it was measured, in mg/L by default, or in meq/L with
+`opt={"units": "meq/L"}`. The arrays go in this order.
+
+The three ternary diagrams use mass, always in mg/L (practically mg/kg in dilute waters).
+Their arrays go in the order of the name of the function, such as `[Na, K, Mg]`, and not in
+that of the vertices.
 
 | Diagram | Function(s) | Axes or vertices | DataFrame columns | Variants and options | Notebook |
 |---|---|---|---|---|---|
 | Piper (Piper, 1944) | `piper`, `piper_diagram` | Ca, Mg, Na + K; HCO3 + CO3, SO4, Cl (% of the meq of the cations and of the anions), and their projection on a diamond | The ions above | `fmt['facies']=True` draws the limits of the hydrochemical facies of Back (1966); `fmt['grid']` is on by default. | [Piper](68%20Piper%20diagram.ipynb) |
 | Stiff (Stiff, 1951; order of the ions of Hem, 1985) | `stiff`, `stiff_sample`, `stiff_diagram` | Na + K, Ca, Mg (left) and Cl, HCO3 + CO3, SO4 (right), in meq/L | The ions above | `stiff` returns a figure with a panel for each sample. `fmt['scale']`: `common` (default), `sample` (one scale for each panel) or a number. `fmt['label']` is the column with the names. `stiff_sample` draws one sample on an `ax`. | [Stiff](70%20Stiff%20diagram.ipynb) |
+| Cl-SO4-HCO3 (Giggenbach, 1991) | `cl_so4_hco3`, `cl_so4_hco3_diagram` | SO4, Cl, HCO3 (mass) | `Cl`, `SO4`, `HCO3`; `CO3` if it was measured | `fmt['labels']=False` removes the names of the types of water, which are only qualitative: there are no limits. `CO3` is added as the HCO3 with the same carbon. | [Cl-SO4-HCO3](72%20Cl-SO4-HCO3%20diagram.ipynb) |
+| Cl-Li-B (Giggenbach, 1991) | `cl_li_b`, `cl_li_b_diagram` | Li, Cl/100, B/4 (mass) | `Cl`, `Li`, `B` | `opt['trace_units']`: units of Li and B, `mg/L` (default) or `ug/L`. Without fields. | [Cl-Li-B](74%20Cl-Li-B%20diagram.ipynb) |
+| Na-K-Mg (Giggenbach, 1988) | `na_k_mg`, `na_k_mg_diagram` | K/100, Na/1000, square root of Mg (mg/kg) | `Na`, `K`, `Mg` | Calculated curves of full equilibrium and of maturity index 2.0. `fmt['temperatures']`: marks of the first one, in °C (`None` for no marks); `fmt['labels']`: names of the zones. | [Na-K-Mg](76%20Na-K-Mg%20diagram.ipynb) |
 
 `piper` and `stiff` have the same `opt` for the data, and `opt['report']=False` hides the
-messages. The functions of the last rows are in `geochem` and in `geochem.plt`, and have
-these options as arguments:
+messages. The ternary diagrams have only `censored`, `dropna` and `report`. The functions of
+the last table are in `geochem` and in `geochem.plt`, and have these options as arguments:
 
 | Option | Default | What it does |
 |---|---|---|
@@ -265,15 +279,25 @@ these options as arguments:
 | `tolerance` | `5` | A warning counts the samples with a charge balance error over this value (%). `None` skips it. |
 | `drop_unbalanced` | `False` | Leaves out these samples. Only in the diagrams. |
 
-- **A missing ion is not zero.** Samples without one of the seven ions, or with a negative,
+- **A missing ion is not zero.** Samples without one of the ions used, or with a negative,
   infinite or unreadable value, are not plotted, and a message counts them. If `CO3` exists
   but is missing in a sample, the sample is plotted without it, with a warning.
 - `HCO3` can be the total alkalinity expressed as HCO3 only if HCO3 and CO3 are practically
   the only species that contribute to it: not with a pH over about 9.5, or with much borate,
   silicate, sulfide or organic acids (Hem, 1985). If you give the alkalinity, do not give
   `CO3`, which would be counted twice. The `HCO3` of `yellowstone_water_example.csv` is an alkalinity.
-- `preproc` is not necessary. It converts `Ca`, `Mg`, `Na`, `K`, `Cl` and `SO4`, but not
-  `HCO3` and `CO3`, which these functions read in any case.
+- This is valid in equivalents (`piper`, `stiff`, `ion_balance`). In `cl_so4_hco3`, which uses
+  mass, the alkalinity is only an approximation for waters with negligible CO3, because it
+  counts each CO3 twice. With CO3, give bicarbonate and carbonate, measured or calculated by
+  speciation. If the table has a column of pH, a warning counts the samples over 9 without CO3.
+- `preproc` is not necessary. It converts `Ca`, `Mg`, `Na`, `K`, `Cl`, `SO4` and `Li`, but not
+  `HCO3`, `CO3` and `B`, which these functions read in any case.
+- `na_k_mg` does not plot the samples with a zero in Na, K or Mg, and they have no maturity
+  index: Mg = 0 is usually a value below the detection limit, and it would seem a water in
+  equilibrium. Write `<limit` if you know it.
+- The Na-K-Mg diagram and the geothermometers are for waters with a pH near neutral, and this
+  is not checked. In brines, divide mg/L by the density (kg/L). The maturity index and its limit
+  come from secondary sources; of Giggenbach (1988), only the abstract was read.
 
 | Function | Returns |
 |---|---|
@@ -281,6 +305,9 @@ these options as arguments:
 | `ion_balance` | Sums of cations and anions (meq/L) and charge balance error (%). `extra` adds other ions, such as `["Li", "F", "NO3", "NH4"]`. No sample is removed. |
 | `piper_coordinates` | Percentages, and positions in the axes of `piper_diagram`. |
 | `piper_facies` | Dominant ions and hydrochemical facies of Back (1966). |
+| `geothermometers` | K-Na and K-Mg temperatures (°C) of Giggenbach (1988). |
+| `maturity_index` | Maturity index: about 2.66 if both temperatures agree; under 2.0, the K-Na temperature is not reliable. |
+| `na_k_mg_equilibrium` | Points of the full equilibrium curve at the temperatures given. |
 
 ### General-purpose plots and ternary building blocks
 
@@ -505,7 +532,7 @@ geochem/
   preproc.py         DataFrame preprocessing pipeline
   utils.py           Closure, FeOT and cation utilities
   norms.py           CIPW norm and division of total iron
-  water.py           Units, charge balance and Piper facies of water analyses
+  water.py           Units, charge balance, Piper facies and geothermometers of waters
   plt/               Plotting functions and diagrams
   coda/              Compositional data analysis utilities
 docs/                Tutorial notebooks and this guide

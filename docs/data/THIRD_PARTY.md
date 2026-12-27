@@ -62,6 +62,14 @@ The Piper and Stiff diagrams are drawn from their geometric definition (Piper, 1
 5 and table 2). The last two are reports of the U.S. Geological Survey. The code and the
 templates of other programs were not used.
 
+The ternary diagrams of thermal waters have the vertices described by Magaña (1999, p.
+172-174). The curves of `na_k_mg` are calculated from the equations of the abstract of
+Giggenbach (1988) and from the maturity index of Mitrofan et al. (2010, CC BY 3.0), with the
+limit of 2.0 cited there and by Yang et al. (2021, CC BY 4.0). `cl_so4_hco3` has the names of
+the types of water seen in those figures and in Powell and Cumming (2010), in places chosen for
+`geochem`; no limit was measured on a figure. The spreadsheets of Powell and Cumming (GPL-3)
+were not used.
+
 The projection `"Ne-Di-Qz"` of `cmas` is calculated from the formulas of the minerals. The
 same projection exists in Pingu, a program of J. L. Palma (author of `geochem`) and
 J. Cortés.
@@ -104,6 +112,9 @@ has samples of Sappin et al. (2018).
 - Gard, M., Hasterok, D., and Halpin, J. A. (2019). Global whole-rock geochemical database
   compilation. *Earth System Science Data*, 11, 1553-1566. Data, version 1.1.0:
   doi:10.5281/zenodo.3359791
+- Giggenbach, W. F. (1988). Geothermal solute equilibria. Derivation of Na-K-Mg-Ca
+  geoindicators. *Geochimica et Cosmochimica Acta*, 52(12), 2749-2765.
+  doi:10.1016/0016-7037(88)90143-3 (only the abstract was read)
 - Hem, J. D. (1985). Study and interpretation of the chemical characteristics of natural
   water, 3rd ed. *U.S. Geological Survey Water-Supply Paper* 2254. doi:10.3133/wsp2254
 - Jing, J., Liu, Q., Han, Y., Yao, J., Zhang, D., Sun, C., Zheng, J., and Zhao, G. (2026).
@@ -123,9 +134,19 @@ has samples of Sappin et al. (2018).
 - McCleskey, R. B., et al. (2022). Water-Chemistry and Isotope Data for Selected Springs,
   Geysers, Streams, and Rivers in Yellowstone National Park, Wyoming (ver. 2.0, March 2025).
   *U.S. Geological Survey data release*. doi:10.5066/P92XKJU7
+- Magaña, M. I. (1999). Geochemical interpretation of thermal fluid discharge from wells and
+  springs in Berlín geothermal field, El Salvador. *Geothermal Training Programme,
+  Orkustofnun, Iceland, Reports 1999*, number 7.
+- Mitrofan, H., Marin, C., Zugrăvescu, D., Chitea, F., Anghelache, M.-A., Beşuţiu, L., and
+  Tudorache, A. (2010). Persistent pre-seismic signature detected by means of Na-K-Mg
+  geothermometry records in a saline spring of Vrancea area (Romania). *Natural Hazards and
+  Earth System Sciences*, 10(2), 217-225. doi:10.5194/nhess-10-217-2010
 - Piper, A. M. (1944). A graphic procedure in the geochemical interpretation of
   water-analyses. *Transactions, American Geophysical Union*, 25, 914-928.
   doi:10.1029/TR025i006p00914
+- Powell, T., and Cumming, W. (2010). Spreadsheets for geothermal water and gas geochemistry.
+  *Proceedings, 35th Workshop on Geothermal Reservoir Engineering*, Stanford University,
+  SGP-TR-188.
 - Prohaska, T., et al. (2022). Standard atomic weights of the elements 2021 (IUPAC
   Technical Report). *Pure and Applied Chemistry*, 94, 573–600.
   [doi:10.1515/pac-2019-0603](https://doi.org/10.1515/pac-2019-0603)
@@ -144,3 +165,6 @@ has samples of Sappin et al. (2018).
   (2022). Thermal springs and active fault network of the central Colca River basin, Western
   Cordillera, Peru. *Journal of Volcanology and Geothermal Research*, 424, 107513.
   doi:10.1016/j.jvolgeores.2022.107513
+- Yang, P., Sun, X., Liu, D., He, Z., and Li, Y. (2021). Hydrochemical characteristics of
+  groundwater at the epicenter of the 2021 Biru M6.1 earthquake in central Tibet. *Water*,
+  13(21), 3111. doi:10.3390/w13213111

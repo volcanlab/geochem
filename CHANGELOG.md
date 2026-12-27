@@ -11,13 +11,24 @@ new warnings. Diagrams of complete analyses, without negative values, do not cha
   limits of the hydrochemical facies of Back (1966).
 - `stiff`, `stiff_sample` and `stiff_diagram`: diagrams of Stiff (1951), for all the samples
   of a table with a common scale, or for one sample.
+- `cl_so4_hco3`, `cl_li_b` and `na_k_mg`, with their templates (`*_diagram`): ternary
+  diagrams of thermal waters of Giggenbach (1988, 1991). The names of the types of water of
+  the first one are only qualitative, without limits, and can be removed; it warns about
+  samples with a pH over 9 and no CO3, where an alkalinity is not the HCO3. `cl_li_b` accepts
+  Li and B in ug/L (`opt={"trace_units": "ug/L"}`), and warns if they are larger than Cl. In
+  `na_k_mg`, the curves of full equilibrium and of maturity index 2.0 are calculated, and the
+  samples with Na, K or Mg equal to zero are not plotted.
+- `geothermometers` (K-Na and K-Mg temperatures), `maturity_index` and `na_k_mg_equilibrium`,
+  in `geochem` and `geochem.plt`.
 - `water_meq`, `ion_balance`, `piper_coordinates` and `piper_facies`, in `geochem` and
   `geochem.plt`: conversion from mg/L to meq/L, charge balance error, and positions and
   facies of the Piper diagram. `parameters.getvalues_ions` has the molar masses and charges.
   A missing ion is never taken as zero, and no sample is removed for its balance unless it
   is requested.
 - Two example tables of thermal waters, `colca_water_example.csv` and
-  `yellowstone_water_example.csv`, and the notebooks 68 (Piper) and 70 (Stiff).
+  `yellowstone_water_example.csv`, and the notebooks 68 (Piper), 70 (Stiff), 72
+  (Cl-SO4-HCO3), 74 (Cl-Li-B) and 76 (Na-K-Mg).
+- The Agent Skill explains all the functions of water analyses.
 
 ### Fixed
 

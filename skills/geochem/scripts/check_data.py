@@ -73,6 +73,16 @@ NORMATIVE: List[Tuple[str, Tuple[str, ...]]] = [
     ("barker", ()), ("streckeisen_lemaitre", ()), ("qz_ab_or", ()),
     ("yoder_tilley", ("2D",)), ("cmas", ("CS-MS-A",)), ("cmas", ("Ne-Di-Qz",)),
 ]
+# Water analyses, in mg/L, from geochem 0.9.0
+WATERS: List[Tuple[str, Tuple[str, ...]]] = [
+    ("piper", ("Ca", "Mg", "Na", "K", "Cl", "SO4", "HCO3")),
+    ("stiff", ("Ca", "Mg", "Na", "K", "Cl", "SO4", "HCO3")),
+    ("cl_so4_hco3", ("Cl", "SO4", "HCO3")),
+    ("cl_li_b", ("Cl", "Li", "B")),
+    ("na_k_mg", ("Na", "K", "Mg")),
+]
+# Components of waters that are not in getnames_all, so preproc does not convert them
+WATER_NAMES = ("HCO3", "CO3", "B")
 # Only to count: the number of samples hardly depends on the ratio
 TEST_RATIO = 0.15
 
@@ -120,9 +130,9 @@ def repeated_names(names: Iterable[Any]) -> List[str]:
 def suggest_name(column: Any) -> str:
     """Return what to do with a column that seems to be a component, or ''."""
     text = str(column).strip()
-    # Without units at the end: 'SiO2 (wt%)', 'La_ppm', 'MgO wt.%'
-    text = re.sub(r"[\s_\-]*[\(\[]?\s*(wt\.?\s*%?|%|ppm)\s*[\)\]]?$", "", text,
-                  flags=re.IGNORECASE)
+    # Without units at the end: 'SiO2 (wt%)', 'La_ppm', 'MgO wt.%', 'Cl (mg/L)'
+    text = re.sub(r"[\s_\-]*[\(\[]?\s*(wt\.?\s*%?|%|ppm|mg/(l|kg))\s*[\)\]]?$", "",
+                  text, flags=re.IGNORECASE)
     key = re.sub(r"[\s_\-\.\*\(\)]", "", text).lower()
     if key in ("fe2o3t", "fe2o3tot", "fe2o3total", "tfe2o3", "totalfe2o3"):
         return ("total iron as Fe2O3? If the source confirms it, and there is no FeOT: "
@@ -131,6 +141,7 @@ def suggest_name(column: Any) -> str:
         return "FeOT"
     names = {name.lower(): name for name in gc.getnames_all() if name not in "XYZ"}
     names["y"] = "Y"
+    names.update({name.lower(): name for name in WATER_NAMES})
     # One-letter symbols are too ambiguous unless the text is identical
     if len(key) < 2 and text not in names.values():
         return ""
@@ -220,6 +231,69 @@ def prepare(original: pd.DataFrame) -> Tuple[pd.DataFrame, List[str]]:
     return df, messages
 
 
+def is_water(df: pd.DataFrame) -> bool:
+    """Tell if a table seems to have water analyses, and not rocks."""
+    if "HCO3" in df.columns:
+        return True
+    # Any of the diagrams is possible, or Cl with another component of waters
+    names = set(df.columns)
+    possible = any(set(columns) <= names for _, columns in WATERS)
+    return "Al2O3" not in names and (
+        possible or ("Cl" in names and bool({"Na", "K", "Li", "B"} & names)))
+
+
+def count_water(df: pd.DataFrame, name: str) -> int:
+    """
+    Return how many samples a function of water analyses draws.
+
+    Raises:
+        ValueError: If the function cannot draw the table, such as stiff with more than
+            100 samples.
+    """
+    if name != "stiff":
+        return count_drawn(df, name, ())[0]
+    figure = quietly(gcplt.stiff, df, fmt={"show": False})
+    panels = len(figure.axes)
+    plt.close(figure)
+    return panels
+
+
+def report_waters(original: pd.DataFrame) -> None:
+    """
+    Print how many samples each function of water analyses draws.
+
+    Args:
+        original: Table of the file. These functions read the text, such as '<0.1', so
+            they do not use the table of preproc.
+    """
+    print("\nWater analyses (mg/L; the units are not checked), without preproc:")
+    if not hasattr(gcplt, "piper"):
+        print("  This version of geochem does not have them: they are from 0.9.0")
+        return
+    df = original.rename(columns=lambda name: str(name).strip())
+    for name, columns in WATERS:
+        missing = missing_columns(df, columns)
+        call = f"{name}(df)"
+        if missing:
+            print(f"  Not possible: {call}: {', '.join(missing)}")
+            continue
+        try:
+            print(f"  {count_water(df, name):5d}  {call}")
+        except ValueError as error:
+            print(f"  Not possible: {call}: {show(error, 200)}")
+    below = {name: int(df[name].astype(str).str.strip().str.startswith("<").sum())
+             for name in dict.fromkeys([*WATERS[0][1], *WATER_NAMES, "Li"])
+             if name in df.columns}
+    if any(below.values()):
+        print("  Values below the detection limit, plotted as half of it: "
+              + ", ".join(f"{name} ({n})" for name, n in below.items() if n))
+    if "Mg" in df.columns and (pd.to_numeric(df["Mg"], errors="coerce") == 0).any():
+        print("  Mg has zeros, usually values below the limit: na_k_mg does not draw them")
+    if "B" in df.columns or "Li" in df.columns:
+        print("  Li and B are often in ug/L: then cl_li_b needs opt={'trace_units': "
+              "'ug/L'}")
+
+
 def report(original: pd.DataFrame, header: Optional[List[str]] = None) -> int:
     """
     Print the report of a table.
@@ -247,7 +321,8 @@ def report(original: pd.DataFrame, header: Optional[List[str]] = None) -> int:
         print(f"\npreproc stops with this table: {show(error, 700)}\nCorrect it first. "
               "Nothing was counted.")
         return 1
-    names = set(gc.getnames_all())
+    water = is_water(df)
+    names = {*gc.getnames_all(), *(WATER_NAMES if water else ())}
     known = [name for name in df.columns if name in names and df[name].notna().any()]
     others = [name for name in df.columns if name not in names]
     print(f"\nRecognized, with data: {', '.join(known) or 'none'}")
@@ -300,6 +375,8 @@ def report(original: pd.DataFrame, header: Optional[List[str]] = None) -> int:
     print(f"  The norms with opt or iron were counted with Fe2O3/FeO = {TEST_RATIO}, only "
           "as a test. Choose the option for your rocks.")
 
+    if water:
+        report_waters(original)
     measured = [name for name in [*gc.getnames_trace(), *gc.getnames_REE()]
                 if name in df.columns and (df[name] > 0).any()]
     print(f"\nSpider diagrams: {', '.join(dict.fromkeys(measured)) or 'no elements'}")

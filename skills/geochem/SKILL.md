@@ -1,11 +1,11 @@
 ---
 name: geochem
-description: Plot and analyze whole-rock geochemical data (igneous petrology, volcanology) with the Python package geochem. Use when the user wants a geochemical diagram or calculation, or has a table with SiO2, MgO, La, Zr, and similar columns - TAS, AFM, K2O-SiO2, Harker and other variation diagrams, spider / multi-element / REE patterns normalized to chondrite, primitive mantle, N-MORB or OIB, ternary plots, tectonic discrimination of basalts and granites (Pearce, Wood, Meschede, Shervais, Mullen, Harris), Winchester-Floyd, Jensen, Miyashiro, Shand A/CNK, R1-R2, adakite Sr/Y and La/Yb, CMAS, QAPF-like and normative diagrams, CIPW norm, FeOT, closure to 100 wt%, or log-ratios (clr, alr). Also use to customize, combine, or export these figures for publication, or when code imports geochem. Not for geochronology, isotope modeling, or mineral chemistry.
+description: Plot and analyze whole-rock geochemical data (igneous petrology, volcanology) with the Python package geochem. Use when the user wants a geochemical diagram or calculation, or has a table with SiO2, MgO, La, Zr, and similar columns - TAS, AFM, K2O-SiO2, Harker and other variation diagrams, spider / multi-element / REE patterns normalized to chondrite, primitive mantle, N-MORB or OIB, ternary plots, tectonic discrimination of basalts and granites (Pearce, Wood, Meschede, Shervais, Mullen, Harris), Winchester-Floyd, Jensen, Miyashiro, Shand A/CNK, R1-R2, adakite Sr/Y and La/Yb, CMAS, QAPF-like and normative diagrams, CIPW norm, FeOT, closure to 100 wt%, or log-ratios (clr, alr). Also for water analyses - Piper, Stiff, Cl-SO4-HCO3, Cl-Li-B, Na-K-Mg, geothermometers, charge balance. Also use to customize, combine, or export these figures for publication, or when code imports geochem. Not for geochronology, isotope modeling, or mineral chemistry.
 license: MIT
-compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for and tested with geochem 0.8.2.
+compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for geochem 0.8.2; the water diagrams need 0.9.0 or later.
 metadata:
   author: Jose Luis Palma
-  version: "1.1"
+  version: "1.2"
   geochem-version: "0.8.2"
 ---
 
@@ -27,7 +27,8 @@ This skill describes version 0.8.2. Versions 0.8.0 and 0.8.1 have the same diagr
 gives **wrong results without an error** with a DataFrame, and `preproc` loses text without a message: propose
 to update them (`python -m pip install --upgrade geochem`). **After 0.8.2** marks corrections that are not in 0.8.2,
 only in the code of GitHub until the next version (`__version__` can still be 0.8.2: they are there if
-`"legend" in gcplt.AFM.__doc__`). The examples work with both. With another version, or if a call fails, check with
+`"legend" in gcplt.AFM.__doc__`). The examples work with both, except those of **water analyses, which are only
+from 0.9.0** (or in the code of GitHub: `hasattr(gcplt, "piper")`). With another version, or if a call fails, check with
 `help(gcplt.TAS)`; do not guess. Ask before installing if the user did not request it.
 
 ## 2. Data model
@@ -38,6 +39,7 @@ One row per sample, one column per component. **Names are exact and case-sensiti
 |---|---|---|
 | Major oxides | wt% | `SiO2 TiO2 Al2O3 FeO Fe2O3 FeOT MnO MgO CaO Na2O K2O P2O5` |
 | Trace elements | ppm | the symbol: `Rb Sr Y Zr Nb Ba La Ce Nd Sm Eu Yb Th U V Cr Ni ...` |
+| Waters, from 0.9.0 | mg/L | `Ca Mg Na K Cl SO4 HCO3`, optional `CO3 Li B` ([waters.md](references/waters.md)) |
 | Metadata | - | any other name (`Sample`, `Suite`, `Rock`...), useful to group |
 
 `FeOT` is total iron as FeO. The units are never checked: convert ppb, or oxides in ppm,
@@ -76,6 +78,7 @@ ax.figure.savefig("tas.png", dpi=300, bbox_inches="tight")
   message), and fills `FeOT` from `FeO` and `Fe2O3`. **Never write `df = gc.preproc(df)`.**
 - It does not rename columns: rename `SiO2 (wt%)`, `sio2`, or `Fe2O3T` before. See
   [data-and-utilities.md](references/data-and-utilities.md).
+- **Tables of water analyses do not need `preproc`**: their functions read the text.
 - **Read what the functions print.** They report the samples left out and why. Tell the
   user those numbers. The messages are always in English: explain them in the language of the
   user. Many functions print nothing if they plot everything: to know how many samples are
@@ -123,6 +126,12 @@ only needed to normalize to 100 wt% (section 5).
 | Basalt tetrahedron | `yoder_tilley(df, "3D", opt={"iron": ...})` or `"2D"` | norm oxides |
 | Projection from olivine (not a norm) | `cmas(df, "CS-MS-A", opt={"iron": ...})` | norm oxides |
 | CIPW norm (a table) | `gc.cipw(df, iron=...)` | norm oxides |
+| Waters: major ions, facies | `piper(df)`; `piper_facies(df)` (a table) | Ca Mg Na K Cl SO4 HCO3 |
+| Waters: a polygon for each sample | `stiff(df)`; `stiff_sample(df.loc[0])` | same |
+| Waters: charge balance (a table) | `gc.ion_balance(df)` | same |
+| Thermal waters: type; origin | `cl_so4_hco3(df)`; `cl_li_b(df)` | Cl SO4 HCO3; Cl Li B |
+| Thermal waters: equilibrium | `na_k_mg(df)` | Na K Mg |
+| Temperature of a reservoir (tables) | `gc.geothermometers(df)`, `gc.maturity_index(df)` | Na K Mg |
 
 **Norm oxides**: SiO2 TiO2 Al2O3 MnO MgO CaO Na2O K2O P2O5 and iron. With measured `FeO`
 and `Fe2O3`, leave `iron` out. With only `FeOT` it is mandatory: a Fe2O3/FeO ratio such as
@@ -137,6 +146,7 @@ Read the reference file **only when you need it**:
 | [diagrams-tectonic.md](references/diagrams-tectonic.md) | Tectonic setting, adakites, counting samples per field |
 | [normative.md](references/normative.md) | CIPW norm, iron oxidation, and normative diagrams |
 | [spider.md](references/spider.md) | Spider and REE diagrams: modes, gaps, colors, normalization |
+| [waters.md](references/waters.md) | **Before any plot of waters** (from 0.9.0): units, alkalinity, Mg = 0, limits of use |
 | [general-plots.md](references/general-plots.md) | `scatter`, `harker`, `ternary`, and the ternary building blocks |
 | [customization.md](references/customization.md) | Colors, markers, multi-panel and publication figures, new diagrams |
 | [data-and-utilities.md](references/data-and-utilities.md) | Loading and cleaning tables, closure, FeOT, cations, log-ratios |
@@ -160,8 +170,8 @@ Template:    name_diagram([kind or scheme], fmt=None, ax=None)
 - `fmt`: a dictionary for the appearance. `opt`: a dictionary for the data processing.
   Pass only the keys that you change.
 - `ax`: the Matplotlib axes to draw on. If omitted, a new figure is created.
-- **They return the `Axes`**, with the figure in `ax.figure`. Only `harker` creates and
-  returns a `Figure`, and it has no `ax`.
+- **They return the `Axes`**, with the figure in `ax.figure`. Only `harker` and `stiff` create
+  and return a `Figure`, and they have no `ax`.
 - The plotting functions do not change `data`. `preproc` and `calculate_FeOT` do.
 
 Names that do not follow the pattern: `TAS` / `tas_diagram`, `K2O_SiO2` / `k2o_diagram`,
@@ -190,22 +200,28 @@ Do not normalize the table before: the functions do it. Ratios and ternaries do 
 | `TAS` adds; `shand` adds; `qz_ab_or` adds | `abbrev`; `is_line`; `minima` |
 | `AFM` (different) | `title groupby verts vertsize fmt_plt fmt_str show` |
 | `AFM` adds, only after 0.8.2 | `marker linestyle ms legend` |
+| `piper` | `title groupby marker linestyle ms legend vertsize grid facies show` |
+| `stiff` | `title label groupby scale ncols labelsize fmt_plt legend show` |
+| `cl_so4_hco3`; `cl_li_b`; `na_k_mg` add to the ternary keys | `verts labels`; `verts`; `verts labels temperatures` |
 | `harker` (as `scatter`, except `legend`) | adds `legend_loc legend_bbox_to_anchor legend_ncol` |
 | `spider`, `spiderplot` | `title groupby mode colors markers markersize fmt_plt label note show` |
 | `tridata`, `triangle_lineplot` | `fmt_plt fmt_str label show` |
 | `triangle`; `triangle_boundary` | `title verts vertsize fmt_plt show`; `fmt_plt label show` |
-| Templates (`*_diagram`) | `title show`, and `vertsize`, `abbrev`, `is_line`, `minima` as above |
+| Templates (`*_diagram`) | `title show`, and `vertsize`, `abbrev`, `is_line`, `minima`, `grid facies`, `verts labels temperatures` as above; `stiff_diagram`: `title scale labels labelsize show` |
 
 | `opt` key | Functions | Default |
 |---|---|---|
-| `dropna` | all high-level functions, except `spider` (`False`) | `True` |
+| `dropna` | all high-level functions, except `spider` (`False`) and `stiff` (without it) | `True` |
 | `closure` | see section 5 | - |
 | `scheme` | `TAS` (in `K2O_SiO2` and `R1R2`, `scheme` is an argument, not in `opt`) | `"lemaitre"` |
-| `factors`, `report` | `ternary` (`report` also in `scatter`, `harker`, `spider`) | `(1, 1, 1)`, `True` |
+| `factors`, `report` | `ternary` (`report` also in `scatter`, `harker`, `spider`, and those of waters) | `(1, 1, 1)`, `True` |
 | `iron`, `minor_as_zero` | normative diagrams | `None`, `False` |
 | `quartz_rich`; `granitic`; `basalt_range` | `barker`; `qz_ab_or`; `pearce_cann` | `False` |
 | `apatite`; `normalization`; `I&B71` | `shand`; `la_yb`; `AFM` | `False`; `"N74"`; `True` |
 | `drop_nonpositive drop_empty bridge_gaps max_gap calc_from_oxides as_reported` | `spider`, `spiderplot` | see spider.md |
+| `censored` | all those of waters: `<x` as `"half"` or `"missing"` | `"half"` |
+| `units tolerance drop_unbalanced` | `piper`, `stiff` | `"mg/L"`, `5`, `False` |
+| `trace_units` | `cl_li_b`: units of Li and B, `"mg/L"` or `"ug/L"` | `"mg/L"` |
 
 **Unknown keys are ignored without an error**. In 0.8.2 only `spider` warns, and only for `opt`; after
 0.8.2, all the diagrams and templates print `Warning: unknown fmt keys ignored`, also for `opt`.
@@ -228,7 +244,8 @@ fig.savefig("k2o.pdf", bbox_inches="tight")
 **Color and marker of each group.** The default colors depend on the number of groups, so
 choose them if several figures must agree. Each group is one line with the name of the group
 as label: change it after plotting. **Not for `spider` and `spiderplot`**, where each sample is a
-line: use their keys `colors` and `markers`. For the others that return an `Axes`:
+line: use their keys `colors` and `markers`; nor for `piper`, with three lines for each group: see
+[waters.md](references/waters.md). For the others that return an `Axes`:
 
 ```python
 def style_groups(ax, styles, **legend):
@@ -314,6 +331,8 @@ gcplt.triangle_boundary([(50, 0, 50), (20, 80, 0)], ax=ax,   # placeholder coord
 | `FeOT cannot be calculated` | A value of iron is a text such as `3,2`: correct it with the source ([details](references/data-and-utilities.md#calculate_feot-total-iron-as-feo)) |
 | Few or no numbers in a logarithmic axis; a group hides another | See [customization.md](references/customization.md) |
 | `scatter` or `harker` with an axis in the wrong order, or `has text, such as` | The column is text (`"1"`, `"<5"`), plotted as categories: use `preproc`. **0.8.2 does it without a message** |
+| `module 'geochem.plt' has no attribute 'piper'` | The diagrams of waters are from 0.9.0: update, or install from GitHub |
+| Waters `not plotted: missing values in HCO3`, or `zero in Mg` | Missing is not zero, and Mg = 0 is not a measurement: [waters.md](references/waters.md) |
 | `The norm needs 'FeO' and 'Fe2O3'` | Give `iron` (section 4) |
 | Too few points | Read the messages: missing values, or outside fixed axes |
 | Samples invisible in `TAS` | The axes of `"lemaitre"` are fixed (SiO2 40-78, alkalis 0-15): use `ax.set_xlim` |
@@ -335,10 +354,12 @@ gcplt.triangle_boundary([(50, 0, 50), (20, 80, 0)], ax=ax,   # placeholder coord
   basalts first: [diagrams-tectonic.md](references/diagrams-tectonic.md)), TAS is not for
   altered rocks, and `cox_plutonic` or `barker` are for plutonic rocks. The functions rarely
   check this; the references list the conditions.
+- **A geothermometer gives a number for almost any water.** Before you report a temperature, check the pH and the
+  maturity index, and say that it is an estimate. Do not write HCO3 = 0 or a detection limit without the user.
 - **The fields are a guide, not proof** of a tectonic setting. Many boundaries were
   digitized and are approximate: do not classify a sample next to a line. Use groups of
   samples, more than one diagram, and other geological evidence.
-- **The functions plot; they do not return field names**, except `yoder_tilley_norm`. Do
+- **The functions plot; they do not return field names**, except `yoder_tilley_norm` and `piper_facies`. Do
   not report the field of a sample unless you calculated it or saw it in the figure.
 - **Cite** the original diagram and geochem: [sources.md](references/sources.md).
 

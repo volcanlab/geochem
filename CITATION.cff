@@ -4,8 +4,11 @@ title: geochem
 type: software
 version: "0.8.2"
 date-released: "2026-12-26"
-doi: 10.5281/zenodo.25668593
+doi: 10.5281/zenodo.25673563
 identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25673563
+    description: "Version 0.8.2"
   - type: doi
     value: 10.5281/zenodo.25668593
     description: "All versions"

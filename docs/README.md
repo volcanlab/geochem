@@ -375,7 +375,10 @@ limit, and removes the spaces. Any other text, also numbers with commas such as 
 becomes missing, and `preproc` prints which ones. If such a text is in `FeO`, `Fe2O3` or
 `FeOT` and `FeOT` would have to be calculated without it, `preproc` raises a `ValueError`
 and does not change the table; `n.d.`, `-` and similar texts only mean that there is no
-value. The options below do not undo these changes.
+value. If only one of `FeO` and `Fe2O3` has a value, `FeOT` is calculated from it, and a
+warning counts these samples: it is correct only if that oxide is the total iron. With a
+negative or infinite oxide, such as the code -9999, `FeOT` is not calculated (NaN), and a
+warning says in which samples. The options below do not undo these changes.
 
 Each adjustment has its own key in `opt`:
 

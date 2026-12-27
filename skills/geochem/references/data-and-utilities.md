@@ -96,9 +96,17 @@ calculate_FeOT(data)
 - **If only one of `FeO` or `Fe2O3` has a value, the other counts as zero.** With only FeO (ferrous)
   measured, `FeOT` is too low. With only ferric Fe2O3, too. If the column `Fe2O3` is really total iron,
   `FeOT` is correct, but the norm needs `iron` ([normative.md](normative.md)).
+- `Warning: FeOT was calculated with one oxide in n samples` counts them, only if the table has both columns (not in 0.8.2).
+  The values do not change. **Check in the source if that oxide is the total iron**, and tell the user; a sum of the major
+  oxides near 100 supports it, but does not prove it.
+- `Warning: FeOT is missing (NaN) in n samples`: their `FeO` or `Fe2O3` is negative or infinite, often a code such as -9999.
+  Correct them with the source. If the oxide was not measured, leave it empty: then `FeOT` uses only the other one.
+- `Warning: FeOT is negative or infinite in n samples`: the `FeOT` of the table is wrong, and it is **not changed**. Correct it,
+  or leave it empty to calculate it.
+- **In 0.8.2 there are no such warnings**, and negative values enter in the sum (6 and -9999 give -8991): remove them before.
 - A text without a measurement in `FeOT` (`"n.d."`) becomes missing, and then `preproc` **replaces it with the
-  calculated value**. In `FeO` or `Fe2O3`, `FeOT` uses only the other oxide. `preproc` warns with the index of
-  these samples.
+  calculated value**. In `FeO` or `Fe2O3`, `FeOT` uses only the other oxide. `preproc` prints the index of the
+  samples with these texts.
 - **A text that can be a measurement stops `preproc`**: with `FeO` = 6 and `Fe2O3` = `"3,2"`, `FeOT` would be 6, too low.
   If `FeOT` has to be calculated in that sample, there is a ValueError (`FeOT cannot be calculated`) and the table does
   not change. Correct the text with the source, or write its `FeOT`. **Do not delete the text only to avoid the

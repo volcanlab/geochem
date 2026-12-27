@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 
 from .parameters import getnames_all
-from .utils import calculate_FeOT
+from .utils import _some, calculate_FeOT
 
 # A plain number. float() also accepts texts such as '1_000', 'inf' and 'nan'
 _UNSIGNED = r"(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"
@@ -64,14 +64,6 @@ def _check_repeated(names: List[Any]) -> None:
         raise ValueError(f"Repeated columns: {', '.join(map(repr, repeated))}, without "
                          "the spaces around the names. Keep only one column for each "
                          "component. The DataFrame was not modified")
-
-
-def _some(values: List[Any], limit: int) -> str:
-    """Return the first values between quotes, shortened, and how many remain."""
-    texts = [repr(value if not isinstance(value, str) or len(value) <= 30
-                  else value[:30] + "...") for value in values[:limit]]
-    more = f" and {len(values) - limit} more" if len(values) > limit else ""
-    return ", ".join(texts) + more
 
 
 def _is_absent(value: Any) -> bool:
@@ -202,9 +194,9 @@ def preproc_make_numeric_columns(df: pd.DataFrame) -> None:
 
     if lost_iron.any():
         labels = df.index[lost_iron].tolist()
-        print(f">  Warning: {len(labels)} samples have a text in FeO, Fe2O3 or FeOT. "
-              "If FeOT is calculated for them, it uses only the iron measured. "
-              f"Check the samples with index {_some(labels, 10)}")
+        print(f">  Warning: {len(labels)} samples have a text in FeO, Fe2O3 or FeOT, "
+              "which is missing now. Check the samples with index "
+              f"{_some(labels, 10)}")
     if processed:
         print(f">  Processed/verified numeric columns: {'; '.join(processed)}")
     else:
@@ -217,7 +209,8 @@ def preproc_calculate_feot(df: pd.DataFrame) -> None:
     Checks for FeO and Fe2O3 columns and calculates FeOT (Total Fe as FeO).
 
     Uses the `calculate_FeOT` utility function. If 'FeOT' column doesn't
-    exist, it will be created.
+    exist, it will be created. Warnings count the samples where only one of the two
+    oxides has a value, and those with negative or infinite values of iron.
     Modifies the DataFrame in place.
 
     Args:

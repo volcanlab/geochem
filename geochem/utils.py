@@ -120,7 +120,14 @@ def _report_closure(values: np.ndarray, names: Optional[List[Any]]) -> None:
 def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[None, Sequence[np.ndarray]]:
     """
     If FeOT doesn't exist, it calculates the values based on FeO and Fe2O3.
-    
+
+    FeOT = FeO + 0.8998 Fe2O3, only in the samples without FeOT, or with zero. A missing
+    oxide counts as zero: FeOT is correct if the other one is the total iron, and too low
+    if not. A warning counts these samples if data has both oxides.
+
+    FeOT is not calculated with a negative or infinite oxide: it is NaN, and a warning
+    says in which samples. A FeOT that is negative or infinite is reported, not changed.
+
     Args:
         data: A pandas DataFrame (modified in-place), OR
               A sequence (list or tuple) of exactly 3 numpy 1D arrays: [FeO, Fe2O3, FeOT].
@@ -141,16 +148,20 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
 
         #Create numpy arrays with FeO and Fe2O3
         if "FeO" in df.columns:
-            FeO = df["FeO"].to_numpy(dtype=float, copy=True, na_value=np.nan)
-            FeO[np.isnan(FeO)] = 0. #necessary for calculating FeOT
+            FeO = _to_float(df["FeO"])
         else:
             FeO = np.zeros(n_rows)
 
         if "Fe2O3" in df.columns:
-            Fe2O3 = df["Fe2O3"].to_numpy(dtype=float, copy=True, na_value=np.nan)
-            Fe2O3[np.isnan(Fe2O3)] = 0. #necessary for calculating FeOT
+            Fe2O3 = _to_float(df["Fe2O3"])
         else:
             Fe2O3 = np.zeros(n_rows)
+
+        FeOT = _to_float(df["FeOT"]) if "FeOT" in df.columns else np.full(n_rows, np.nan)
+        _discard_wrong_iron(FeO, Fe2O3, FeOT, df.index)
+        _report_one_oxide(FeO, Fe2O3, FeOT)
+        FeO[np.isnan(FeO)] = 0. #necessary for calculating FeOT
+        Fe2O3[np.isnan(Fe2O3)] = 0.
 
         #Calculate the FeOT
         FeOT_calc = 0.8998*Fe2O3 + FeO
@@ -158,7 +169,6 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
         if "FeOT" in df.columns:
             #I shouldn't modified FeOT, in a row, 
             #unless it's np.nan or 0, and FeO-Fe2O3 exist.
-            FeOT = df["FeOT"].to_numpy(dtype=float, copy=True, na_value=np.nan)
             for i,feot0 in enumerate(FeOT):
                 #Check if FeOT has a value
                 if np.isnan(feot0) or feot0==0:   
@@ -181,6 +191,8 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
         FeO = _to_float(FeO_orig)
         Fe2O3 = _to_float(Fe2O3_orig)
         FeOT = _to_float(FeOT_orig)
+        _discard_wrong_iron(FeO, Fe2O3, FeOT)
+        _report_one_oxide(FeO, Fe2O3, FeOT)
 
         FeO_clean = FeO.copy()
         FeO_clean[np.isnan(FeO_clean)] = 0.
@@ -199,6 +211,64 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
         return [FeO_orig, Fe2O3_orig, FeOT]
     else:
         raise TypeError("Input must be a pandas DataFrame or a sequence of 3 numpy arrays: [FeO, Fe2O3, FeOT]")
+
+
+def _some(values: List[Any], limit: int) -> str:
+    """Return the first values between quotes, shortened, and how many remain."""
+    texts = [repr(value if not isinstance(value, str) or len(value) <= 30
+                  else value[:30] + "...") for value in values[:limit]]
+    more = f" and {len(values) - limit} more" if len(values) > limit else ""
+    return ", ".join(texts) + more
+
+
+def _discard_wrong_iron(FeO: np.ndarray, Fe2O3: np.ndarray, FeOT: np.ndarray,
+                        index: Optional[pd.Index] = None) -> None:
+    """
+    Make NaN both oxides, in place, where one is negative or infinite, and report it.
+
+    It is only for the samples whose FeOT has to be calculated. The arrays must be copies
+    of the data. The samples whose FeOT is negative or infinite are only reported.
+
+    Args:
+        FeO, Fe2O3, FeOT: Arrays of floats, one value for each sample.
+        index: Labels of the samples for the messages, or None to give the positions.
+    """
+    where = "in positions" if index is None else "with index"
+    labels = np.arange(len(FeOT)) if index is None else index
+    wrong_FeOT = (FeOT < 0) | np.isinf(FeOT)
+    if wrong_FeOT.any():
+        print(f"Warning: FeOT is negative or infinite in {wrong_FeOT.sum()} samples out "
+              f"of {len(FeOT)}. It is not changed: correct it, or leave it empty. Check "
+              f"the samples {where} {_some(labels[wrong_FeOT].tolist(), 10)}.")
+    wrong = ((np.isnan(FeOT) | (FeOT == 0))
+             & ((FeO < 0) | np.isinf(FeO) | (Fe2O3 < 0) | np.isinf(Fe2O3)))
+    if wrong.any():
+        print(f"Warning: FeOT is missing (NaN) in {wrong.sum()} samples out of "
+              f"{len(FeOT)}, because their FeO or Fe2O3 is negative or infinite. Check "
+              f"the samples {where} {_some(labels[wrong].tolist(), 10)}.")
+        FeO[wrong] = np.nan
+        Fe2O3[wrong] = np.nan
+
+
+def _report_one_oxide(FeO: np.ndarray, Fe2O3: np.ndarray, FeOT: np.ndarray) -> None:
+    """
+    Print how many samples get FeOT from one oxide because the other one is missing.
+
+    A zero is a value, not a missing one. If data does not have the column of an oxide,
+    it must be given as zeros: there is nothing to report.
+    """
+    calculated = np.isnan(FeOT) | (FeOT == 0)
+    only_FeO = calculated & (FeO > 0) & np.isnan(Fe2O3)
+    only_Fe2O3 = calculated & (Fe2O3 > 0) & np.isnan(FeO)
+    count = only_FeO.sum() + only_Fe2O3.sum()
+    if count > 0:
+        detail = " and ".join(
+            f"only from {used} in {mask.sum()} (without {missing})"
+            for used, missing, mask in (("FeO", "Fe2O3", only_FeO),
+                                        ("Fe2O3", "FeO", only_Fe2O3)) if mask.any())
+        print(f"Warning: FeOT was calculated with one oxide in {count} samples out of "
+              f"{len(FeOT)}: {detail}. It is correct if that oxide is the total iron; "
+              "if not, FeOT is too low. Check the source.")
 
 
 def _check_amounts(name: str, values: Any) -> None:

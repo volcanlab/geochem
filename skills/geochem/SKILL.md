@@ -329,6 +329,8 @@ gcplt.triangle_boundary([(50, 0, 50), (20, 80, 0)], ax=ax,   # placeholder coord
 | `could not convert string to float`, `TypeError` in the plot | Text in the table: run `preproc` |
 | `preproc` warns that values become missing | Often commas, for decimals or for thousands: do not guess ([recipe](references/data-and-utilities.md#load-and-rename)) |
 | `Repeated columns` | Two columns with the same component, also if only the spaces differ: keep one |
+| `FeOT was calculated with one oxide` | `FeO` or `Fe2O3` is missing: check that the other one is the total iron ([details](references/data-and-utilities.md#calculate_feot-total-iron-as-feo)) |
+| `FeOT is missing (NaN) in`, `FeOT is negative or infinite` | A negative or infinite value of iron, such as -9999: correct it with the source ([details](references/data-and-utilities.md#calculate_feot-total-iron-as-feo)) |
 | `FeOT cannot be calculated` | A value of iron is a text such as `3,2`: correct it with the source ([details](references/data-and-utilities.md#calculate_feot-total-iron-as-feo)) |
 | Few or no numbers in a logarithmic axis; a group hides another | See [customization.md](references/customization.md) |
 | `scatter` or `harker` with an axis in the wrong order, or `has text, such as` | The column is text (`"1"`, `"<5"`), plotted as categories: use `preproc`. In 0.8.2 there is no message |

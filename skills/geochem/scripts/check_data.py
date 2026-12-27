@@ -221,8 +221,19 @@ def prepare(original: pd.DataFrame) -> Tuple[pd.DataFrame, List[str]]:
             messages.append(f"FeOT: WARNING, {int(replaced.sum())} of them take the place "
                             "of a text of the file. Check these samples")
         iron = df.reindex(columns=["FeO", "Fe2O3"])
-        only_one = calculated & ((iron > 0).sum(axis=1) == 1)
-        if only_one.any():
+        wrong = (iron < 0) | np.isinf(iron)
+        not_calculated = wrong.any(axis=1) & (pd.isna(given) | (given == 0))
+        if not_calculated.any():
+            messages.append(f"FeOT: WARNING, not calculated in {int(not_calculated.sum())} "
+                            "samples, because FeO or Fe2O3 is negative or infinite")
+        not_valid = (df["FeOT"] < 0) | np.isinf(df["FeOT"])
+        if not_valid.any():
+            messages.append(f"FeOT: WARNING, {int(not_valid.sum())} values are negative or "
+                            "infinite. They are not changed")
+        # The same rule as calculate_FeOT: both columns, one empty. A zero is a value
+        only_one = calculated & (((iron["FeO"] > 0) & iron["Fe2O3"].isna())
+                                 | ((iron["Fe2O3"] > 0) & iron["FeO"].isna()))
+        if only_one.any() and {"FeO", "Fe2O3"} <= set(df.columns):
             messages.append(f"FeOT: WARNING, {int(only_one.sum())} of them use only one "
                             "oxide. They are total iron only if the source reported all "
                             "the iron in that oxide")

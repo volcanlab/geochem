@@ -157,7 +157,7 @@ def _draw_lemaitre(ax: plt.Axes, abbrev: bool) -> None:
     # Set axis limits and text
     ax.set_xlim(40, 78)
     ax.set_ylim(0,15)
-    ax.set_xlabel('SiO$_2$ (%wt)')
+    ax.set_xlabel('SiO$_2$ (wt%)')
     ax.set_ylabel('Na$_2$O + K$_2$O (wt%)')
 
     # Add labels in each field

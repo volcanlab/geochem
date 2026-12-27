@@ -56,6 +56,13 @@ Data and documentation, only in the repository:
   column has `pd.NA` as its name.
 - The functions of `geochem.coda` raised a `TypeError` if a component had `pd.NA` as its name.
   One is accepted, and repeated ones raise a `ValueError`, as with `NaN` and `None`.
+- `calculate_FeOT` and `preproc_calculate_feot` raised a `TypeError` with pandas 1.x if a
+  column of objects had `pd.NA`.
+- `calculate_FeOT`, also through `preproc`, added negative and infinite values of `FeO` and
+  `Fe2O3`: with a column `FeOT`, 6 and -9999 (a code of a missing value) gave -8991 without a
+  message. `FeOT` is now NaN in these samples, and a warning says which ones. If `FeOT` itself
+  is negative or infinite, it is not changed, and another warning says it.
+- The horizontal axis of `TAS` said `%wt`; now `wt%`, as in the other diagrams.
 - `AFM` ignored `marker`, `linestyle`, `ms` and `legend`, and also `fmt_str` with a
   DataFrame without groups. It failed with groups if `fmt_plt` had a `color`: now each group
   keeps its own color, and a message says it.
@@ -97,6 +104,11 @@ Data and documentation, only in the repository:
     is not a positive number raise a `ValueError`. Text in a DataFrame raised a `TypeError`,
     and an array of numbers written as text was accepted;
   - the result is always `float64`, also with `Float64` columns of pandas.
+- `calculate_FeOT`, also through `preproc`, prints a warning if `FeO` or `Fe2O3` is missing
+  in some samples and `FeOT` is calculated only from the other one. It counts them, and does
+  not change the values: they are correct if that oxide is the total iron, and too low if
+  not. There is no warning if the table has only one of the two columns, or if the oxide
+  is zero.
 - All the diagrams, and their templates, print a warning if `fmt` or `opt` has a key that they
   do not know. The key is still ignored. `spider` and `spiderplot` only did it for `opt`; now
   also for `fmt`, and with `opt={"report": False}` too. `harker` prints it once, not in every

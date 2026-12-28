@@ -104,11 +104,11 @@ Warning: negative values in K2O (1), P2O5 (2) taken as missing (NaN). Check the 
   be coordinates.
 - `scatter` and `harker` do it only in the names of components (`SiO2`, `Zr`, `HCO3`). For a ratio such as `Rb/Sr`, calculate it
   after `preproc`.
-- A negative `LOI` can be real, but it is not a component. **After 0.9.1**, `gc.closure` leaves it out of the sum (NaN in the
+- A negative `LOI` can be real, but it is not a component. **Since 0.9.1.5**, `gc.closure` leaves it out of the sum (NaN in the
   result), with a warning, but a positive one is in the sum; `coda` always leaves out `LOI`
   ([details](#compositional-data-geochemcoda)). **In 0.9.1 and 0.9.0** a negative `LOI` raises a `ValueError` in both.
   In any version, it is safer to select only the components, without `LOI`.
-- **After 0.9.1:** `report=False` does not suppress the warning about negative or infinite concentrations.
+- **Since 0.9.1.5:** `report=False` does not suppress the warning about negative or infinite concentrations.
 - **In 0.9.0** there is not one rule: `preproc`, `scatter`, `harker` and `spider_norm` keep these values, `closure` and `coda` raise a
   ValueError, and the diagrams leave out the sample, also for a P2O5 of -0.01. Clean the table before:
 
@@ -248,7 +248,7 @@ coda.clr(c1)
 - **With geochem 0.8.1 or older, never use a DataFrame here**: the results are wrong without an error. Update it.
 - **Select only the components**: text, dates and booleans raise a ValueError, but a numeric column that is not a component
   (`Sum`, an age), or `FeOT` together with `FeO`, enters in the calculation without a warning.
-- **`LOI` after 0.9.1:** a column of a DataFrame, or a label of a Series, is always left out, whatever its value is (positive,
+- **`LOI` since 0.9.1.5:** a column of a DataFrame, or a label of a Series, is always left out, whatever its value is (positive,
   negative, zero or missing), with one warning per call. It is NaN in the result, and the others are calculated as if it did not
   exist; so do not use `dropna()` on the result without removing that column. As the denominator of `alr`, or as the only
   component, it raises a `ValueError`. **In 0.9.1 and older**, a positive `LOI` is one more component, without a warning, and a

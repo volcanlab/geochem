@@ -2,11 +2,11 @@
 name: geochem
 description: Plot and analyze whole-rock geochemical data (igneous petrology, volcanology) with the Python package geochem. Use when the user wants a geochemical diagram or calculation, or has a table with SiO2, MgO, La, Zr, and similar columns - TAS, AFM, K2O-SiO2, Harker and other variation diagrams, spider / multi-element / REE patterns normalized to chondrite, primitive mantle, N-MORB or OIB, ternary plots, tectonic discrimination of basalts and granites (Pearce, Wood, Meschede, Shervais, Mullen, Harris), Winchester-Floyd, Jensen, Miyashiro, Shand A/CNK, R1-R2, adakite Sr/Y and La/Yb, CMAS, QAPF-like and normative diagrams, CIPW norm, FeOT, closure to 100 wt%, or log-ratios (clr, alr). Also for water analyses - Piper, Stiff, Cl-SO4-HCO3, Cl-Li-B, Na-K-Mg, geothermometers, charge balance. Also use to customize, combine, or export these figures for publication, or when code imports geochem. Not for geochronology, isotope modeling, or mineral chemistry.
 license: MIT
-compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for and tested with geochem 0.9.1; the water diagrams need 0.9.0 or later.
+compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for and tested with geochem 0.9.1.5; the water diagrams need 0.9.0 or later.
 metadata:
   author: Jose Luis Palma
-  version: "1.4"
-  geochem-version: "0.9.1"
+  version: "1.5"
+  geochem-version: "0.9.1.5"
 ---
 
 # geochem
@@ -23,15 +23,14 @@ python -m pip install geochem            # add "geochem[excel]" to read .xlsx fi
 python -c "import geochem; print(geochem.__version__)"
 ```
 
-This skill describes version 0.9.1, with the unreleased changes marked below. If the
+This skill describes version 0.9.1.5. If the
 version is older, propose to update it (`python -m pip install --upgrade geochem`):
 
-- **After 0.9.1 (unreleased):** the warning about negative and infinite concentrations
-  taken as missing still appears once per call with `report=False`. Other messages
-  controlled by `report` stay quiet. In published 0.9.1, this option also hides the warning.
-  `coda` always leaves `LOI` out of the composition, with a warning; `gc.closure` only leaves out a negative one. In published
-  0.9.1 a positive `LOI` is in the calculation of both, and a negative one is a `ValueError`: leave `LOI` out of the table.
-
+- **0.9.1** hides the warning about negative and infinite concentrations with
+  `report=False`; 0.9.1.5 still prints it. In 0.9.1 `coda` and `gc.closure` use a positive
+  `LOI` in the calculation and raise a `ValueError` for a negative one: leave `LOI` out of
+  the table. Since 0.9.1.5, `coda` always leaves `LOI` out, and `gc.closure` only a negative
+  one, both with a warning.
 - **0.9.0** handles negative and infinite concentrations differently by function and does not support Na-K-Mg `isotherms`.
   In 0.9.1 these concentrations are missing values, with a warning, and Na-K-Mg supports optional `isotherms`.
   See [details](references/data-and-utilities.md#negative-and-infinite-values) and the Láscar and well examples in the repository notebooks.
@@ -356,7 +355,7 @@ gcplt.triangle_boundary([(50, 0, 50), (20, 80, 0)], ax=ax,   # placeholder coord
 | Titles or symbols missing after `AFM`, `triangle` or `tridata` | In 0.8.2 they add keys to your `fmt` and `opt`: pass a new dictionary, `fmt={**fmt}`, each time |
 | `Columns with text`; in 0.9.0, `data has negative values`, `data has infinite values` | `gc.closure`: correct or leave out these samples or columns. **In 0.8.2 there is no error, and the numbers are wrong** |
 | `'LOI' has negative values` | `gc.closure`, or `coda` up to 0.9.1 (an error up to 0.9.1, a warning later): select only the components, without `LOI` |
-| `'LOI' left out` | `coda` after 0.9.1: expected; `LOI` is NaN in the result, and the others are calculated without it |
+| `'LOI' left out` | `coda` since 0.9.1.5: expected; `LOI` is NaN in the result, and the others are calculated without it |
 | `AFM` ignores `marker`, `ms`, `legend` | geochem 0.8.2: update it, or use `"fmt_plt": {"marker": "s", "linestyle": "", "ms": 6}` (all three keys) |
 
 ## 11. Scientific rules

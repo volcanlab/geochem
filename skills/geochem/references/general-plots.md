@@ -34,7 +34,7 @@ scatter(data, x_col='X', y_col='Y', fmt=None, opt=None, ax=None)
 - **fmt:** `title` (`"y vs x"`), `groupby` (None), `marker` (`"o"`), `linestyle` (`""`), `ms` (6),
   `legend` (True), `grid` (True), `show` (True).
 - **opt:** `dropna` (True), `report` (True): print how many samples have missing values.
-  After 0.9.1, the negative/infinite warning still appears once with `report=False`
+  Since 0.9.1.5, the negative/infinite warning still appears once with `report=False`
   in `scatter`, `harker` and `ternary`.
 - It does not normalize. Ratios: calculate them in a new column.
 - The columns must be numeric: text such as `"<5"` is plotted as categories, not as numbers. Use

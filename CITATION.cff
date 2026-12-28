@@ -2,16 +2,9 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it using these metadata."
 title: geochem
 type: software
-version: "0.9.1"
+version: "0.9.1.5"
 date-released: "2026-12-28"
-doi: 10.5281/zenodo.25720286
-identifiers:
-  - type: doi
-    value: 10.5281/zenodo.25720286
-    description: "Version 0.9.1"
-  - type: doi
-    value: 10.5281/zenodo.25668593
-    description: "All versions"
+doi: 10.5281/zenodo.25668593
 authors:
   - given-names: Jose Luis
     family-names: Palma

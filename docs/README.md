@@ -433,10 +433,10 @@ without P2O5, and a sample without a valid K2O is not plotted in `TAS`.
 - `scatter` and `harker` use the names of the variables to decide. The three components of
   `ternary` and `tridata`, and the columns of `closure` and `geochem.coda`, cannot be
   negative whatever their names. A negative `LOI` can be real, but it is not a component of
-  the composition: after 0.9.1, `closure` leaves it out of the sum, with a warning, and
+  the composition: since 0.9.1.5, `closure` leaves it out of the sum, with a warning, and
   `coda` always leaves out `LOI`, also a positive one. In 0.9.1 a negative `LOI` raises a
   `ValueError` in both.
-- After 0.9.1, in the functions with a `report` option, this warning still appears, once
+- Since 0.9.1.5, in the functions with a `report` option, this warning still appears, once
   per call, with `report=False` (in the plots, `opt={"report": False}`); the other messages
   controlled by `report` remain hidden.
 
@@ -516,7 +516,7 @@ coda.alr(oxides, "SiO2")         # ln(x / SiO2), without the column SiO2
 Zeros raise a `ValueError` where a logarithm is needed; samples with missing values, also
 the negative ones, give NaN (in `alr`, only the log-ratios that use the missing value).
 
-After 0.9.1, `LOI` is always left out of the composition, whatever its value is, with a
+Since 0.9.1.5, `LOI` is always left out of the composition, whatever its value is, with a
 warning: its column is NaN in the result, and the others are calculated as if it did not
 exist. It cannot be the denominator of `alr`. In 0.9.1, a positive `LOI` is one more
 component, and a negative one raises a `ValueError`. Arrays do not have names: remove `LOI`

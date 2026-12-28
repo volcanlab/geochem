@@ -77,7 +77,7 @@ piper_facies(data, units='mg/L', censored='half')
 - **fmt:** `title`, `vertsize` (10), `grid` (True: lines every 20 %), `facies` (False: limits of Back, 1966), `groupby`,
   `marker`, `linestyle`, `ms`, `legend`, `show` (True).
 - **opt:** `units` (`"mg/L"`), `censored`, `tolerance` (5, None to skip it), `drop_unbalanced` (False: only warns), `dropna`,
-  `report`. After 0.9.1, `report=False` hides the sample report, not the warning about
+  `report`. Since 0.9.1.5, `report=False` hides the sample report, not the warning about
   negative or infinite concentrations. This also applies to the water ternaries.
 - `piper_facies` returns the names for each sample: `Cation type`, `Anion type` (triangles), `Cation facies`, `Anion facies`
   (diamond). `piper_coordinates` returns the percentages and `x_cation y_cation x_anion y_anion x_diamond y_diamond`,

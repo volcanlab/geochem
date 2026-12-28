@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.1.5
 
 **Behavior change: the functions of `geochem.coda` always leave out the loss on ignition
 (`LOI`). The results of tables with a positive `LOI` are different from those of 0.9.1.**

@@ -4,7 +4,14 @@ title: geochem
 type: software
 version: "0.9.1.6"
 date-released: "2026-12-28"
-doi: 10.5281/zenodo.25668593
+doi: 10.5281/zenodo.25724700
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25724700
+    description: "Version 0.9.1.6"
+  - type: doi
+    value: 10.5281/zenodo.25668593
+    description: "All versions"
 authors:
   - given-names: Jose Luis
     family-names: Palma

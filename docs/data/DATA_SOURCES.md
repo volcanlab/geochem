@@ -200,7 +200,49 @@ The two samples of Washburn Hot Springs have 316 and 679 mg/L of NH4. Their char
 error is about -72 % without NH4, and 2.1 and -0.7 % with it. It explains the imbalance, but
 it does not prove that the analyses are correct.
 
+## `lascar_water_example.csv`
+
+Fifteen spring analyses from the Láscar geothermal area, northern Chile, from
+[Wechsler Pizarro, C. (2024), Universidad de Concepción](https://repositorio.udec.cl/items/64160be8-e666-46ad-8f40-bdf7d49b739e).
+The thesis is public, with no reuse license declared; these data are not covered by MIT.
+
+`Sample` identifies each sample and `Location` is its valley (Hécar, Catarape, Talabre
+or Sóncor). `Temperature` (°C) is the field measurement from **Table 1**. The chemical
+concentrations, unitless `pH` and `EC` (µS/cm) are from **Appendix 1**, which labels the
+concentrations **ppm**. For mass-based ppm, 1 ppm = 1 mg/kg, approximately 1 mg/L in
+dilute water. When expressing more saline waters in mg/L, use the water density in
+kg/L rather than assuming 1 kg/L. The annex lists B = 0 for LA01–LA04; the thesis text
+identifies these values as below 0.06 mg/L, so the CSV records `<0.06` using the dilute-water
+approximation.
+
+## `new_zealand_wells_example.csv`
+
+Ten wells from Table 2 (p. 277) of [Ibrahim, A. (2017)](https://doi.org/10.4236/jwarp.2017.93018),
+*Journal of Water Resource and Protection*, 9, 271–288, under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Despite the file name, the table
+includes Assammaqieh (Lebanon) alongside nine New Zealand wells. `Sample` and `Rock`
+identify the well and geologic setting. The `Na`, `K`, `Ca` and `Mg` concentrations (mg/L)
+are transcribed as published; labels and layout were adapted for the CSV. The identifier
+`Rotokuaua` is retained as printed in Table 2. It probably refers to Rotokawa, but the
+identification was not verified.
+
+**Broadlands 11:** Ibrahim (2017, Table 2) and Giggenbach (1988, Table I, p. 2752)
+report the same numerical Na and K values (675 and 130), but report Mg of 69.5 mg/L
+and 0.011 mg/kg, respectively. Treating mg/L as approximately mg/kg for the comparison,
+these give T(K-Mg) of 107 and 291 °C and MI of 1.47 and 2.66, respectively. Giggenbach
+lists a measured well temperature of 260 °C. The CSV retains the Ibrahim result.
+
 ## References
+
+- Giggenbach, W. F. (1988). Geothermal solute equilibria. Derivation of Na-K-Mg-Ca
+  geoindicators. *Geochimica et Cosmochimica Acta*, 52, 2749–2765.
+  [doi:10.1016/0016-7037(88)90143-3](https://doi.org/10.1016/0016-7037%2888%2990143-3).
+- Ibrahim, A. (2017). Estimate of the aquifer temperature of Assammaqieh well in Akkar
+  by geothermometric equations. *Journal of Water Resource and Protection*, 9, 271–288.
+  [doi:10.4236/jwarp.2017.93018](https://doi.org/10.4236/jwarp.2017.93018).
+- Wechsler Pizarro, C. (2024). *Geoquímica de las aguas termales y aplicación de sensores
+  remotos para el análisis del área geotermal del volcán Láscar, región de Antofagasta,
+  Chile*. [Universidad de Concepción](https://repositorio.udec.cl/items/64160be8-e666-46ad-8f40-bdf7d49b739e).
 
 - Gard, M., Hasterok, D., and Halpin, J. A. (2019). Global whole-rock geochemical database
   compilation. *Earth System Science Data*, 11, 1553-1566. Data, version 1.1.0:

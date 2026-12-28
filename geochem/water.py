@@ -24,7 +24,7 @@ PIPER_GAP = 20
 _HEIGHT = np.sqrt(3) / 2
 
 _PERCENT = ("Ca", "Mg", "Na+K", "HCO3+CO3", "SO4", "Cl")
-# Geothermometers of Giggenbach (1988, abstract), with the components in mg/kg and T in
+# Geothermometers of Giggenbach (1988, eqs. 24 and 25, p. 2761), in mg/kg and T in
 # kelvins: log(K/Na) = 1.75 - 1390/T, and log(K**2/Mg) = 14.0 - 4410/T
 _K_NA = (1.75, 1390)
 _K_MG = (14.0, 4410)
@@ -563,7 +563,7 @@ def geothermometers(data: WaterData, censored: str = "half") -> pd.DataFrame:
     Calculate the K-Na and K-Mg temperatures of Giggenbach (1988).
 
     log(K/Na) = 1.75 - 1390/T and log(K**2/Mg) = 14.0 - 4410/T, with mg/kg and T in
-    kelvins. The equations were taken from the abstract of the article.
+    kelvins (Giggenbach, 1988, eqs. 24 and 25, p. 2761).
 
     If T(K-Mg) < T(K-Na), the water could have lost its equilibrium by mixing, or by
     adjusting K-Mg near the surface. If T(K-Mg) > T(K-Na), it is not immature: Mg can be
@@ -622,9 +622,8 @@ def maturity_index(data: WaterData, censored: str = "half") -> pd.Series:
     limit is somewhat arbitrary, and a rough guide. An MI well over 2.66 is not a better
     equilibrium: the two temperatures do not agree either.
 
-    The equation and the limit are attributed to Giggenbach (1988) by secondary sources
-    (Mitrofan et al., 2010, doi:10.5194/nhess-10-217-2010; Yang et al., 2021,
-    doi:10.3390/w13213111). They were not checked in the original article.
+    Equations (28) and (29) of Giggenbach (1988, pp. 2761–2763) give the index
+    and its boundary; the discussion on p. 2763 calls the boundary a rough guideline.
 
     Args:
         data: DataFrame with the columns 'Na', 'K' and 'Mg', in mg/L, or a sequence of

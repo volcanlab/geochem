@@ -27,7 +27,7 @@ This skill describes version 0.9.0. If the version is older, propose to update i
 
 - **0.8.2** does not have the functions of water analyses, and `closure` accepts wrong values without a message. The notes
   *In 0.8.2* of this skill say what is different; ignore them with 0.9.0. The other examples work with both.
-- **After 0.9.0** (in the repository, not yet in PyPI), negative and infinite concentrations are missing values, with a warning.
+- **After 0.9.0** (in the repository, not yet in PyPI), negative and infinite concentrations are missing values, with a warning. Na-K-Mg also supports optional `isotherms`; the Láscar and well examples are in the repository notebooks.
   The notes *In 0.9.0* say what is different: [details](references/data-and-utilities.md#negative-and-infinite-values).
 - **0.8.1 and 0.8.0**, also: `geochem.coda` gives **wrong results without an error** with a DataFrame, and `preproc` loses
   text without a message.
@@ -206,12 +206,12 @@ Do not normalize the table before: the functions do it. Ratios and ternaries do 
 | `AFM` (`marker linestyle ms legend` are ignored in 0.8.2) | `title groupby marker linestyle ms legend verts vertsize fmt_plt fmt_str show` |
 | `piper` | `title groupby marker linestyle ms legend vertsize grid facies show` |
 | `stiff` | `title label groupby scale ncols labelsize fmt_plt legend show` |
-| `cl_so4_hco3`; `cl_li_b`; `na_k_mg` add to the ternary keys | `verts labels`; `verts`; `verts labels temperatures` |
+| `cl_so4_hco3`; `cl_li_b`; `na_k_mg` add to the ternary keys | `verts labels`; `verts`; `verts labels temperatures isotherms` (isotherms after 0.9.0) |
 | `harker` (as `scatter`, except `legend`) | adds `legend_loc legend_bbox_to_anchor legend_ncol` |
 | `spider`, `spiderplot` | `title groupby mode colors markers markersize fmt_plt label note show` |
 | `tridata`, `triangle_lineplot` | `fmt_plt fmt_str label show` |
 | `triangle`; `triangle_boundary` | `title verts vertsize fmt_plt show`; `fmt_plt label show` |
-| Templates (`*_diagram`) | `title show`, and `vertsize`, `abbrev`, `is_line`, `minima`, `grid facies`, `verts labels temperatures` as above; `stiff_diagram`: `title scale labels labelsize show` |
+| Templates (`*_diagram`) | `title show`, and `vertsize`, `abbrev`, `is_line`, `minima`, `grid facies`, `verts labels temperatures` as above; `na_k_mg_diagram` also accepts `isotherms` after 0.9.0; `stiff_diagram`: `title scale labels labelsize show` |
 
 | `opt` key | Functions | Default |
 |---|---|---|

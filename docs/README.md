@@ -265,7 +265,7 @@ that of the vertices.
 | Stiff (Stiff, 1951; order of the ions of Hem, 1985) | `stiff`, `stiff_sample`, `stiff_diagram` | Na + K, Ca, Mg (left) and Cl, HCO3 + CO3, SO4 (right), in meq/L | The ions above | `stiff` returns a figure with a panel for each sample. `fmt['scale']`: `common` (default), `sample` (one scale for each panel) or a number. `fmt['label']` is the column with the names. `stiff_sample` draws one sample on an `ax`. | [Stiff](70%20Stiff%20diagram.ipynb) |
 | Cl-SO4-HCO3 (Giggenbach, 1991) | `cl_so4_hco3`, `cl_so4_hco3_diagram` | SO4, Cl, HCO3 (mass) | `Cl`, `SO4`, `HCO3`; `CO3` if it was measured | `fmt['labels']=False` removes the names of the types of water, which are only qualitative: there are no limits. `CO3` is added as the HCO3 with the same carbon. | [Cl-SO4-HCO3](72%20Cl-SO4-HCO3%20diagram.ipynb) |
 | Cl-Li-B (Giggenbach, 1991) | `cl_li_b`, `cl_li_b_diagram` | Li, Cl/100, B/4 (mass) | `Cl`, `Li`, `B` | `opt['trace_units']`: units of Li and B, `mg/L` (default) or `ug/L`. Without fields. | [Cl-Li-B](74%20Cl-Li-B%20diagram.ipynb) |
-| Na-K-Mg (Giggenbach, 1988) | `na_k_mg`, `na_k_mg_diagram` | K/100, Na/1000, square root of Mg (mg/kg) | `Na`, `K`, `Mg` | Calculated curves of full equilibrium and of maturity index 2.0. `fmt['temperatures']`: marks of the first one, in °C (`None` for no marks); `fmt['labels']`: names of the zones. | [Na-K-Mg](76%20Na-K-Mg%20diagram.ipynb) |
+| Na-K-Mg (Giggenbach, 1988) | `na_k_mg`, `na_k_mg_diagram` | K/100, Na/1000, square root of Mg (mg/kg) | `Na`, `K`, `Mg` | Calculated full-equilibrium and MI = 2.0 curves. `fmt['temperatures']`: marks in °C (`None` for no marks); `fmt['isotherms']`: both isotherm families at those temperatures (`False` by default); `fmt['labels']`: names of the zones. | [Na-K-Mg](76%20Na-K-Mg%20diagram.ipynb) |
 
 `piper` and `stiff` have the same `opt` for the data, and `opt['report']=False` hides the
 messages. The ternary diagrams have only `censored`, `dropna` and `report`. The functions of
@@ -296,8 +296,10 @@ the last table are in `geochem` and in `geochem.plt`, and have these options as 
   index: Mg = 0 is usually a value below the detection limit, and it would seem a water in
   equilibrium. Write `<limit` if you know it.
 - The Na-K-Mg diagram and the geothermometers are for waters with a pH near neutral, and this
-  is not checked. In brines, divide mg/L by the density (kg/L). The maturity index and its limit
-  come from secondary sources; of Giggenbach (1988), only the abstract was read.
+  is not checked. In brines, divide mg/L by the density (kg/L). The geothermometers follow
+  Giggenbach (1988, eqs. 24 and 25, p. 2761); MI follows eq. 28 (p. 2761), with MI = 2.0
+  as a rough guideline (p. 2763). Use `fmt={"isotherms": True}` to show both families of
+  isotherms (Fig. 9, p. 2758) at the temperatures marked on the full-equilibrium curve.
 
 | Function | Returns |
 |---|---|
@@ -542,6 +544,12 @@ and `greenstone_example.csv` tables come from Gard et al. (2019).
 under CC BY 4.0, and `yellowstone_water_example.csv`, a selection of the data release of
 McCleskey et al. (2022, [doi:10.5066/P92XKJU7](https://doi.org/10.5066/P92XKJU7)), under
 CC0 1.0. See [DATA_SOURCES.md](data/DATA_SOURCES.md#colca_water_examplecsv) for the changes.
+
+[`lascar_water_example.csv`](data/lascar_water_example.csv) contains 15 spring analyses from
+Wechsler Pizarro (2024; no reuse license declared). [`new_zealand_wells_example.csv`](data/new_zealand_wells_example.csv)
+contains 10 well analyses from Ibrahim (2017; CC BY 4.0), including nine wells in New Zealand
+and one in Lebanon. See [data provenance and the Broadlands 11 comparison](data/DATA_SOURCES.md#new_zealand_wells_examplecsv).
+
 Sources and licenses of the diagram boundaries and example data are listed in
 [data/THIRD_PARTY.md](data/THIRD_PARTY.md).
 The MIT License covers the code, not the example data.

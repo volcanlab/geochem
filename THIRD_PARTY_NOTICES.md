@@ -44,10 +44,22 @@ hydrochemical facies are the percentages of Back (1966,
 Survey.
 
 The curves of the Na–K–Mg diagram are calculated from the equations of Giggenbach (1988,
-[doi:10.1016/0016-7037(88)90143-3](https://doi.org/10.1016/0016-7037%2888%2990143-3)) and
-of Mitrofan et al. (2010,
-[doi:10.5194/nhess-10-217-2010](https://doi.org/10.5194/nhess-10-217-2010), CC BY 3.0).
-The Cl–SO4–HCO3 and Cl–Li–B diagrams have no boundaries.
+[doi:10.1016/0016-7037(88)90143-3](https://doi.org/10.1016/0016-7037%2888%2990143-3),
+Fig. 9, p. 2758; eqs. 24, 25 and 28, p. 2761; discussion of MI on p. 2763).
+The Cl–SO4–HCO3 and Cl–Li–B implementations draw no field boundaries.
+
+## Example water data (repository only)
+
+- `lascar_water_example.csv`: 15 spring analyses from
+  [Wechsler Pizarro, C. (2024), Universidad de Concepción](https://repositorio.udec.cl/items/64160be8-e666-46ad-8f40-bdf7d49b739e).
+  Concentrations are in ppm (Appendix 1); field `Temperature` (°C) is from Table 1.
+  Mass-based ppm ≈ mg/L in dilute waters; use density for more saline waters.
+  The thesis is public, with no reuse license declared. MIT does not cover these data.
+  B reported as zero in LA01–LA04 is recorded as `<0.06` (thesis text: 0.06 mg/L).
+- `new_zealand_wells_example.csv`: Na, K, Ca and Mg (mg/L) as published in Table 2 of
+  Ibrahim, A. (2017), *Journal of Water Resource and Protection*, 9, 271–288,
+  [doi:10.4236/jwarp.2017.93018](https://doi.org/10.4236/jwarp.2017.93018),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Labels and layout were adapted.
 
 See [Third-Party Sources](https://github.com/volcanlab/geochem/blob/main/docs/data/THIRD_PARTY.md)
 for the detailed provenance and separate example-data terms.

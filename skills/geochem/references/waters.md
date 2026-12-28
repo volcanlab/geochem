@@ -185,6 +185,8 @@ maturity_index(data, censored='half')
 - **Vertices:** K/100 (left), Na/1000 (top), square root of Mg (right). The function calculates them. **Arrays:** `[Na, K, Mg]`.
 - **Solid curve:** full equilibrium, 60-340 deg C. **Dashed:** maturity index MI = 2.0. Both are calculated from equations.
 - **fmt:** ternary keys, plus `verts`, `labels`, and `temperatures` (marks in deg C, from 60 to 340; None for no marks).
+  **After 0.9.0:** `isotherms=True` adds both families at those temperatures (off by default); this works with `na_k_mg_diagram` too.
+  Blue dots indicate K-Na; orange dash-dots, K-Mg. Set `temperatures=None` to omit marks and isotherms.
   **opt:** `censored`, `dropna`, `report`.
 - `geothermometers` returns `T(K-Na)` and `T(K-Mg)` in deg C (Giggenbach, 1988); `maturity_index`, a Series. About 2.66 is
   equilibrium; **under 2.0 the water is immature and T(K-Na) is not reliable**. The limit is a rough guide.
@@ -196,8 +198,9 @@ maturity_index(data, censored='half')
 - **Mg = 0**: usually below the detection limit. These samples are not plotted, and MI and T(K-Mg) are NaN, with a message.
   T(K-Na) remains. Write `"<0.1"` only if the source gives the limit: half of it decides the position.
 - In brines, divide mg/L by the density (it changes Mg^0.5, K-Mg and MI, not K-Na). Dilution also moves the points.
-- **Provenance**: the equations of T are from the abstract of Giggenbach (1988); MI and its limit, from secondary
-  sources (Mitrofan et al., 2010). Say it if the user publishes them.
+- **Provenance:** Giggenbach (1988), eqs. 24 and 25 for the geothermometers and eq. 28 for MI (p. 2761).
+  MI = 2.0 is a rough guideline (p. 2763); the two families of isotherms are shown in Fig. 9 (p. 2758).
+  The repository's Na-K-Mg tutorial demonstrates the Láscar Mg-corner zoom and the effect of Mg at Broadlands 11.
 - `na_k_mg_equilibrium(t)` returns points of the curve (left, top, right, in %), for `triangle_boundary`.
 
 ```python

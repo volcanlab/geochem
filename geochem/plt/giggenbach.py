@@ -356,20 +356,34 @@ def _maturity_curve(index: float) -> np.ndarray:
     return np.column_stack([np.full(len(y), 1 / 100), sodium / 1000, 1 / y])
 
 
+def _draw_isotherms(ax: plt.Axes, equilibrium: np.ndarray) -> None:
+    """Draw the two constant-ratio lines through each full equilibrium point."""
+    for k, na, mg in equilibrium:
+        # K/Na is fixed along lines from Mg; K/sqrt(Mg) along lines from Na.
+        triangle_boundary([(0, 0, 1), (k, na, 0)], ax=ax,
+                          fmt={"fmt_plt": {"color": "tab:blue", "linestyle": ":",
+                                           "linewidth": 0.8, "alpha": 0.65,
+                                           "zorder": 1}})
+        triangle_boundary([(0, 1, 0), (k, 0, mg)], ax=ax,
+                          fmt={"fmt_plt": {"color": "tab:orange", "linestyle": "-.",
+                                           "linewidth": 0.8, "alpha": 0.8,
+                                           "zorder": 1}})
+
+
 def na_k_mg_diagram(fmt: Optional[Dict[str, Any]] = None,
                     ax: Optional[plt.Axes] = None) -> plt.Axes:
     """
     Draw the triangle Na-K-Mg of Giggenbach (1988), without samples.
 
     The vertices are K/100 (left), Na/1000 (top) and the square root of Mg (right), with
-    mg/kg. Both curves are calculated, and not measured in a figure:
+    mg/kg. The curves and optional isotherms are calculated from Giggenbach (1988):
 
-    - solid: full equilibrium, where the K-Na and K-Mg temperatures are the same, from
-      60 to 340 deg C, with a mark at each temperature of fmt['temperatures']. The
-      equations are in the abstract of Giggenbach (1988);
-    - dashed: maturity index of 2.0, the usual limit between the immature waters and
-      those in partial equilibrium. The index and its limit come from secondary sources:
-      see maturity_index.
+    - solid: full equilibrium, where the K-Na and K-Mg temperatures are the same
+      (eqs. 24 and 25, p. 2761), from 60 to 340 deg C;
+    - dashed: maturity index of 2.0 (eq. 28, p. 2761), a rough guideline between
+      immature and partially equilibrated waters (p. 2763);
+    - optional: blue dotted K-Na and orange dash-dot K-Mg isotherms, as in Fig. 9
+      (p. 2758), crossing at their common temperature on the full equilibrium curve.
 
     Args:
         fmt: Overrides for these keys. It is not modified.
@@ -378,7 +392,8 @@ def na_k_mg_diagram(fmt: Optional[Dict[str, Any]] = None,
             'vertsize': font size of the names of the vertices (12). The other texts are
                 smaller.
             'temperatures': deg C of the marks on the curve of full equilibrium, from 60
-                to 340 (80, 100, ..., 340). None draws the curve without marks.
+                to 340 (80, 100, ..., 340). None draws no marks or isotherms.
+            'isotherms': draw both families at each of 'temperatures' (False).
             'labels': write the names of the zones and of the curves (True).
             'show': call plt.show() at the end (False).
         ax: Axes to draw on. A new figure is created if None.
@@ -391,7 +406,8 @@ def na_k_mg_diagram(fmt: Optional[Dict[str, Any]] = None,
     """
     fmt_default = {"title": "Na-K-Mg diagram (Giggenbach, 1988)",
                    "verts": _CATION_VERTS, "vertsize": 12,
-                   "temperatures": _TEMPERATURES, "labels": True, "show": False}
+                   "temperatures": _TEMPERATURES, "isotherms": False,
+                   "labels": True, "show": False}
     fmt = _options("fmt", fmt_default, fmt)
     size = fmt["vertsize"]
     low, high = _EQUILIBRIUM_RANGE
@@ -406,7 +422,10 @@ def na_k_mg_diagram(fmt: Optional[Dict[str, Any]] = None,
     triangle_boundary(_maturity_curve(_MI_LIMIT), ax=ax,
                       fmt={"fmt_plt": {"linestyle": "--"}})
     if len(marks):
-        x, y = convert_abc_to_xy(*na_k_mg_equilibrium(marks).to_numpy().T)
+        equilibrium = na_k_mg_equilibrium(marks).to_numpy()
+        if fmt["isotherms"]:
+            _draw_isotherms(ax, equilibrium)
+        x, y = convert_abc_to_xy(*equilibrium.T)
         ax.plot(x, y, marker="o", linestyle="", ms=3, color="black", zorder=1.8)
         for mark, x_mark, y_mark in zip(marks, x, y):
             # Under the curve, toward the middle of the base: over it, the numbers of
@@ -445,8 +464,8 @@ def na_k_mg(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
             usually a value below the detection limit, and Mg = 0 would put the sample
             on the side of the waters in equilibrium. Write '<limit' if you know it.
         fmt: Overrides for these keys. It is not modified.
-            'title', 'verts', 'vertsize', 'temperatures', 'labels': as in
-                na_k_mg_diagram.
+            'title', 'verts', 'vertsize', 'temperatures', 'labels', 'isotherms': as in
+                na_k_mg_diagram. Isotherms are off by default.
             'groupby': column used to color the samples by group (None).
             'marker', 'linestyle', 'ms': symbols of the samples ("o", "", 6).
             'legend': add a legend when using groupby (True).
@@ -466,7 +485,7 @@ def na_k_mg(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
         TypeError: If data is neither a DataFrame nor a sequence of three arrays.
         ValueError: As in cl_so4_hco3, or if a temperature is not valid.
     """
-    template = ("title", "verts", "vertsize", "temperatures", "labels")
+    template = ("title", "verts", "vertsize", "temperatures", "labels", "isotherms")
     fmt = _options("fmt", _FMT_DEFAULT, fmt, template)
     opt = _options("opt", _OPT_DEFAULT, opt)
     _check_groupby(data, fmt["groupby"], ("Na", "K", "Mg", "sqrt(Mg)"))

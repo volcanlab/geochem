@@ -62,10 +62,10 @@ The Piper and Stiff diagrams are drawn from their geometric definition (Piper, 1
 5 and table 2). The last two are reports of the U.S. Geological Survey. The code and the
 templates of other programs were not used.
 
-The ternary diagrams of thermal waters have the vertices described by Magaña (1999, p.
-172-174). The curves of `na_k_mg` are calculated from the equations of the abstract of
-Giggenbach (1988) and from the maturity index of Mitrofan et al. (2010, CC BY 3.0), with the
-limit of 2.0 cited there and by Yang et al. (2021, CC BY 4.0). `cl_so4_hco3` has the names of
+The Cl-SO4-HCO3 and Cl-Li-B vertices follow Magaña (1999, pp. 172–174).
+The equilibrium curve and optional isotherms of `na_k_mg` use Giggenbach (1988,
+Fig. 9, p. 2758; eqs. 24 and 25, p. 2761). The maturity curve uses eq. 28 (p. 2761);
+the MI = 2.0 boundary is a rough guide (p. 2763). `cl_so4_hco3` has the names of
 the types of water seen in those figures and in Powell and Cumming (2010), in places chosen for
 `geochem`; no limit was measured on a figure. The spreadsheets of Powell and Cumming (GPL-3)
 were not used.
@@ -84,6 +84,8 @@ J. Cortés.
 | `granite_example.csv`, `granite_hf_example.csv`, `greenstone_example.csv` | Selections from Gard et al. (2019), v1.1.0; columns renamed | See Gard's [CC BY 4.0 deposit](https://doi.org/10.5281/zenodo.3359791) |
 | `colca_water_example.csv` | Table 2 of Tyc et al. (2022), transcribed; two typographical errors corrected, columns renamed and one column added. See [DATA_SOURCES.md](DATA_SOURCES.md#colca_water_examplecsv) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `yellowstone_water_example.csv` | 121 samples selected from McCleskey et al. (2022), ver. 2.0, U.S. Geological Survey; columns renamed. See [DATA_SOURCES.md](DATA_SOURCES.md#yellowstone_water_examplecsv) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| `lascar_water_example.csv` | [Wechsler Pizarro, C. (2024), Universidad de Concepción](https://repositorio.udec.cl/items/64160be8-e666-46ad-8f40-bdf7d49b739e), Appendix 1 for chemistry (ppm ≈ mg/L in dilute water; use density in more saline water), Table 1 for field temperature (°C); four B non-detects recorded as `<0.06`. See [DATA_SOURCES.md](DATA_SOURCES.md#lascar_water_examplecsv) | Public thesis; no reuse license declared. Not covered by MIT |
+| `new_zealand_wells_example.csv` | Ibrahim, A. (2017), *J. Water Resour. Prot.*, 9, 271–288, [doi:10.4236/jwarp.2017.93018](https://doi.org/10.4236/jwarp.2017.93018), Table 2 (Na, K, Ca and Mg in mg/L as published). See [DATA_SOURCES.md](DATA_SOURCES.md#new_zealand_wells_examplecsv) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | `data_example.csv`, `datos_ejemplo.xlsx` | Analyses of five published studies of Andean volcanoes, transcribed in one table. See [DATA_SOURCES.md](DATA_SOURCES.md) | No open license was found for the original tables. The values are cited as published measurements |
 
 For the GEOROC-derived rows, cite [GEOROC (Geochemistry of Rocks of the Oceans and Continents)](https://georoc.eu/georoc/cite.asp)
@@ -114,7 +116,7 @@ has samples of Sappin et al. (2018).
   doi:10.5281/zenodo.3359791
 - Giggenbach, W. F. (1988). Geothermal solute equilibria. Derivation of Na-K-Mg-Ca
   geoindicators. *Geochimica et Cosmochimica Acta*, 52(12), 2749-2765.
-  doi:10.1016/0016-7037(88)90143-3 (only the abstract was read)
+  doi:10.1016/0016-7037(88)90143-3
 - Hem, J. D. (1985). Study and interpretation of the chemical characteristics of natural
   water, 3rd ed. *U.S. Geological Survey Water-Supply Paper* 2254. doi:10.3133/wsp2254
 - Jing, J., Liu, Q., Han, Y., Yao, J., Zhang, D., Sun, C., Zheng, J., and Zhao, G. (2026).

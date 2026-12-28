@@ -6,6 +6,16 @@
 warning.** Before, each function had its own rule. Tables without negative or infinite
 values give the same results.
 
+### Added
+
+- Láscar spring examples in all three thermal-water ternary tutorials, including a
+  magnified Mg corner and calculated maturity indices in the Na-K-Mg tutorial.
+- An example comparing published Mg values for Broadlands 11 (Ibrahim, 2017;
+  Giggenbach, 1988), with the source data and units documented.
+- `fmt={"isotherms": True}` optionally draws K-Na and K-Mg isotherms in `na_k_mg`
+  and `na_k_mg_diagram`. The default figure is unchanged. The equations and maturity
+  guideline are now cited directly to Giggenbach (1988).
+
 ### Changed
 
 - A concentration (oxide, element, volatile or ion) cannot be negative or infinite. These

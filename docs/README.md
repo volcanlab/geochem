@@ -466,6 +466,8 @@ gc.TAS(df)
 gc.AFM(df)
 gc.spider(df, elements=gc.getnames_trace())
 gc.harker(df)
+gc.harker(df, x_col="MgO")   # MgO on the common x-axis
+gc.harker(df, x_col="Mg#")   # after 0.9.1.5: Mg# from MgO and FeOT, all iron as Fe2+
 ```
 
 Low-level functions expose the pieces needed for custom work:

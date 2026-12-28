@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `harker(data, x_col="Mg#")` (or `"#Mg"`) calculates Mg# from `MgO` and `FeOT` when the
+  table does not have it: 100 MgO / (MgO + FeO) in moles, with all the iron as Fe2+ by
+  default (`opt={"fe2_fraction": 1.0}`). The table is not modified.
+
 ## 0.9.1.5
 
 **Behavior change: the functions of `geochem.coda` always leave out the loss on ignition

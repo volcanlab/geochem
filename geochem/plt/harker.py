@@ -7,7 +7,43 @@ from typing import Union, List, Optional, Any, Dict, Sequence
 from ._common import (_clean_arrays, _clean_components, _options,
                       _warn_text)
 from .scatter import _draw_scatter
-from ..parameters import getnames_major
+from ..parameters import getnames_major, getvalues_molwt
+
+def _add_mg_number(data: pd.DataFrame, fe2_fraction: float,
+                   report: bool) -> pd.DataFrame:
+    """
+    Return a copy of data with the column 'Mg#', 100 MgO / (MgO + FeO) in moles.
+
+    FeO is fe2_fraction times FeOT. Mg# is NaN where MgO or FeOT is missing, or where
+    FeOT is zero, since the iron was then not measured.
+    """
+    if np.ndim(fe2_fraction) != 0 or not 0 < fe2_fraction <= 1:
+        raise ValueError(f"opt['fe2_fraction'] must be above 0 and at most 1, "
+                         f"not {fe2_fraction!r}")
+    missing = [col for col in ('MgO', 'FeOT') if col not in data.columns]
+    if missing:
+        raise ValueError(f"Mg# needs MgO and FeOT; missing: {', '.join(missing)}. "
+                         "Use preproc or calculate_FeOT before, or give a column 'Mg#'")
+    # Numbers written as text are converted first, so their negatives are also discarded
+    values = {}
+    for col in ('MgO', 'FeOT'):
+        try:
+            values[col] = pd.to_numeric(
+                data[col].astype(object).where(data[col].notna(), np.nan)).astype(float)
+        except (ValueError, TypeError):
+            raise ValueError(f"'{col}' has values that are not numbers: use preproc "
+                             "before calculating Mg#") from None
+    data = _clean_components(data.assign(**values), ['MgO', 'FeOT'])
+    molwt = getvalues_molwt()
+    mg = data['MgO'] / molwt['MgO']
+    iron = data['FeOT']
+    fe2 = fe2_fraction * iron.where(iron > 0) / molwt['FeO']
+    if report:
+        print(f"Mg# calculated as 100 MgO / (MgO + FeO) in moles, with "
+              f"{100 * fe2_fraction:g}% of FeOT as FeO (opt['fe2_fraction']). "
+              "The table is not modified.")
+    return data.assign(**{'Mg#': 100 * mg / (mg + fe2)})
+
 
 def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2', y_cols: Optional[List[str]] = None, fmt: Optional[Dict[str, Any]] = None, opt: Optional[Dict[str, Any]] = None) -> plt.Figure:
     """
@@ -15,14 +51,19 @@ def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2',
     
     Args:
         data: pd.DataFrame or a sequence of numpy arrays [x_array, y_array_1, y_array_2, ...].
-        x_col: The column name for the x-axis (default 'SiO2').
+        x_col: The column name for the x-axis (default 'SiO2'), for example 'MgO' or
+            'Mg#' (also written '#Mg'). If a DataFrame does not have the column 'Mg#',
+            it is calculated from MgO and FeOT as 100 MgO / (MgO + FeO) in moles; a
+            column 'Mg#' of the table is used as it is.
         y_cols: List of column names for the y-axes. If None, defaults to major oxides.
         fmt: Formatting options (see scatter function). When using `groupby`,
             the Harker figure shows a single shared legend. Optional
             figure-level legend keys are:
             `legend_loc`, `legend_bbox_to_anchor`, and `legend_ncol`.
             `legend` has no effect.
-        opt: Options dictionary (see scatter function).
+        opt: Options dictionary (see scatter function), and 'fe2_fraction' (default
+            1): fraction of FeOT taken as FeO to calculate Mg#. With 1, all the iron
+            is Fe2+, which gives the lowest Mg#.
 
     Unknown keys of fmt and opt, columns with numbers written as text, and the negative
     or infinite values of components, which are taken as missing, are reported as in
@@ -36,10 +77,18 @@ def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2',
                    'legend_bbox_to_anchor': (0.5, 0.0), 'legend_ncol': None,
                    'groupby': None, 'marker': 'o', 'linestyle': '', 'ms': 6,
                    'legend': True, 'grid': True, 'show': True}
-    opt_default = {'dropna': True, 'report': True}
+    opt_default = {'dropna': True, 'report': True, 'fe2_fraction': 1.0}
     fmt = _options("fmt", fmt_default, fmt)
     opt = _options("opt", opt_default, opt)
     
+    if x_col == '#Mg':
+        x_col = 'Mg#'
+        if isinstance(data, pd.DataFrame) and '#Mg' in data.columns:
+            x_col = '#Mg'  # the column of the table
+    if (x_col == 'Mg#' and isinstance(data, pd.DataFrame)
+            and x_col not in data.columns):
+        data = _add_mg_number(data, opt['fe2_fraction'], opt['report'])
+
     if y_cols is None:
         if isinstance(data, pd.DataFrame):
             all_majors = getnames_major()

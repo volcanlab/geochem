@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Any, Dict, Optional, Sequence, Union
 
-from ._common import _arrays_to_frame, _check_unique, _finite, _options
+from ._common import _arrays_to_frame, _check_unique, _read_amounts, _options
 from .trivar import ternary, triangle, triangle_boundary
 
 # Closed percentages (K2O, TiO2, P2O5), left/top/right. Pearce et al. (1975),
@@ -63,9 +63,10 @@ def tkp(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     Args:
         data: DataFrame with numeric columns 'K2O', 'TiO2', 'P2O5' in wt%, or a
             sequence of three 1D arrays in that order. Each triplet is normalized
-            to its sum without additional scaling. Triplets with a non-finite or
-            negative component, or all zeros, are not drawn. Individual zeros
-            are valid ternary coordinates. The input is not modified.
+            to its sum without additional scaling. Negative and infinite values
+            are taken as missing, with a warning. Triplets with a missing value, or
+            all zeros, are not drawn. Individual zeros are valid ternary
+            coordinates. The input is not modified.
         fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
             'ms', 'legend' and 'show' (True). It is not modified.
         opt: Overrides for 'dropna' (True). If False, unplottable samples are
@@ -95,22 +96,20 @@ def tkp(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, oxides + [groupby])
-        values = _finite(data[oxides]).reset_index(drop=True)
+        values = _read_amounts(data[oxides]).reset_index(drop=True)
     elif isinstance(data, (tuple, list)) and len(data) == 3:
         values = _arrays_to_frame(oxides, data)
     else:
         raise TypeError(f"data must be a DataFrame or a sequence [{', '.join(oxides)}]")
 
     incomplete = values.isna().any(axis=1)
-    negative = ~incomplete & values.lt(0).any(axis=1)
     all_zero = values.eq(0).all(axis=1)
-    unusable = incomplete | negative | all_zero
+    unusable = incomplete | all_zero
     # Keep rows until ternary assigns colors over all groups.
     plot_data = values.mask(unusable)
     if unusable.any():
         action = "removed" if opt["dropna"] else "kept as NaN gaps"
-        reasons = [(incomplete.sum(), "missing or non-finite values"),
-                   (negative.sum(), "negative values"), (all_zero.sum(), "only zeros")]
+        reasons = [(incomplete.sum(), "missing values"), (all_zero.sum(), "only zeros")]
         counts = ", ".join(f"{count} with {reason}" for count, reason in reasons if count)
         print(f"{unusable.sum()} samples out of {len(values)} {action}: {counts}.")
     if isinstance(data, pd.DataFrame) and groupby is not None and (

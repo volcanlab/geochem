@@ -8,7 +8,7 @@ import pandas as pd
 
 from .parameters import getvalues_ions
 from .preproc import _BELOW_LIMIT, _is_absent, _parse_geochem_value
-from .utils import _check_amounts, _to_float
+from .utils import _check_amounts, _discard_impossible, _to_float
 
 CATIONS = ("Ca", "Mg", "Na", "K")
 ANIONS = ("Cl", "SO4", "HCO3")
@@ -127,6 +127,19 @@ def _read_column(name: str, column: Any) -> Tuple[np.ndarray, np.ndarray, List[s
     return values, below, unread
 
 
+def _clean_water(values: Dict[str, np.ndarray], data: WaterData,
+                 report: bool = True) -> pd.DataFrame:
+    """
+    Return the values as a table with a RangeIndex, and the impossible ones as missing.
+
+    The warning about the negative and infinite values has the labels of data.
+    """
+    frame = isinstance(data, pd.DataFrame)
+    table = pd.DataFrame(values, index=data.index if frame else None)
+    table = _discard_impossible(table, positions=not frame, report=report)
+    return table.reset_index(drop=True)
+
+
 def _read_water(data: WaterData, required: Sequence[str], optional: Sequence[str] = (),
                 censored: str = "half", action: str = "calculated",
                 report: bool = True) -> pd.DataFrame:
@@ -148,36 +161,34 @@ def _read_water(data: WaterData, required: Sequence[str], optional: Sequence[str
 
     Returns:
         New DataFrame of floats with every row of data, in the same order, and a
-        RangeIndex. It has the columns of required and those of optional that exist. A
-        sample is all NaN if a required component is missing, or if any component is
-        negative, infinite or an unreadable text: it is never taken as zero.
+        RangeIndex. It has the columns of required and those of optional that exist.
+        Negative and infinite values are missing. A sample is all NaN if a required
+        component is missing, or if any component is an unreadable text: it is never
+        taken as zero.
     """
     _check_choice("censored", censored, _CENSORED)
     columns = _water_columns(data, required, optional)
     count = len(next(iter(columns.values())))
     values = {}
     limits = {}
-    problems = {"missing values": {}, "negative values": {}, "infinite values": {},
-                "text that is not a number": {}}
+    problems = {"missing values": {}, "text that is not a number": {}}
+    texts = {}
     examples = []
-    invalid = np.zeros(count, dtype=bool)
     for name, column in columns.items():
-        numbers, below, unread = _read_column(name, column)
+        values[name], limits[name], unread = _read_column(name, column)
         if censored == "missing":
-            numbers[below] = np.nan
-        limits[name] = below
-        is_text = np.array([text is not None for text in unread], dtype=bool)
+            values[name][limits[name]] = np.nan
+        texts[name] = np.array([text is not None for text in unread], dtype=bool)
         examples += [text for text in unread if text is not None]
-        found = {"negative values": numbers < 0, "infinite values": np.isinf(numbers),
-                 "text that is not a number": is_text}
-        found["infinite values"] &= numbers > 0
+    result = _clean_water(values, data, report)
+    invalid = np.zeros(count, dtype=bool)
+    for name, is_text in texts.items():
+        found = {"text that is not a number": is_text}
         if name in required:
-            found["missing values"] = np.isnan(numbers) & ~is_text
+            found["missing values"] = result[name].isna().to_numpy() & ~is_text
         for problem, mask in found.items():
             problems[problem][name] = int(mask.sum())
             invalid |= mask
-        values[name] = numbers
-    result = pd.DataFrame(values, index=pd.RangeIndex(count))
     if report:
         used = {name: int((mask & (~invalid | (censored == "missing"))).sum())
                 for name, mask in limits.items()}
@@ -227,8 +238,8 @@ def water_meq(data: WaterData, ions: Optional[Sequence[str]] = None,
         censored: 'half' takes the text '<x' as x/2, as preproc; 'missing', as missing.
 
     Returns:
-        New DataFrame with the ions in meq/L, and the index of data. Negative or
-        infinite values, and text that is not a number, are NaN, and a message counts
+        New DataFrame with the ions in meq/L, and the index of data. Negative and
+        infinite values, and text that is not a number, are NaN, and messages count
         them.
 
     Raises:
@@ -259,18 +270,18 @@ def water_meq(data: WaterData, ions: Optional[Sequence[str]] = None,
         numbers, limit, unread = _read_column(name, column)
         if censored == "missing":
             numbers[limit] = np.nan
-        wrong = np.isinf(numbers) | (numbers < 0)
-        lost[name] = int(wrong.sum()) + sum(text is not None for text in unread)
+        lost[name] = sum(text is not None for text in unread)
         below[name] = int(limit.sum())
-        values[name] = np.where(wrong, np.nan, numbers)
+        values[name] = numbers
+    table = _clean_water(values, data)
     if any(below.values()):
         what = "half of the limit" if censored == "half" else "missing"
         print(f"Values below the detection limit ('<x') taken as {what}: "
               f"{_count_text(below)}.")
     if any(lost.values()):
-        print("Negative or infinite values, or text that is not a number, taken as "
-              f"missing: {_count_text(lost)}.")
-    result = _to_meq(pd.DataFrame(values), "mg/L")
+        print("Text that is not a number, taken as missing: "
+              f"{_count_text(lost)}.")
+    result = _to_meq(table, "mg/L")
     return result.set_axis(data.index, axis=0) if frame else result
 
 
@@ -337,8 +348,9 @@ def ion_balance(data: WaterData, units: str = "mg/L", extra: Sequence[str] = (),
 
     Returns:
         New DataFrame, with the index of data, and the columns 'Cations' and 'Anions'
-        (meq/L) and 'CBE' (%). Samples without one of the seven ions, or with a negative
-        or infinite value, or an unreadable text, are NaN, and a message counts them.
+        (meq/L) and 'CBE' (%). Negative and infinite values are taken as missing, with
+        a warning. Samples without one of the seven ions, or with an unreadable text,
+        are NaN, and a message counts them.
 
     Raises:
         TypeError: If data is neither a DataFrame nor a sequence of seven or eight
@@ -570,9 +582,9 @@ def geothermometers(data: WaterData, censored: str = "half") -> pd.DataFrame:
 
     Returns:
         New DataFrame, with the index of data, and the columns 'T(K-Na)' and 'T(K-Mg)'
-        in deg C. T(K-Mg) is NaN where Mg is missing or zero, and both are NaN without
-        Na or K, or if any of the three is negative, infinite or an unreadable text.
-        Messages count these samples.
+        in deg C. Negative and infinite values are taken as missing. T(K-Mg) is NaN
+        where Mg is missing or zero, and both are NaN without Na or K, or if any of the
+        three is an unreadable text. Messages count these samples.
 
     Raises:
         TypeError: If data is neither a DataFrame nor a sequence of two or three arrays.
@@ -622,8 +634,8 @@ def maturity_index(data: WaterData, censored: str = "half") -> pd.Series:
 
     Returns:
         New Series named 'MI', with the index of data. It is NaN where one of the three
-        is missing, zero, negative, infinite or an unreadable text, and messages count
-        these samples.
+        is missing, zero or an unreadable text, and messages count these samples.
+        Negative and infinite values are taken as missing.
 
     Raises:
         TypeError: If data is neither a DataFrame nor a sequence of three arrays.

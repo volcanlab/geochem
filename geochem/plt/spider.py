@@ -15,9 +15,9 @@ from matplotlib.layout_engine import LayoutEngine, PlaceHolderLayoutEngine
 from matplotlib.lines import Line2D
 from typing import Union, List, Optional, Any, Dict, Sequence, Tuple
 
-from ._common import _TI_PPM, _check_unique, _finite, _group_colors, _options
+from ._common import _TI_PPM, _check_unique, _group_colors, _options
 from ..parameters import getvalues_SM89
-from ..utils import _to_float
+from ..utils import _discard_impossible, _impossible, _to_float
 
 # Element (ppm) in 1 wt% of its oxide. K and P: 10000 * (mass of the element in the
 # oxide) / (molecular weight of the oxide), with the weights of getvalues_molwt
@@ -74,11 +74,11 @@ def _spider_options(opt: Optional[Dict[str, Any]]) -> Tuple[Dict[str, Any], List
             messages.append("Option ignored because of 'bridge_gaps': False: max_gap.")
         return opt, messages
     messages.append("Data plotted as reported, without the adjustments of this "
-                    "function: zeros and negative values are kept, nothing is "
-                    "calculated or joined across gaps, and no element is left out for "
-                    "being empty. Only infinite values are taken as missing. Changes "
-                    "made before are part of the data, for example those of "
-                    "preproc(), which replaces '<x' with x/2.")
+                    "function: zeros are kept, nothing is calculated or joined across "
+                    "gaps, and no element is left out for being empty. Only negative "
+                    "and infinite values are taken as missing. Changes made before are "
+                    "part of the data, for example those of preproc(), which replaces "
+                    "'<x' with x/2.")
     ignored = [name for name in _ADJUSTMENTS if user.get(name)]
     if max_gap is not None:
         ignored.append("max_gap")
@@ -159,7 +159,7 @@ def _as_table(data: Union[pd.DataFrame, np.ndarray],
 
 
 def _concentrations(data: pd.DataFrame, elements: Sequence[str],
-                    opt: Dict[str, Any]
+                    opt: Dict[str, Any], positions: bool
                     ) -> Tuple[pd.DataFrame, pd.DataFrame, List[str]]:
     """
     Read the elements and apply the adjustments that act on single values.
@@ -168,6 +168,7 @@ def _concentrations(data: pd.DataFrame, elements: Sequence[str],
         data: DataFrame from _as_table. It is not modified.
         elements: Elements to plot, in order.
         opt: Complete options, from _spider_options.
+        positions: The samples do not have labels, because they come from an array.
 
     Returns:
         The values (float, NaN where missing), a boolean table of the same shape that
@@ -189,29 +190,31 @@ def _concentrations(data: pd.DataFrame, elements: Sequence[str],
     if spaced:
         messages.append(spaced)
 
-    infinite = np.isinf(raw)
-    if infinite.any(axis=None):
-        messages.append(f"Infinite values taken as missing: {_counts(infinite)}. No "
-                        "option turns this off.")
-    values = raw.mask(infinite)
+    # An oxide can be plotted and also used to estimate an element. Check it once.
+    oxide_names = list(sources.values()) if opt["calc_from_oxides"] else []
+    extra_oxides = [name for name in oxide_names if name not in present]
+    _check_unique(data, extra_oxides)
+    table = pd.concat([raw, _numeric(data, extra_oxides)], axis=1) if extra_oxides else raw
+    table, text = _impossible(table, positions=positions)
+    if text:
+        messages.append(f"{text} No option turns this off.")
+    values, oxides = table[present], table[oxide_names]
 
-    not_positive = values <= 0
-    if not_positive.any(axis=None):
+    zero = values == 0
+    if zero.any(axis=None):
         if opt["drop_nonpositive"]:
-            values = values.mask(not_positive)
+            values = values.mask(zero)
             messages.append(
-                "Zero or negative values taken as missing, because a logarithmic axis "
-                f"cannot show them: {_counts(not_positive)}. "
-                f"{_off('drop_nonpositive')}")
+                "Zeros taken as missing, because a logarithmic axis cannot show them: "
+                f"{_counts(zero)}. {_off('drop_nonpositive')}")
         else:
             messages.append(
-                f"Zero or negative values kept: {_counts(not_positive)}. A logarithmic "
-                "axis cannot show them, so their lines go down to the edge of the "
-                "plot.")
+                f"Zeros kept: {_counts(zero)}. A logarithmic axis cannot show them, so "
+                "their lines go down to the edge of the plot.")
 
     calculated = pd.DataFrame(False, index=values.index, columns=values.columns)
     if opt["calc_from_oxides"]:
-        values, calculated, done = _calculate_from_oxides(data, elements, sources,
+        values, calculated, done = _calculate_from_oxides(oxides, elements, sources,
                                                           values)
         messages.extend(done)
         # Values that are in the data, but were not valid
@@ -233,14 +236,14 @@ def _concentrations(data: pd.DataFrame, elements: Sequence[str],
     return values, calculated, messages
 
 
-def _calculate_from_oxides(data: pd.DataFrame, elements: Sequence[str],
+def _calculate_from_oxides(oxides: pd.DataFrame, elements: Sequence[str],
                            sources: Dict[str, str], values: pd.DataFrame
                            ) -> Tuple[pd.DataFrame, pd.DataFrame, List[str]]:
     """
     Estimate K, Ti and P (ppm) from K2O, TiO2 and P2O5 (wt%) where they are missing.
 
     Args:
-        data: DataFrame from _as_table. It is not modified.
+        oxides: Columns of the oxides in sources (wt%), without impossible values.
         elements: Elements to plot, in order.
         sources: Oxide available in data for each of the elements K, Ti and P.
         values: Concentrations of the elements that data has.
@@ -253,9 +256,6 @@ def _calculate_from_oxides(data: pd.DataFrame, elements: Sequence[str],
                                     if name in values.columns or name in sources])
     calculated = pd.DataFrame(False, index=table.index, columns=table.columns)
     done = []
-    if sources:
-        _check_unique(data, list(sources.values()))
-        oxides = _finite(_numeric(data, list(sources.values())))
     for name, oxide in sources.items():
         factor = _OXIDE_FACTORS[name][1]
         usable = table[name].isna() & (oxides[oxide] > 0)
@@ -617,7 +617,7 @@ def _area_order(values: pd.DataFrame, areas: List[List[int]]) -> List[float]:
     for members in areas:
         samples = values.iloc[members]
         low, high = samples.min(), samples.max()
-        # A zero or a negative limit goes down to the edge of the plot
+        # A limit of zero goes down to the edge of the plot
         ratio = (high / low.where(low > 0)).fillna(np.inf)[low.notna()]
         sizes.append(np.log10(ratio).mean())
     ranks = np.argsort(np.argsort([-size for size in sizes], kind="stable"))
@@ -1288,7 +1288,8 @@ def spiderplot(data: Union[pd.DataFrame, np.ndarray],
             ready to be plotted, or a numpy array (samples x elements). It is not
             modified. The values must be numbers and the names of the columns cannot
             have spaces: prepare the table with preproc() before, which also replaces
-            '<x' with x/2. Infinite values are always taken as missing.
+            '<x' with x/2. Negative and infinite values are always taken as missing,
+            with a warning.
         elements: Names of the elements to plot, in order. Required. In a DataFrame,
             those that are not columns are left out. It is not modified.
         fmt: Overrides for these formats. It is not modified.
@@ -1326,8 +1327,8 @@ def spiderplot(data: Union[pd.DataFrame, np.ndarray],
                 removes the note of a previous call on the same axes.
             'show': call plt.show() (True).
         opt: Overrides for these options. It is not modified.
-            'drop_nonpositive': take zero and negative values as missing, since a
-                logarithmic axis cannot show them (True).
+            'drop_nonpositive': take zeros as missing, since a logarithmic axis cannot
+                show them (True). Negative values are missing in any case.
             'drop_empty': leave out of the axis the elements without any valid value
                 (True). The elements at both sides of it become contiguous.
             'bridge_gaps': join with a dashed line the values at both sides of one or
@@ -1341,8 +1342,8 @@ def spiderplot(data: Union[pd.DataFrame, np.ndarray],
                 same axes adds elements that make its gaps longer. It has no effect
                 if 'bridge_gaps' is False.
             'calc_from_oxides': estimate K, Ti and P, in ppm, from K2O, TiO2 and P2O5,
-                in wt%, only where there is no valid measured value (False). A zero or
-                a negative value is not valid if 'drop_nonpositive' is on. The markers
+                in wt%, only where there is no valid measured value (False). A negative
+                value is not valid, nor a zero if 'drop_nonpositive' is on. The markers
                 of the estimates are hollow. They can be unrealistic. In this function,
                 use it only if the elements are in ppm: normalized values and
                 estimates in ppm cannot be in the same diagram. In the mode 'area',
@@ -1350,9 +1351,9 @@ def spiderplot(data: Union[pd.DataFrame, np.ndarray],
             'dropna': plot only the samples with a value for every element that this
                 call leaves on the axis (False).
             'as_reported': turn off all the options above, even if they are given
-                (False). Missing and infinite values leave a gap, and the line of a
-                zero or a negative value goes down to the edge of the plot. It does not
-                undo previous changes of the data, such as those of preproc().
+                (False). Missing, negative and infinite values leave a gap, and the
+                line of a zero goes down to the edge of the plot. It does not undo
+                previous changes of the data, such as those of preproc().
             'report': print what was done (True).
         ax: Axes to draw on. A new figure is created if None. Several calls can share
             it: the elements are merged in order, and the samples drawn before are
@@ -1374,7 +1375,8 @@ def spiderplot(data: Union[pd.DataFrame, np.ndarray],
     opt, messages = _spider_options(opt)
     table = _as_table(data, list(elements))
     fmt, groups = _spider_formats(data, fmt)
-    values, calculated, done = _concentrations(table, elements, opt)
+    values, calculated, done = _concentrations(
+        table, elements, opt, positions=not isinstance(data, pd.DataFrame))
     if values.shape[1] == 0:
         text = ("None of the elements is in the data: "
                 f"{', '.join(map(str, elements))}. {_spaced_names(table, elements)}")
@@ -1398,6 +1400,8 @@ def spider_norm(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = Non
     This function returns a new DataFrame or numpy array with the elements in 'data' normalized
     by the values found in 'values'.
 
+    Negative and infinite values are taken as missing (NaN), with a warning.
+
     The elements must be numbers. A ValueError identifies the first value that is not,
     such as '<3': prepare the DataFrame with preproc() before.
     """
@@ -1413,7 +1417,7 @@ def spider_norm(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = Non
                 present_elements.append(element)
 
         if len(present_elements) > 0:
-            df = _numeric(data, present_elements)
+            df = _discard_impossible(_numeric(data, present_elements))
             df = df / np.array(found_values)
             return df
         else:
@@ -1424,7 +1428,8 @@ def spider_norm(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = Non
         if arr.shape[1] != len(elements):
             raise ValueError("Array columns do not match elements length")
         table = pd.DataFrame(arr, columns=list(elements))
-        arr = _numeric(table, table.columns).to_numpy()
+        arr = _discard_impossible(_numeric(table, table.columns),
+                                  positions=True).to_numpy()
             
         found_values = []
         for element in elements:
@@ -1446,7 +1451,7 @@ def spider(data: Union[pd.DataFrame, np.ndarray],
     """
     Normalize the data and plot the spider diagram.
 
-    By default, zero and negative values are taken as missing, the elements without
+    Negative values are taken as missing. By default, zeros too, the elements without
     data are left out, and a dashed line joins the values at both sides of a gap. The
     function prints what it does. Use opt={'as_reported': True} to plot the data
     without any adjustment except the normalization.
@@ -1496,7 +1501,8 @@ def spider(data: Union[pd.DataFrame, np.ndarray],
     table = _as_table(data, list(elements))
     fmt, groups = _spider_formats(data, fmt)
     known = [name for name in elements if name in references]
-    values, calculated, done = _concentrations(table, known, opt)
+    values, calculated, done = _concentrations(
+        table, known, opt, positions=not isinstance(data, pd.DataFrame))
     if values.shape[1] == 0:
         text = ("Error normalizing the data: no element has both a column in the data "
                 f"and a normalization value. {_spaced_names(table, known)}")

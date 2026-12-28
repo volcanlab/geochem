@@ -203,8 +203,9 @@ def piper(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             It is not modified. CO3 is added to HCO3, in meq; without the column,
             HCO3 is used alone. It can be the total alkalinity as HCO3, with the
             conditions of ion_balance.
-            Samples without one of the seven ions, or with a negative, infinite or
-            unreadable value, are never plotted: a missing ion is not zero.
+            Negative and infinite values are taken as missing, with a warning. Samples
+            without one of the seven ions, or with an unreadable text, are never
+            plotted: a missing ion is not zero.
         fmt: Overrides for these keys. It is not modified.
             'title', 'vertsize', 'grid', 'facies': as in piper_diagram.
             'groupby': column used to color the samples by group (None).

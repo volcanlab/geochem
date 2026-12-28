@@ -7,9 +7,9 @@ from typing import Union, Optional, Any, Dict, Sequence
 
 from ._common import _arrays_to_frame, _check_unique, _options
 from .trivar import convert_abc_to_xy, ternary, triangle, triangle_boundary
-from ..norms import split_FeOT
+from ..norms import _iron_columns, split_FeOT
 from ..parameters import getvalues_molwt
-from ..utils import _to_float, molar_proportions
+from ..utils import _discard_impossible, _to_float, molar_proportions
 
 # Compositions in moles of (C, M, A, S) = (CaO, MgO, Al2O3, SiO2)
 _OLIVINE = (0, 2, 0, 1)
@@ -103,7 +103,7 @@ def _cmas_moles(data: pd.DataFrame, opt: Dict[str, Any]) -> pd.DataFrame:
     """
     Return C, M, A and S (moles) with the equations of O'Hara (1968).
 
-    Samples with a missing, infinite or negative oxide are NaN.
+    Samples with a missing oxide, also a negative or infinite one, are NaN.
     """
     iron = opt["iron"]
     minor = [name for name in _MINOR_OXIDES
@@ -119,15 +119,18 @@ def _cmas_moles(data: pd.DataFrame, opt: Dict[str, Any]) -> pd.DataFrame:
                          "FeO, opt={'iron': 0} (see split_FeOT)")
     if iron is None:
         oxides += ["Fe2O3", "FeO"]
-    _check_unique(data, oxides)
-
-    values = _to_float(data[oxides]).reset_index(drop=True)
+    # With those of split_FeOT, so that there is only one warning
+    used = [] if iron is None else _iron_columns(data, iron)
+    used = list(dict.fromkeys([*oxides, *used]))
+    _check_unique(data, used)
+    amounts = _discard_impossible(_to_float(data[used]))
+    values = amounts[oxides].reset_index(drop=True)
     if opt["minor_as_zero"]:
         values[minor] = values[minor].fillna(0)
         values = values.assign(**{name: 0.0 for name in _MINOR_OXIDES
                                   if name not in minor})
     if iron is not None:
-        values = values.join(split_FeOT(data, iron).reset_index(drop=True))
+        values = values.join(split_FeOT(amounts, iron).reset_index(drop=True))
     else:
         no_iron = values[["FeO", "Fe2O3"]].isna().any(axis=1).sum()
         if no_iron > 0:
@@ -135,7 +138,7 @@ def _cmas_moles(data: pd.DataFrame, opt: Dict[str, Any]) -> pd.DataFrame:
                   "their total iron ('FeOT'), choose how to divide it with "
                   "opt['iron'].")
 
-    n = molar_proportions(values.where(values >= 0))
+    n = molar_proportions(values)
     alkalis = n["Na2O"] + n["K2O"]
     # 10/3 is the CaO of apatite; Rollinson rounds it to 3.33
     moles = pd.DataFrame({
@@ -166,7 +169,7 @@ def _plot_values(moles: pd.DataFrame, kind: str) -> pd.DataFrame:
 
     if invalid.any():
         print(f"{invalid.sum()} samples out of {total} cannot be projected due to "
-              "missing, infinite or negative values, or only zeros.")
+              "missing values, or only zeros.")
     if only_olivine.any():
         print(f"{only_olivine.sum()} samples out of {total} have only olivine, which "
               "is the point of projection, and are not plotted.")
@@ -274,8 +277,9 @@ def cmas(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str = "CS-MS-A",
             [C, M, A, S] in wt%, that is, the moles of the equations multiplied by the
             molecular weights of CaO, MgO, Al2O3 and SiO2. It is not modified. The
             analyses are not normalized to 100 wt%, because the total does not change
-            the result. Samples with missing, infinite or negative values, and those
-            that plot outside the triangle, are not plotted.
+            the result. Negative and infinite values are taken as missing, with a
+            warning. Samples with missing values, and those that plot outside the
+            triangle, are not plotted.
         kind: 'CS-MS-A' or 'Ne-Di-Qz' (see cmas_diagram). Rocks with A > C in moles,
             such as most andesites and dacites, are outside of 'Ne-Di-Qz'.
         fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
@@ -313,9 +317,8 @@ def cmas(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str = "CS-MS-A",
         _check_unique(data, [groupby])
         moles = _cmas_moles(data, opt)
     elif isinstance(data, (list, tuple)) and len(data) == 4:
-        weights = _clean_rounding(_arrays_to_frame(_COMPONENTS, data))
-        moles = molar_proportions(weights.where(weights >= 0)
-                                  .set_axis(list(_CMAS_OXIDES), axis=1))
+        weights = _arrays_to_frame(_COMPONENTS, data, rounding=_ROUNDING)
+        moles = molar_proportions(weights.set_axis(list(_CMAS_OXIDES), axis=1))
         moles = moles.mask(moles.isna().any(axis=1) | (moles.sum(axis=1) <= 0))
     else:
         raise TypeError("data must be a DataFrame or a sequence [C, M, A, S]")

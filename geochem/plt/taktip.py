@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Any, Dict, Optional, Sequence, Union
 
-from ._common import _arrays_to_frame, _check_unique, _finite, _options, _widen
+from ._common import _arrays_to_frame, _check_unique, _read_amounts, _options, _widen
 from .scatter import scatter
 
 # Chandrasekharam and Parthasarthy (1978, fig. 2, p. 220), as tabulated by
@@ -68,12 +68,12 @@ def taktip(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     Args:
         data: DataFrame with 'TiO2', 'P2O5', 'K2O', 'Na2O' in wt%, or a list or
             tuple of four 1D arrays in that order. Ratios are not multiplied by
-            100. The input is not modified.
+            100. The input is not modified. Negative and infinite values are taken
+            as missing, with a warning.
         fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
             'legend', 'grid' and 'show' (True). It is not modified.
-        opt: Overrides for 'dropna' (True). Unplottable samples (missing or
-            non-finite values, negative oxides, or zero denominators) are kept as
-            NaN gaps if False. It is not modified.
+        opt: Overrides for 'dropna' (True). Unplottable samples (missing values or
+            zero denominators) are kept as NaN gaps if False. It is not modified.
         ax: Axes to draw on. A new figure is created if None.
 
     Returns:
@@ -97,18 +97,17 @@ def taktip(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if absent:
             raise ValueError(f"Required columns not found: {', '.join(absent)}")
         _check_unique(data, oxides + [groupby])
-        values = _finite(data[oxides]).reset_index(drop=True)
+        values = _read_amounts(data[oxides]).reset_index(drop=True)
     elif isinstance(data, (list, tuple)) and len(data) == len(oxides):
         values = _arrays_to_frame(oxides, data)
     else:
         raise TypeError(f"data must be a DataFrame or a sequence [{', '.join(oxides)}]")
 
     missing = values.isna().any(axis=1)
-    negative = ~missing & values.lt(0).any(axis=1)
-    zero = ~missing & ~negative & (
+    zero = ~missing & (
         values["P2O5"].eq(0) | values[["K2O", "Na2O"]].eq(0).all(axis=1)
     )
-    valid = values.mask(missing | negative | zero)
+    valid = values.mask(missing | zero)
     # Use internal names that cannot collide with the chosen grouping column.
     x_col = "TiO2/P2O5" if groupby != "TiO2/P2O5" else "_taktip_x"
     y_col = "K2O/(Na2O+K2O)" if groupby != "K2O/(Na2O+K2O)" else "_taktip_y"
@@ -120,11 +119,11 @@ def taktip(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     scaled = alkalis.div(alkalis.max(axis=1), axis=0)
     y = scaled["K2O"] / (scaled["K2O"] + scaled["Na2O"])
     plot_data = pd.DataFrame({x_col: x, y_col: y}).mask(overflow)
-    unusable = missing | negative | zero | overflow
+    unusable = missing | zero | overflow
     if unusable.any():
         action = "removed" if opt["dropna"] else "kept as NaN gaps"
-        causes = (f"{missing.sum()} missing or non-finite, {negative.sum()} with "
-                  f"negative oxides, {zero.sum()} with zero denominators")
+        causes = (f"{missing.sum()} with missing values, {zero.sum()} with zero "
+                  "denominators")
         if overflow.any():
             causes += f", {overflow.sum()} with non-finite ratios"
         print(f"{unusable.sum()} samples out of {len(values)} {action}: {causes}.")

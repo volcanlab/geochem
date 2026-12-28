@@ -42,8 +42,8 @@ _TEMPERATURES = tuple(range(80, 341, 20))
 _MI_LIMIT = 2.0
 _CATION_LABELS = (
     ((44, 12, 44), "Immature waters", 0),
-    ((37, 32, 31), "Partial equilibrium", 0),
-    ((19, 62, 19), "Full\nequilibrium (°C)", 0),
+    ((31, 32, 37), "Partial equilibrium", 0),
+    ((15, 69, 16), "Full\nequilibrium (°C)", 0),
 )
 
 _MI_LABEL = ((15.5, 24, 60.5), f"MI = {_MI_LIMIT}", 0)
@@ -208,9 +208,9 @@ def cl_so4_hco3(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
             be counted once (one carbon). A warning counts the samples without CO3 with
             a pH over 9, if data has a column such as 'pH' or 'pH_lab'. With arrays, or
             without pH, it cannot be checked.
-            Samples without one of the three anions, or with a negative, infinite or
-            unreadable value, are never plotted: a missing anion is not zero. A zero is
-            plotted as it is.
+            Negative and infinite values are taken as missing, with a warning. Samples
+            without one of the three anions, or with an unreadable text, are never
+            plotted: a missing anion is not zero. A zero is plotted as it is.
         fmt: Overrides for these keys. It is not modified.
             'title', 'verts', 'vertsize', 'labels': as in cl_so4_hco3_diagram.
             'groupby': column used to color the samples by group (None).
@@ -299,9 +299,9 @@ def cl_li_b(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
             The factors of the vertices are applied here. The values are in mg/L (or
             mg/kg: the density does not change the proportions). Many tables have Li and
             B in ug/L (ppb): use opt['trace_units'].
-            Samples without one of the three, or with a negative, infinite or unreadable
-            value, are never plotted: a missing component is not zero. A zero is plotted
-            as it is.
+            Negative and infinite values are taken as missing, with a warning. Samples
+            without one of the three, or with an unreadable text, are never plotted: a
+            missing component is not zero. A zero is plotted as it is.
         fmt: Overrides for these keys. It is not modified.
             'title', 'verts', 'vertsize': as in cl_li_b_diagram.
             'groupby': column used to color the samples by group (None).
@@ -439,8 +439,9 @@ def na_k_mg(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
             The factors and the square root are applied here. The values are in mg/L,
             which is practically mg/kg in dilute waters. In brines, divide mg/L by the
             density (kg/L): the square root changes the proportions.
-            Samples without one of the three, or with a negative, infinite or unreadable
-            value, are never plotted. Those with a zero are not plotted either: it is
+            Negative and infinite values are taken as missing, with a warning. Samples
+            without one of the three, or with an unreadable text, are never plotted.
+            Those with a zero are not plotted either: it is
             usually a value below the detection limit, and Mg = 0 would put the sample
             on the side of the waters in equilibrium. Write '<limit' if you know it.
         fmt: Overrides for these keys. It is not modified.

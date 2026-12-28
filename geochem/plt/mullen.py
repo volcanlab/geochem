@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _missing_message,
+from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _missing_message,
                       _options)
 from .trivar import ternary, triangle, triangle_boundary
 
@@ -119,9 +119,9 @@ def mullen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             factors of the vertices (MnO*10 and P2O5*10) are applied here. The column
             'SiO2' (wt%) is optional, and is used only to check the range of the
             diagram, without normalizing it to 100 wt%; it cannot be checked with
-            arrays. It is not modified. Infinite values are treated as missing.
-            Samples in which any of the three oxides is missing, zero or negative are
-            not plotted.
+            arrays. It is not modified. Negative and infinite values are taken as
+            missing, with a warning. Samples in which any of the three oxides is missing
+            or zero are not plotted.
         fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
             'ms', 'legend' and 'show' (True by default). It is not modified.
         opt: Overrides for 'dropna' (True): drop samples without a valid value of each
@@ -155,25 +155,27 @@ def mullen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing_cols:
             raise ValueError(f"Required columns not found: {', '.join(missing_cols)}")
         _check_unique(data, oxides + ["SiO2", groupby])
-        values = _finite(data[oxides]).reset_index(drop=True)
+        table = data[oxides]
         if "SiO2" in data.columns:
             # Text that is not a number does not stop the diagram: SiO2 is not plotted
-            silica = _finite(data[["SiO2"]].apply(pd.to_numeric, errors="coerce"))
-            silica = silica["SiO2"].reset_index(drop=True)
+            table = table.assign(SiO2=pd.to_numeric(data["SiO2"], errors="coerce"))
+        values = _read_amounts(table).reset_index(drop=True)
+        if "SiO2" in data.columns:
+            silica = values.pop("SiO2")
     elif isinstance(data, (list, tuple)) and len(data) == 3:
         values = _arrays_to_frame(oxides, data)
     else:
         raise TypeError(f"data must be a DataFrame or a sequence [{', '.join(oxides)}]")
 
-    not_positive = (values <= 0).any(axis=1).sum()
+    zero = (values == 0).any(axis=1).sum()
     # The rows are kept, as NaN, so that every group has its color
-    plot_data = values.mask(values <= 0)
+    plot_data = values.mask(values == 0)
     missing = plot_data.isnull().any(axis=1)
     if missing.any():
         message = _missing_message(missing.sum(), len(values), oxides, opt["dropna"])
-        if not_positive > 0:
-            message += (f" Of these, {not_positive} have zero or negative values, "
-                        "which are not valid in this diagram.")
+        if zero > 0:
+            message += (f" Of these, {zero} have zeros, which are not valid in this "
+                        "diagram.")
         print(message)
     low, high = _SILICA_RANGE
     if silica is not None:

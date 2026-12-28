@@ -3,12 +3,11 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from typing import Union, Optional, Any, Dict, Sequence
+from typing import Union, Optional, Any, Dict, Sequence, Tuple
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _normalize_major,
-                      _options, _report_missing, _warn_incomplete_closure, _widen)
+from ._common import (_arrays_to_frame, _check_unique, _normalize_major, _options,
+                      _read_major, _report_missing, _warn_incomplete_closure, _widen)
 from .scatter import scatter
-from ..parameters import getnames_major
 from ..utils import _TWO_CATIONS, molar_proportions
 
 # All points are (R1, R2). The boundaries are APPROXIMATE: no table of coordinates is
@@ -168,8 +167,12 @@ def _r1r2(oxides: pd.DataFrame) -> pd.DataFrame:
 
 
 def _prepare_oxides(data: pd.DataFrame, closure: bool,
-                    dropna: bool) -> pd.DataFrame:
-    """Return R1 and R2 of every row of data, and print why some have no values."""
+                    dropna: bool) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Return R1 and R2 of every row of data, and print why some have no values.
+
+    It also returns the oxides of _read_major, for _warn_incomplete_closure.
+    """
     missing = [col for col in _OXIDES if col not in data.columns]
     if missing:
         hint = ""
@@ -177,23 +180,17 @@ def _prepare_oxides(data: pd.DataFrame, closure: bool,
             hint = ". Calculate FeOT from FeO and Fe2O3 with calculate_FeOT"
         raise ValueError(f"Required columns not found: {', '.join(missing)}{hint}")
 
-    # MnO and P2O5 are used only by the normalization
-    used = [col for col in getnames_major() if col in data.columns] if closure \
-        else _OXIDES
-    oxides = _finite(data[used])
+    amounts, normalize = _read_major(data, _OXIDES, closure)
     # They would give values that look valid
-    invalid = (oxides < 0).any(axis=1) | (oxides[_OXIDES] == 0).all(axis=1)
-    oxides = oxides.mask(invalid)
-    if closure:
-        oxides = _normalize_major(oxides, _OXIDES)
-    values = _r1r2(oxides)
+    empty = (amounts[_OXIDES] == 0).all(axis=1)
+    amounts = amounts.mask(empty)
+    values = _r1r2(_normalize_major(amounts, _OXIDES) if normalize else amounts)
 
     note = f"All of these are needed: {', '.join(_OXIDES)}."
-    if invalid.any():
-        note += (f" {invalid.sum()} samples have negative oxides, or only zeros, and "
-                 "are treated as missing.")
+    if empty.any():
+        note += f" {empty.sum()} samples have only zeros, and are treated as missing."
     _report_missing(values, values, dropna, note)
-    return values
+    return values, amounts
 
 
 def R1R2_diagram(scheme: str = "volcanic",
@@ -267,9 +264,9 @@ def R1R2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             'Na2O' and 'K2O' columns (wt%), or a sequence of two 1D arrays [R1, R2]
             in millications. It is not modified. FeOT is the total iron as FeO:
             calculate it before with preproc or calculate_FeOT if the table has FeO
-            and Fe2O3. Infinite values are treated as missing. Samples with a
-            missing or negative oxide, or a negative R2 in the arrays, are not
-            plotted. R1 can be negative.
+            and Fe2O3. Negative and infinite values of the oxides, or of R2 in the
+            arrays, are taken as missing, with a warning. Samples with a missing
+            oxide are not plotted. R1 can be negative.
         scheme: Names of the fields, 'volcanic' or 'plutonic' (see R1R2_diagram).
         fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
             'legend', 'grid' and 'show' (True by default). It is not modified.
@@ -310,7 +307,7 @@ def R1R2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
 
     if isinstance(data, pd.DataFrame):
         _check_unique(data, [groupby])
-        plot_data = _prepare_oxides(data, opt["closure"], opt["dropna"])
+        plot_data, amounts = _prepare_oxides(data, opt["closure"], opt["dropna"])
         if groupby is not None and groupby in data.columns:
             plot_data[groupby] = data[groupby]
             ungrouped = data[groupby].isnull().sum()
@@ -318,15 +315,11 @@ def R1R2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                 print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
                       "value and are not plotted.")
         if opt["closure"]:
-            _warn_incomplete_closure(data, plot_data)
+            _warn_incomplete_closure(amounts, plot_data)
     elif isinstance(data, (list, tuple)) and len(data) == 2:
-        plot_data = _arrays_to_frame([_X, _Y], data)
-        # A sum of concentrations cannot be negative
-        negative = plot_data[_Y] < 0
-        plot_data = plot_data.mask(negative)
-        note = (f"Of these, {negative.sum()} have a negative R2, which is not "
-                "possible." if negative.any() else "")
-        _report_missing(plot_data, plot_data, opt["dropna"], note)
+        # R2 is a sum of concentrations, but R1 can be negative
+        plot_data = _arrays_to_frame([_X, _Y], data, signed=(_X,))
+        _report_missing(plot_data, plot_data, opt["dropna"])
     else:
         raise TypeError("data must be a DataFrame or a sequence [R1, R2]")
 

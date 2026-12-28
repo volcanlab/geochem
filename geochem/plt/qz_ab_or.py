@@ -6,7 +6,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import _arrays_to_frame, _check_unique, _finite, _options, _widen
+from ._common import _arrays_to_frame, _check_unique, _read_amounts, _options, _widen
 from .scatter import scatter
 from .trivar import convert_abc_to_xy, ternary, triangle, triangle_boundary
 from ..norms import cipw
@@ -115,7 +115,9 @@ def _norm(data: pd.DataFrame, opt: Dict[str, Any], units: str) -> pd.DataFrame:
                          "opt={'iron': 'lemaitre_plutonic'} (see cipw)")
     norm = cipw(data, iron=iron, units=units, minor_as_zero=opt["minor_as_zero"])
     if iron is None:
-        no_iron = _finite(data[["FeO", "Fe2O3"]]).isnull().any(axis=1).sum()
+        # cipw has already reported the negative and infinite values
+        measured = _read_amounts(data[["FeO", "Fe2O3"]], report=False)
+        no_iron = measured.isnull().any(axis=1).sum()
         if no_iron > 0:
             print(f"{no_iron} samples out of {len(norm)} lack FeO or Fe2O3. To use "
                   "their total iron ('FeOT'), choose how to divide it with "
@@ -249,9 +251,9 @@ def qz_ab_or(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         data: DataFrame with the oxides that cipw needs, in numeric columns (wt%):
             SiO2, TiO2, Al2O3, MnO, MgO, CaO, Na2O, K2O, P2O5 and iron. Or a sequence
             of three 1D arrays [Ab, Q, Or] with normative minerals in wt%, in the order
-            of the vertices. It is not modified. Samples with missing, infinite or
-            negative values, with normative feldspathoids, or without the three
-            minerals, are not plotted.
+            of the vertices. It is not modified. Negative and infinite values are
+            taken as missing, with a warning. Samples with missing values, with
+            normative feldspathoids, or without the three minerals, are not plotted.
         fmt: Overrides for 'title', 'vertsize', 'minima' (see qz_ab_or_diagram),
             'groupby', 'marker', 'linestyle', 'ms', 'legend' and 'show' (True by
             default). It is not modified.
@@ -409,9 +411,9 @@ def streckeisen_lemaitre(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         data: DataFrame with the oxides that cipw needs, in numeric columns (wt%):
             SiO2, TiO2, Al2O3, MnO, MgO, CaO, Na2O, K2O, P2O5 and iron. Or a sequence
             of two 1D arrays [ANOR, y] in %, where y is Q', or F' with negative sign.
-            It is not modified. Samples with missing, infinite or negative oxides,
-            without or and an, or with values that are not possible in the arrays, are
-            not plotted.
+            It is not modified. Negative and infinite oxides are taken as missing,
+            with a warning. Samples with missing oxides, without or and an, or with
+            values that are not possible in the arrays, are not plotted.
         fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms', 'legend',
             'grid' (False) and 'show' (True by default). It is not modified.
         opt: Overrides for the data processing. It is not modified. 'iron' and
@@ -446,7 +448,7 @@ def streckeisen_lemaitre(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         _check_unique(data, [groupby])
         values = _anor_components(data, opt)
     elif isinstance(data, (list, tuple)) and len(data) == 2:
-        values = _arrays_to_frame(_AXES, data)
+        values = _arrays_to_frame(_AXES, data, signed=_AXES)
         x, y = (values[name] for name in _AXES)
         impossible = ((x < -_ROUNDING) | (x > 100 + _ROUNDING)
                       | (y.abs() > 100 + _ROUNDING))

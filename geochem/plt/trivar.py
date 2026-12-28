@@ -7,10 +7,10 @@ from matplotlib import cbook
 from matplotlib.lines import Line2D
 from typing import Union, List, Tuple, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_same_shape, _check_unique, _finite,
+from ._common import (_arrays_to_frame, _check_same_shape, _check_unique, _read_amounts,
                       _group_colors, _missing_message, _options)
 from ..parameters import getvalues_IB71xy
-from ..utils import _check_amounts, _to_float
+from ..utils import _check_amounts, _discard_impossible, _to_float
 
 def convert_abc_to_xy(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """
@@ -105,13 +105,30 @@ def _align_names(ax: plt.Axes) -> None:
     top.set(x=0.5, ha="center")
 
 
+def _clean_parts(names: Sequence[str], parts: Sequence[np.ndarray]) -> List[np.ndarray]:
+    """
+    Take as missing the negative and infinite values of three components, with a warning.
+
+    Args:
+        names: Names of the components for the warning.
+        parts: Floats: single numbers, or arrays of any dimensions, all with the same.
+    """
+    shape = np.broadcast_shapes(*[part.shape for part in parts])
+    table = pd.DataFrame({name: np.broadcast_to(part, shape).ravel()
+                          for name, part in zip(names, parts)})
+    clean = _discard_impossible(table, positions=True)
+    if clean is table:
+        return list(parts)
+    return [clean[name].to_numpy().reshape(shape) for name in names]
+
+
 def tridata(x: np.ndarray = None, y: np.ndarray = None, z: np.ndarray = None, fmt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> Optional[plt.Axes]:
     """
     Plot three-component data, as symbols or as a line, on a triangle.
 
     Only the proportions matter, so the data can have any sum. The samples are not
-    filtered as in ternary: a missing value (NaN) leaves a gap, and samples with a
-    negative component plot outside the triangle, with a warning.
+    filtered as in ternary: a missing value (NaN) leaves a gap. Negative and infinite
+    values are taken as missing, with a warning.
 
     Args:
         x, y, z: Left, top and right components: arrays of the same length. Any of them
@@ -150,19 +167,12 @@ def tridata(x: np.ndarray = None, y: np.ndarray = None, z: np.ndarray = None, fm
     arrays = [part for part in parts if part.ndim > 0]
     _check_same_shape(["x", "y", "z"], arrays or parts)
 
-    infinite = np.any(np.broadcast_arrays(*[np.isinf(part) for part in parts]), axis=0)
-    with np.errstate(invalid="ignore"):  # inf - inf
-        # Two or three negative values can give a point inside the triangle
-        no_position = infinite | (sum(parts) <= 0)
+    parts = _clean_parts("xyz", parts)
+    no_position = sum(parts) == 0
     if no_position.any():
         parts = [np.where(no_position, np.nan, part) for part in parts]
-        print(f"{no_position.sum()} samples out of {no_position.size} have infinite "
-              "values, or a sum that is not positive, and are not plotted.")
-    negative = ~np.isnan(sum(parts)) & np.any(
-        np.broadcast_arrays(*[part < 0 for part in parts]), axis=0)
-    if negative.any():
-        print(f"Warning: {negative.sum()} samples out of {negative.size} have negative "
-              "values and plot outside the triangle.")
+        print(f"{no_position.sum()} samples out of {no_position.size} have only zeros, "
+              "and are not plotted.")
 
     if ax is None:
         fig = plt.figure()
@@ -229,8 +239,8 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
     Args:
         data: DataFrame with the columns 'Na2O', 'K2O', 'FeOT' and 'MgO' (wt%), or a
             sequence of three arrays [A, F, M] of the same length. If None, only the
-            diagram is drawn. It is not modified. Infinite values are treated as
-            missing. Samples with negative values, or with only zeros, are never
+            diagram is drawn. It is not modified. Negative and infinite values are
+            taken as missing, with a warning. Samples with only zeros are never
             plotted.
         fmt: Overrides for these keys. It is not modified.
             'title': title of the diagram ("").
@@ -277,15 +287,14 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
             raise ValueError(f"Required columns not found: {', '.join(missing_cols)}")
         _check_unique(data, used + [groupby])
         # Without closure: it does not change the proportions of A, F and M
-        parts = list(_finite(data[used]).to_numpy().T)
+        parts = list(_read_amounts(data[used]).to_numpy().T)
         A, F, M = parts[0] + parts[1], parts[2], parts[3]
     elif isinstance(data, (list, tuple)) and len(data) == 3:
         _check_same_shape(['A', 'F', 'M'], data)
         for name, values in zip("AFM", data):
             _check_amounts(name, values)
         parts = [_to_float(values) for values in data]
-        parts = [np.where(np.isinf(part), np.nan, part) for part in parts]
-        A, F, M = parts
+        A, F, M = parts = _clean_parts("AFM", parts)
     elif data is not None:
         raise TypeError("Input data must be a pandas DataFrame or a sequence of three "
                         "1D numpy arrays: [A, F, M]")
@@ -307,9 +316,8 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
     if data is not None:
         total = A.size
         missing = np.any([np.isnan(part) for part in parts], axis=0)
-        # They would be drawn outside the triangle, or in a position that looks valid
-        invalid = ~missing & (np.any([part < 0 for part in parts], axis=0)
-                              | (A + F + M <= 0))
+        # They have no position in the triangle
+        invalid = ~missing & (A + F + M <= 0)
         if missing.any() and opt['dropna']:
             print(f"{missing.sum()} samples of a total of {total} have been removed for "
                   "having missing values.")
@@ -317,8 +325,8 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
             print(f"{missing.sum()} samples with missing values have been kept for "
                   "plotting.")
         if invalid.any():
-            print(f"{invalid.sum()} samples out of {total} have negative values, or only "
-                  "zeros, and are not plotted.")
+            print(f"{invalid.sum()} samples out of {total} have only zeros, and are not "
+                  "plotted.")
         if opt['dropna']:
             keep = ~(missing | invalid)
             A, F, M = A[keep], F[keep], M[keep]
@@ -492,7 +500,9 @@ def ternary(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     Args:
         data: DataFrame with the three numeric columns, or a sequence of three 1D
             arrays in the order of the vertices: [left, top, right]. It is not
-            modified. Infinite values are treated as missing.
+            modified. Negative and infinite values are taken as missing, with a
+            warning, whatever the names of the columns: they have no position in the
+            triangle.
         columns: Names of the left, top and right components, in this order. They
             are columns of the DataFrame, or only names if data is a sequence.
         fmt: Overrides for these keys. It is not modified.
@@ -509,11 +519,11 @@ def ternary(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         opt: Overrides for these keys. It is not modified.
             'factors': three positive numbers that multiply the left, top and
                 right components ((1, 1, 1)).
-            'dropna': drop samples with missing values (True). Samples with
-                negative values, or with the three components equal to zero, are
-                never plotted.
-            'report': print how many samples have missing or invalid values (True).
-                Use False if the caller already reports them.
+            'dropna': drop samples with missing values (True). Samples with the
+                three components equal to zero are never plotted.
+            'report': print the warning about negative and infinite values, and how
+                many samples are not plotted (True). Use False if the caller already
+                reports them.
         ax: Axes to draw on. If None, a new figure is created, always with the
             triangle.
 
@@ -553,21 +563,21 @@ def ternary(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing_cols:
             raise ValueError(f"Required columns not found: {', '.join(missing_cols)}")
         _check_unique(data, columns + [fmt["groupby"]])
-        values = _finite(data[columns]).reset_index(drop=True)
+        values = _read_amounts(data[columns], opt["report"]).reset_index(drop=True)
     elif isinstance(data, (list, tuple)) and len(data) == 3:
-        values = _arrays_to_frame(columns, data)
+        values = _arrays_to_frame(columns, data, report=opt["report"])
     else:
         raise TypeError("data must be a DataFrame or a sequence [left, top, right]")
 
     total = len(values)
     missing = values.isnull().any(axis=1)
-    # Otherwise they would be drawn outside the triangle or divided by zero
-    invalid = ~missing & ((values < 0).any(axis=1) | (values.sum(axis=1) <= 0))
+    # Otherwise they would be divided by zero
+    invalid = ~missing & (values.sum(axis=1) <= 0)
     if missing.any() and opt["report"]:
         print(_missing_message(missing.sum(), total, columns, opt["dropna"]))
     if invalid.any() and opt["report"]:
-        print(f"{invalid.sum()} samples out of {total} have negative values, or only "
-              "zeros, and are not plotted.")
+        print(f"{invalid.sum()} samples out of {total} have only zeros, and are not "
+              "plotted.")
     values = values[~(invalid | missing) if opt["dropna"] else ~invalid] * factors
 
     groupby = fmt["groupby"]

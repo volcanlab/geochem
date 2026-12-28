@@ -189,9 +189,9 @@ def stiff_sample(data: Union[pd.Series, pd.DataFrame, Mapping, Sequence[float]],
 
     Raises:
         TypeError: If data is not a sample as described above.
-        ValueError: If an ion is missing, negative, infinite or unreadable, if all of
-            them are zero, if a value is larger than 'scale', or if an option is not
-            valid.
+        ValueError: If an ion is missing (also a negative or infinite value) or
+            unreadable, if all of them are zero, if a value is larger than 'scale', or
+            if an option is not valid.
     """
     fmt_default = {"scale": "sample", "fmt_plt": None, "show": True}
     template = ("title", "labels", "labelsize")
@@ -202,8 +202,9 @@ def stiff_sample(data: Union[pd.Series, pd.DataFrame, Mapping, Sequence[float]],
     meq = _major_meq(_one_sample(data), {**opt, "drop_unbalanced": False}, "plotted")
     widths = _stiff_widths(meq)
     if widths.isna().any(axis=None):
-        raise ValueError("The sample cannot be drawn: an ion is missing, negative, "
-                         "infinite or not a number. A missing ion is not zero")
+        raise ValueError("The sample cannot be drawn: an ion is missing, also if it is "
+                         "negative or infinite, or is not a number. A missing ion is "
+                         "not zero")
     if widths.max().max() <= 0:
         raise ValueError("The sample cannot be drawn: all the ions are zero")
     scale = fmt["scale"]
@@ -261,8 +262,9 @@ def stiff(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             It is not modified. CO3 is added to HCO3, in meq, and the name of the row
             says it. HCO3 can be the total alkalinity as HCO3, with the conditions of
             ion_balance.
-            Samples without one of the seven ions, or with a negative, infinite or
-            unreadable value, are never plotted: a missing ion is not zero.
+            Negative and infinite values are taken as missing, with a warning. Samples
+            without one of the seven ions, or with an unreadable text, are never
+            plotted: a missing ion is not zero.
         fmt: Overrides for these keys. It is not modified.
             'title': title of the figure ("Stiff diagrams").
             'label': column with the names of the samples, for the title of each panel.

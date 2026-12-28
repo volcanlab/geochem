@@ -4,6 +4,9 @@ Compositional data analysis (Aitchison geometry) of tables and single compositio
 Every function accepts one composition (1D) or a table with samples in the rows and
 components in the columns (2D), and the result has the same dimensions. The labels of a
 DataFrame or a Series are kept.
+
+Negative and infinite values are not possible in a composition: they are taken as missing
+(NaN), and a warning says in which components and samples.
 """
 
 import operator
@@ -13,6 +16,8 @@ from typing import Any, Callable, List, Optional, Union
 
 import numpy as np
 import pandas as pd
+
+from ..utils import _check_loss, _discard_impossible
 
 Composition = Union[List[float], np.ndarray, pd.Series, pd.DataFrame]
 Result = Union[np.ndarray, pd.Series, pd.DataFrame]
@@ -62,12 +67,14 @@ def _read(data: Composition, positive: bool = False, name: str = "c1",
         components: The labels of a Series are components, so they cannot be repeated.
 
     Returns:
-        1D or 2D array. Missing values, also pd.NA and masked ones, are NaN.
+        1D or 2D array. Missing values, also pd.NA and masked ones, are NaN, and also
+        the negative and infinite ones, after a warning.
 
     Raises:
         ValueError: If a component is repeated, if there are values that are not
-            numeric, if the dimensions are not valid, or if there are negative or
-            infinite values, zeros (with positive), or samples whose total is zero.
+            numeric, if the dimensions are not valid, or if there are zeros (with
+            positive), samples whose total is zero, or a loss on ignition with negative
+            values, which can be real but is not a component.
     """
     names = _names(data)
     if names is not None and components:
@@ -109,21 +116,43 @@ def _read(data: Composition, positive: bool = False, name: str = "c1",
     if values.shape[-1] == 0:
         raise ValueError(f"{name} has no components")
 
-    problems = [("infinite value", np.isinf(values)), ("negative value", values < 0)]
-    if positive:
-        problems.append(("zero", values == 0))
-    else:
-        problems.append(("total of zero", (values == 0).all(axis=-1, keepdims=True)))
-    for problem, wrong in problems:
-        if wrong.any():
-            more = f" and {wrong.sum() - 1} more" if wrong.sum() > 1 else ""
-            place = _place(data, np.argwhere(wrong)[0], problem != "total of zero")
-            hint = (". Logarithms need positive values: replace the zeros before, "
-                    "or leave out these samples or components"
-                    ) if problem == "zero" else ""
-            raise ValueError(f"{name} is not a valid composition: {problem}{place}"
-                             f"{more}{hint}")
+    values = _clean(values, data, name, components)
+    problem = "zero" if positive else "total of zero"
+    wrong = values == 0 if positive else (values == 0).all(axis=-1, keepdims=True)
+    if wrong.any():
+        more = f" and {wrong.sum() - 1} more" if wrong.sum() > 1 else ""
+        place = _place(data, np.argwhere(wrong)[0], positive)
+        hint = (". Logarithms need positive values: replace the zeros before, "
+                "or leave out these samples or components") if positive else ""
+        raise ValueError(f"{name} is not a valid composition: {problem}{place}"
+                         f"{more}{hint}")
     return values
+
+
+def _clean(values: np.ndarray, data: Composition, name: str,
+           components: bool) -> np.ndarray:
+    """
+    Return the values without the negative and infinite ones, after a warning.
+
+    Args:
+        values: Array of _read, with the values of data.
+        data, name, components: As in _read.
+    """
+    if values.ndim == 1 and not components:  # a vector with the samples of a component
+        index = data.index if isinstance(data, pd.Series) else None
+        table = pd.DataFrame({name: values}, index=index)
+    else:
+        table = pd.DataFrame(np.atleast_2d(values))
+        names = _names(data)
+        if names is None:
+            names = [f"column {i}" for i in range(table.shape[1])]
+        table.columns = _index(names)
+        if isinstance(data, pd.DataFrame):
+            table.index = data.index
+        _check_loss(table)
+    labels = isinstance(data, (pd.DataFrame, pd.Series))
+    return _discard_impossible(table, positions=not labels).to_numpy().reshape(
+        values.shape)
 
 
 def _place(data: Composition, position: np.ndarray, component: bool) -> str:
@@ -233,12 +262,13 @@ def closure(c1: Composition, k: float = 1.0) -> Result:
 
     Returns:
         New array with the dimensions of c1, or DataFrame or Series with its labels.
-        A sample with any missing value is NaN: missing is never taken as zero.
+        A sample with any missing value, also a negative or infinite one, is NaN:
+        missing is never taken as zero.
 
     Raises:
-        ValueError: If c1 has negative or infinite values, samples whose total is
-            zero, values that are not numeric (text, dates, booleans), or repeated
-            components, or if k is not a positive number.
+        ValueError: If c1 has samples whose total is zero, values that are not numeric
+            (text, dates, booleans), or repeated components, or if k is not a positive
+            number.
     """
     _check_total(k)
     values = _read(c1)
@@ -255,11 +285,11 @@ def geom(x: Union[List[float], np.ndarray, pd.Series]) -> float:
             one column is also accepted.
 
     Returns:
-        The geometric mean, or NaN if any value is missing.
+        The geometric mean, or NaN if any value is missing, negative or infinite.
 
     Raises:
-        ValueError: If x has zeros, negative or infinite values, or if it is a table;
-            use centrec for the geometric mean of each component.
+        ValueError: If x has zeros, or if it is a table; use centrec for the geometric
+            mean of each component.
     """
     # The labels of a Series can be samples here, and they can be repeated
     values = _read(x, positive=True, name="x", components=False)
@@ -285,11 +315,11 @@ def centrec(X: Union[List[List[float]], np.ndarray, pd.DataFrame]
 
     Returns:
         Array of one row, or DataFrame of one row, 'center', with the columns of X.
-        It is NaN if any value of X is missing.
+        It is NaN if any value of X is missing, negative or infinite.
 
     Raises:
-        ValueError: If X is not a table with samples, if it has zeros, negative or
-            infinite values, or columns that are repeated or not numeric.
+        ValueError: If X is not a table with samples, or if it has zeros, or columns
+            that are repeated or not numeric.
     """
     values = _read(X, positive=True, name="X")
     if values.ndim != 2:

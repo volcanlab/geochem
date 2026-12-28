@@ -4,8 +4,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Dict, Any, Sequence
 
-from ._common import (_check_same_shape, _check_unique, _group_colors,
-                      _missing_message, _options, _warn_text)
+from ._common import (_check_same_shape, _check_unique, _clean_arrays,
+                      _clean_components, _group_colors, _missing_message, _options,
+                      _warn_text)
 from ..utils import _to_float
 
 def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y_col: str = 'Y', fmt: Optional[Dict[str, Any]] = None, opt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> plt.Axes:
@@ -18,6 +19,11 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
     A message warns about the keys of fmt and opt that do not exist, and about the
     columns with numbers written as text ('<5'), which are plotted as categories: use
     preproc() before.
+
+    If x_col or y_col is the name of a component ('SiO2', 'Zr', 'HCO3'), its negative and
+    infinite values are taken as missing, with a warning. The variables with any other
+    name, such as 'LOI', 'Eh', 'd18O' or 'Rb/Sr', can be negative and are not changed. 'Y'
+    is yttrium unless the DataFrame has an 'X' column or an array is labeled 'X'.
 
     Args:
         data: The input DataFrame containing the data OR sequence of two numpy arrays.
@@ -36,7 +42,8 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
         opt (dict, optional): Dictionary to override default behavior/options.
             Defaults:
                 'dropna': True,   # Drop rows with NaN in x_col or y_col
-                'report': True    # Print how many rows have NaN in x_col or y_col.
+                'report': True    # Print how many rows have NaN in x_col or y_col,
+                                  # and the negative or infinite values of components.
                                   # Use False if the caller already reports them.
         ax (matplotlib.axes.Axes, optional): An existing Axes object to plot on.
                                             If None, a new figure and axes are created.
@@ -65,6 +72,9 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
     fmt = _options("fmt", fmt_default, fmt)
     if isinstance(data, pd.DataFrame):
         _warn_text(data, [x_col, y_col])
+        data = _clean_components(data, [x_col, y_col], opt['report'])
+    elif isinstance(data, (list, tuple)) and len(data) == 2:
+        data = _clean_arrays(data, [x_col, y_col], opt['report'])
     return _draw_scatter(data, x_col, y_col, fmt, opt, ax)
 
 
@@ -72,7 +82,7 @@ def _draw_scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str,
                   y_col: str, fmt: Dict[str, Any], opt: Dict[str, Any],
                   ax: Optional[plt.Axes]) -> plt.Axes:
     """
-    Draw the plot of scatter, without the warnings about fmt, opt and text columns.
+    Draw the plot of scatter, without the warnings about fmt, opt and the values.
 
     harker uses it to print these warnings only once, and not in every panel.
 

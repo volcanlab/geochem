@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _options,
+from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _options,
                       _report_missing, _titanium_ppm, _widen)
 from .scatter import scatter
 
@@ -141,12 +141,12 @@ def shervais(data: Union[pd.DataFrame, Sequence[np.ndarray]],
 
     Args:
         data: DataFrame with numeric columns of vanadium, 'V' (ppm), and titanium, as
-            'TiO2' (wt%) or 'Ti' (ppm). If it has both, Ti is used, and TiO2 only in
-            the samples without a positive Ti. TiO2 is converted with Ti (ppm) = 5995
-            TiO2 (wt%). Or a sequence of two 1D arrays [Ti, V], both in ppm: Ti is
-            divided by 1000 here. It is not modified, and the values are not normalized
-            to 100 wt%. Infinite values are treated as missing. Samples in which any of
-            the elements is missing, zero or negative are not plotted.
+            'TiO2' (wt%) or 'Ti' (ppm). If it has both, Ti is used, and TiO2 only in the
+            samples without a positive Ti. TiO2 is converted with Ti (ppm) = 5995 TiO2
+            (wt%). Or a sequence of two 1D arrays [Ti, V], both in ppm: Ti is divided by
+            1000 here. It is not modified, and the values are not normalized to 100 wt%.
+            Negative and infinite values are taken as missing, with a warning. Samples
+            in which any of the elements is missing or zero are not plotted.
         fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms', 'legend'
             and 'show' (True by default). It is not modified.
         opt: Overrides for 'dropna' (True): drop samples without a valid value of each
@@ -181,19 +181,18 @@ def shervais(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, titanium + ["V", groupby])
-        values = _finite(data[titanium + ["V"]])
+        values = _read_amounts(data[titanium + ["V"]])
         values = pd.DataFrame({"Ti": _titanium_ppm(values), "V": values["V"]})
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         values = _arrays_to_frame(["Ti", "V"], data)
     else:
         raise TypeError("data must be a DataFrame or a sequence [Ti, V]")
 
-    not_positive = (values <= 0).any(axis=1).sum()
-    values = values.mask(values <= 0)
+    zero = (values == 0).any(axis=1).sum()
+    values = values.mask(values == 0)
     note = ""
-    if not_positive > 0:
-        note = (f"Of these, {not_positive} have zero or negative values, which are "
-                "not valid in this diagram.")
+    if zero > 0:
+        note = (f"Of these, {zero} have zeros, which are not valid in this diagram.")
     _report_missing(values, values, opt["dropna"], note)
 
     plot_data = pd.DataFrame({_X: values["Ti"] / 1000, _Y: values["V"]})

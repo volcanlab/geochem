@@ -3,13 +3,13 @@
 import re
 from decimal import Decimal
 from numbers import Real
-from typing import Any, List
+from typing import Any, List, Sequence
 
 import numpy as np
 import pandas as pd
 
 from .parameters import getnames_all
-from .utils import _some, calculate_FeOT
+from .utils import _impossible, _some, calculate_FeOT
 
 # A plain number. float() also accepts texts such as '1_000', 'inf' and 'nan'
 _UNSIGNED = r"(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"
@@ -26,6 +26,21 @@ _ABSENT = frozenset([
     "notreported", "sd", "sindato", "sindatos", "dl", "bdl", "bd", "lod", "blod",
     "loq", "bloq", "belowdetection", "belowdetectionlimit", "tr", "trace", "traces",
 ])
+# Names of getnames_all that are not amounts: they can be coordinates, also negative
+_NOT_AMOUNTS = ("X", "Z")
+
+
+def _amount_columns(columns: Sequence[Any]) -> List[str]:
+    """
+    Return the names, of those of getnames_all, that cannot have negative values.
+
+    They are the oxides, the elements, the volatiles and Mg#. 'Y' is yttrium, but not in a
+    table that also has 'X', where both can be coordinates.
+    """
+    columns = pd.Index(columns)
+    excluded = _NOT_AMOUNTS + (("Y",) if "X" in columns else ())
+    return [name for name in dict.fromkeys(getnames_all())
+            if name in columns and name not in excluded]
 
 
 def _parse_geochem_value(value: Any) -> float:
@@ -89,6 +104,9 @@ def _check_iron(df: pd.DataFrame) -> None:
             absent = np.array([_is_absent(item) for item in column], dtype=bool)
             unread[name] = (np.isnan(numbers[name]) & ~absent
                             & column.notna().to_numpy(dtype=bool))
+            # They will be missing, as in calculate_FeOT
+            impossible = (numbers[name] < 0) | np.isinf(numbers[name])
+            numbers[name][impossible] = np.nan
     # The same conditions as calculate_FeOT
     calculated = ((np.isnan(numbers["FeOT"]) | (numbers["FeOT"] == 0))
                   & ((numbers["FeO"] > 0) | (numbers["Fe2O3"] > 0)))
@@ -152,6 +170,10 @@ def preproc_make_numeric_columns(df: pd.DataFrame) -> None:
     - Any other text becomes NaN: 'n.d.', '>5', and also numbers with commas, since
       '1,234' can be 1.234 or 1234. Dates and booleans are not numbers either. The
       number of values lost in each column is printed, with some examples.
+    - Negative and infinite values, which are not possible amounts, become NaN. A warning
+      says in which columns and samples. 'X' and 'Z' keep them, and also 'Y' if there is
+      a column 'X', since they can be coordinates. Other columns, such as 'LOI' or the
+      isotopic ratios, are never changed.
 
     Modifies the DataFrame in place.
 
@@ -192,6 +214,19 @@ def preproc_make_numeric_columns(df: pd.DataFrame) -> None:
         df[cname] = values
         processed.append(f"{cname} (parsed)")
 
+    amounts = _amount_columns(df.columns)
+    text = ""
+    if amounts:
+        clean, text = _impossible(df[amounts])
+        if text:
+            print(f">  {text}")
+            for cname in amounts:
+                if not clean[cname].equals(df[cname]):
+                    df[cname] = clean[cname].to_numpy()
+    if "Y" in relevant_cols and "Y" not in amounts and (df["Y"] < 0).any():
+        print(">  Y has negative values, which were not changed: with a column X, they "
+              "can be coordinates. If Y is yttrium, rename X")
+
     if lost_iron.any():
         labels = df.index[lost_iron].tolist()
         print(f">  Warning: {len(labels)} samples have a text in FeO, Fe2O3 or FeOT, "
@@ -199,7 +234,7 @@ def preproc_make_numeric_columns(df: pd.DataFrame) -> None:
               f"{_some(labels, 10)}")
     if processed:
         print(f">  Processed/verified numeric columns: {'; '.join(processed)}")
-    else:
+    elif not text:
         print(">  No relevant columns found or required processing.")
     print("")
 
@@ -210,7 +245,7 @@ def preproc_calculate_feot(df: pd.DataFrame) -> None:
 
     Uses the `calculate_FeOT` utility function. If 'FeOT' column doesn't
     exist, it will be created. Warnings count the samples where only one of the two
-    oxides has a value, and those with negative or infinite values of iron.
+    oxides has a value, and the negative or infinite values, taken as missing.
     Modifies the DataFrame in place.
 
     Args:
@@ -246,6 +281,7 @@ def preproc(df: pd.DataFrame) -> None:
 
     1. Strips whitespace from column names.
     2. Ensures relevant geochemical columns are numeric, and reports the values lost.
+       Negative and infinite values become missing (NaN), with a warning.
     3. Calculates FeOT.
 
     Modifies the DataFrame in place.

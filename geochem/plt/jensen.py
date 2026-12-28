@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _group_colors,
+from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _group_colors,
                       _missing_message, _options)
 from .trivar import convert_abc_to_xy, triangle, tridata
 from ..utils import cation_percent
@@ -134,14 +134,14 @@ def jensen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             (wt%), or a sequence of three 1D arrays [A, F, M] with the cations
             Al, Fe(total) + Ti and Mg, in % or in any other molar unit. It is not
             modified. FeOT is the total iron as FeO: calculate it before with
-            preproc or calculate_FeOT if the table has FeO and Fe2O3. Infinite
-            values are treated as missing. The normalization to 100 wt% is not
-            necessary, because it does not change the proportions.
+            preproc or calculate_FeOT if the table has FeO and Fe2O3. Negative and
+            infinite values are taken as missing, with a warning. The normalization
+            to 100 wt% is not necessary, because it does not change the proportions.
         fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
             'ms', 'legend' and 'show' (True by default). It is not modified.
         opt: Overrides for 'dropna' (True): drop samples with missing values. It
-            is not modified. Samples with negative values, or with the three
-            components equal to zero, are never plotted.
+            is not modified. Samples with the three components equal to zero are
+            never plotted.
         ax: Axes to draw on. A new figure is created if None.
 
     Returns:
@@ -168,7 +168,7 @@ def jensen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                 f"Required columns not found: {', '.join(missing_cols)}{hint}"
             )
         _check_unique(data, _OXIDES + [fmt["groupby"]])
-        source = _finite(data[_OXIDES]).reset_index(drop=True)
+        source = _read_amounts(data[_OXIDES]).reset_index(drop=True)
         cations = cation_percent(source)
         values = pd.DataFrame({"A": cations["Al2O3"],
                                "F": cations["FeOT"] + cations["TiO2"],
@@ -181,13 +181,13 @@ def jensen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
 
     total = len(source)
     missing = source.isnull().any(axis=1)
-    # Otherwise they would be drawn outside the triangle or divided by zero
-    invalid = ~missing & ((source < 0).any(axis=1) | (source.sum(axis=1) <= 0))
+    # Otherwise they would be divided by zero
+    invalid = ~missing & (source.sum(axis=1) <= 0)
     if missing.any():
         print(_missing_message(missing.sum(), total, source.columns, opt["dropna"]))
     if invalid.any():
-        print(f"{invalid.sum()} samples out of {total} have negative values, or only "
-              "zeros, and are not plotted.")
+        print(f"{invalid.sum()} samples out of {total} have only zeros, and are not "
+              "plotted.")
     values = values[~(invalid | missing) if opt["dropna"] else ~invalid]
 
     groupby = fmt["groupby"]

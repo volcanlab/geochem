@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _missing_message,
+from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _missing_message,
                       _options)
 from .trivar import ternary, triangle, triangle_boundary
 
@@ -91,10 +91,10 @@ def meschede(data: Union[pd.DataFrame, Sequence[np.ndarray]],
 
     Args:
         data: DataFrame with the numeric columns 'Zr', 'Nb' and 'Y', in ppm, or a
-            sequence of three 1D arrays, in ppm, in this order: [Zr, Nb, Y]. The
-            factors of the vertices (Zr/4 and 2Nb) are applied here. It is not
-            modified. Infinite values are treated as missing. Samples in which any
-            of the elements is missing, zero or negative are not plotted.
+            sequence of three 1D arrays, in ppm, in this order: [Zr, Nb, Y]. The factors
+            of the vertices (Zr/4 and 2Nb) are applied here. It is not modified.
+            Negative and infinite values are taken as missing, with a warning. Samples
+            in which any of the elements is missing or zero are not plotted.
         fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
             'ms', 'legend' and 'show' (True by default). It is not modified.
         opt: Overrides for 'dropna' (True): drop samples without a valid value of each
@@ -127,22 +127,22 @@ def meschede(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing_cols:
             raise ValueError(f"Required columns not found: {', '.join(missing_cols)}")
         _check_unique(data, elements + [groupby])
-        values = _finite(data[elements]).reset_index(drop=True)
+        values = _read_amounts(data[elements]).reset_index(drop=True)
     elif isinstance(data, (list, tuple)) and len(data) == 3:
         values = _arrays_to_frame(elements, data)
     else:
         raise TypeError("data must be a DataFrame or a sequence "
                         f"[{', '.join(elements)}]")
 
-    not_positive = (values <= 0).any(axis=1).sum()
+    zero = (values == 0).any(axis=1).sum()
     # The rows are kept, as NaN, so that every group has its color
-    plot_data = values.mask(values <= 0)
+    plot_data = values.mask(values == 0)
     missing = plot_data.isnull().any(axis=1).sum()
     if missing > 0:
         message = _missing_message(missing, len(values), elements, opt["dropna"])
-        if not_positive > 0:
-            message += (f" Of these, {not_positive} have zero or negative values, "
-                        "which are not valid in this diagram.")
+        if zero > 0:
+            message += (f" Of these, {zero} have zeros, which are not valid in this "
+                        "diagram.")
         print(message)
     if isinstance(data, pd.DataFrame) and groupby is not None and (
         groupby in data.columns

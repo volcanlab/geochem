@@ -1,5 +1,53 @@
 # Changelog
 
+## Unreleased
+
+**Negative concentrations are now missing values in all the functions, always with a
+warning.** Before, each function had its own rule. Tables without negative or infinite
+values give the same results.
+
+### Changed
+
+- A concentration (oxide, element, volatile or ion) cannot be negative or infinite. These
+  values are taken as missing (NaN), and one warning says in which columns and samples:
+  `Warning: negative values in K2O (1), P2O5 (2) taken as missing (NaN). Check the samples
+  with index 3, 8.` Then the rules of the missing values apply. The functions change the
+  data of the user only as they did before:
+  - `preproc` and `preproc_make_numeric_columns` write NaN in the table. They kept the
+    values. `X` and `Z` do not change, nor `Y` if there is `X`: they can be coordinates;
+  - `calculate_FeOT`: with FeO = 6 and Fe2O3 = -9999, `FeOT` is 6, with the warning about
+    using only one oxide, as if Fe2O3 were empty. It was NaN. A negative `FeOT`, which was
+    not changed, is now calculated from the oxides, or is NaN;
+  - diagrams that normalize to 100 wt% (`TAS`, `K2O_SiO2`, `miyashiro`, `winchester_floyd`,
+    `R1R2`): a negative TiO2, MnO or P2O5, such as -0.01, does not leave out the sample. It
+    is normalized without that oxide, with a warning (R1 always needs TiO2);
+  - `closure`, and all the functions of `geochem.coda`, do not raise a `ValueError`: the
+    value is missing. They still do it with a negative loss on ignition (`LOI`), which can
+    be real but is not a component;
+  - `molar_proportions` and `cation_percent` calculated with the negative values;
+  - `cipw`, `split_FeOT`, and the diagrams that use them: `minor_as_zero` also takes as zero
+    a negative TiO2, MnO or P2O5, and a negative `FeOT` is replaced by FeO + 0.8998 Fe2O3
+    if both exist;
+  - `scatter` and `harker` do not plot the negative values of components. Any other variable
+    (`LOI`, Eh, isotopic ratios, `Rb/Sr`...) is plotted as before;
+  - `spider` and `spiderplot`: negative values are always missing, also with `as_reported`
+    or without `drop_nonpositive`, which now is only for zeros. `spider_norm` gives NaN;
+  - `tridata` leaves a gap, and `ternary` and `jensen` with `dropna=False` too. `tridata`
+    plotted these samples outside the triangle;
+  - water analyses: a negative `CO3`, or another optional ion, does not leave out the
+    sample. A negative Mg only affects T(K-Mg) in `geothermometers`.
+- Infinite values were already missing in most of the functions, but without a message. Now
+  they have the same warning.
+- The other messages about samples that are not plotted count the negative values as
+  missing, and only the zeros apart.
+
+### Fixed
+
+- In the arrays of `yoder_tilley`, an infinite value made zeros of all the values of its
+  sample, and the message gave a wrong reason.
+- `na_k_mg_diagram`: the names "Full equilibrium" and "Partial equilibrium" do not overlap
+  the numbers of the temperatures.
+
 ## 0.9.0
 
 Diagrams of water analyses. Corrections of `closure`, `AFM` and the ternary diagrams, and

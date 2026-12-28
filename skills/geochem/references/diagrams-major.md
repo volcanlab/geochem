@@ -118,7 +118,7 @@ AFM(data=None, fmt=None, opt=None, ax=None)
   - Do not put `color` in `fmt_plt` with `groupby`: each group has its color, and a message
     says it (TypeError in 0.8.2). To change the colors, use `style_groups` (SKILL.md, section 7).
   - `fmt_str`, such as `"r^"`, replaces `fmt_plt`. With groups, its color is not used.
-- Samples with only zeros, or with a negative value, are not plotted. A message counts the negative ones.
+- Samples with only zeros, or with a negative value, which is a missing one, are not plotted. Messages count them.
 - **Only in 0.8.2** (corrected in 0.9.0):
   - `marker`, `ms`, `linestyle` and `legend` are **ignored**, and also `fmt_str` with a DataFrame
     without groups: use `fmt_plt`. `ax.get_legend().remove()` removes the legend.

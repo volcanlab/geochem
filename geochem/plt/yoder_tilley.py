@@ -6,7 +6,7 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _group_colors,
+from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _group_colors,
                       _options)
 from .scatter import scatter
 from ..norms import cipw
@@ -97,7 +97,9 @@ def _normative_minerals(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         norm = cipw(data, iron=iron, minor_as_zero=opt["minor_as_zero"])
         norm = norm.reset_index(drop=True)
         if iron is None:
-            no_iron = _finite(data[["FeO", "Fe2O3"]]).isnull().any(axis=1).sum()
+            # cipw has already reported the negative and infinite values
+            measured = _read_amounts(data[["FeO", "Fe2O3"]], report=False)
+            no_iron = measured.isnull().any(axis=1).sum()
             if no_iron > 0:
                 print(f"{no_iron} samples out of {len(norm)} lack FeO or Fe2O3. To use "
                       "their total iron ('FeOT'), choose how to divide it with "
@@ -106,13 +108,11 @@ def _normative_minerals(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             ne=norm["ne"] + norm["lc"] + norm["kp"], pl=norm["ab"] + norm["an"])
         values = values[list(_MINERALS)]
     elif isinstance(data, (list, tuple)) and len(data) == len(_MINERALS):
-        values = _arrays_to_frame(_MINERALS, data)
-        limit = _ROUNDING * values.abs().sum(axis=1)
-        values = values.mask(values.abs().le(limit, axis=0), 0.0)
-        invalid = values.isna().any(axis=1) | (values < 0).any(axis=1)
+        values = _arrays_to_frame(_MINERALS, data, rounding=_ROUNDING)
+        invalid = values.isna().any(axis=1)
         if invalid.any():
             print(f"{invalid.sum()} samples out of {len(values)} are not plotted due "
-                  "to missing, infinite or negative values.")
+                  "to missing values.")
         values = values.mask(invalid)
         # They react to form other minerals, so a norm never has both
         impossible = (((values["ne"] > 0) & ((values["hy"] > 0) | (values["Q"] > 0)))
@@ -349,8 +349,9 @@ def yoder_tilley(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str = "3
             SiO2, TiO2, Al2O3, MnO, MgO, CaO, Na2O, K2O, P2O5 and iron. Or a sequence
             of six 1D arrays [ne, pl, di, hy, ol, Q] with normative minerals in wt%,
             where pl is ab + an, and ne can include lc and kp. It is not modified. The
-            analyses are not normalized to 100 wt%. Samples with missing, infinite or
-            negative values are not plotted.
+            analyses are not normalized to 100 wt%. Negative and infinite values are
+            taken as missing, with a warning. Samples with missing values are not
+            plotted.
         kind: '3D' or '2D' (see yoder_tilley_diagram).
         fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
             'ms', 'legend' and 'show' (True by default). It is not modified.

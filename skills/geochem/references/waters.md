@@ -31,8 +31,9 @@ fmt = {"groupby": "Area", "show": False}
 - **`preproc` is not necessary**: these functions read text such as `"<0.1"`. `preproc` does not convert `HCO3`, `CO3`
   or `B`, and after it the values below the limit can no longer be counted.
 - **`censored`**: `"half"` (default) takes `<x` as x/2; `"missing"`, as missing. A message counts them: tell the user.
-- **A missing ion is not zero.** A sample without a necessary ion, or with a negative, infinite or unreadable value, is
-  not plotted, and a message says how many and why. If `CO3` is missing in a sample, it is plotted without it, with a warning.
+- **A missing ion is not zero.** A sample without a necessary ion, or with an unreadable text, is not plotted, and a message
+  says how many and why. A negative or infinite value is a missing one, with a warning (in 0.9.0, also in `CO3` it leaves out the
+  sample). If `CO3` is missing in a sample, it is plotted without it, with a warning.
 - **Never write HCO3 = 0 to plot more samples without asking.** Acid waters (pH under about 4.5) often lack HCO3; zero
   is a reasonable assumption only there, and the figure must say it.
 - **Bicarbonate or alkalinity? Ask, or read the source.** They are two different cases:

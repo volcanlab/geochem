@@ -89,7 +89,7 @@ ternary(data, columns, fmt=None, opt=None, ax=None)
 - **fmt:** `title` (`""`), `verts` (None: the names with their factors, such as `Ti/100`), `vertsize`
   (12), `triangle` (True), `groupby`, `marker`, `linestyle`, `ms`, `legend`, `show` (True).
 - `"triangle": False` adds samples to axes that already have a triangle or a template.
-- Samples with negative values, or with only zeros, are never plotted.
+- Negative values are missing, whatever the names of the columns, with a warning. Samples with only zeros are never plotted.
 
 ```python
 ax = gcplt.ternary(df, ["Rb", "Ba", "Sr"], opt={"factors": (3, 1, 1)},
@@ -131,7 +131,7 @@ convert_abc_to_xy(a, b, c)
   (in 0.8.2, `("", "", "")`: None gives a TypeError).
 - `tridata`: points or lines from three arrays or lists (in 0.8.2, only NumPy arrays): left, top, right. Points with
   infinite values, or with a sum that is not positive, are not plotted, with a message (0.8.2 plots them, even inside the
-  triangle). Other points with negative values plot outside, with a warning: remove them before. It has no groups: call it
+  triangle). Negative values are a gap, with a warning (in 0.9.0 they plot outside the triangle). It has no groups: call it
   once for each. **fmt:** `fmt_plt`, `fmt_str`,
   `label` (None), `show` (**True**: write `"show": False`).
 - `triangle_lineplot`: lines parallel to one side, where the component `icomp` (0 left, 1 top, 2

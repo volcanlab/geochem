@@ -195,8 +195,21 @@ def prepare(original: pd.DataFrame) -> Tuple[pd.DataFrame, List[str]]:
     messages = []
     known = [name for name in dict.fromkeys(gc.getnames_all()) if name in df.columns]
     lost = {}
+    # They can be coordinates: X, Z, and Y if there is X
+    signed = ("X", "Z", "Y") if "X" in known else ("Z",)
     for name in known:
-        lost[name] = before[name].notna() & df[name].isna()
+        numbers = pd.to_numeric(before[name], errors="coerce").astype(float)
+        impossible = (numbers < 0) | np.isinf(numbers)
+        lost[name] = before[name].notna() & df[name].isna() & ~impossible
+        missing = int((impossible & df[name].isna()).sum())
+        if missing:
+            messages.append(f"{name}: {missing} values are negative or infinite and "
+                            "become missing")
+        kept = int((impossible & df[name].notna()).sum())
+        if kept and name not in (*signed, "FeOT"):  # FeOT has its own message
+            messages.append(f"{name}: WARNING, {kept} values are negative or infinite, and "
+                            "preproc of this version of geochem does not change them. "
+                            "Correct them, or leave them empty")
         texts = before.loc[lost[name], name].astype(str).unique()
         if len(texts):
             messages.append(f"{name}: {int(lost[name].sum())} values are text and become "
@@ -221,6 +234,7 @@ def prepare(original: pd.DataFrame) -> Tuple[pd.DataFrame, List[str]]:
             messages.append(f"FeOT: WARNING, {int(replaced.sum())} of them take the place "
                             "of a text of the file. Check these samples")
         iron = df.reindex(columns=["FeO", "Fe2O3"])
+        # Only in geochem 0.9.0 and older: later, preproc has made them missing
         wrong = (iron < 0) | np.isinf(iron)
         not_calculated = wrong.any(axis=1) & (pd.isna(given) | (given == 0))
         if not_calculated.any():

@@ -5,9 +5,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _find_negative, _finite,
-                      _normalize_major, _options, _report_missing,
-                      _report_not_normalized, _warn_incomplete_closure, _widen)
+from ._common import (_arrays_to_frame, _check_unique, _normalize_major, _options,
+                      _read_major, _report_missing, _report_not_normalized,
+                      _warn_incomplete_closure, _widen)
 from .scatter import scatter
 
 # Boundaries of Cox et al. (1979), as (SiO2, Na2O + K2O) pairs in wt%. They are
@@ -281,10 +281,10 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
     Plot samples on a TAS diagram (Na2O + K2O against SiO2).
 
     Args:
-        data: DataFrame with numeric 'SiO2', 'Na2O' and 'K2O' columns (wt%), and
-            the other major oxides to normalize, or a sequence of two 1D arrays
-            [SiO2, Na2O + K2O]. It is not modified. Infinite values are treated as
-            missing. If None, only the diagram is drawn.
+        data: DataFrame with numeric 'SiO2', 'Na2O' and 'K2O' columns (wt%), and the
+            other major oxides to normalize, or a sequence of two 1D arrays [SiO2, Na2O
+            + K2O]. It is not modified. Negative and infinite values are taken as
+            missing, with a warning. If None, only the diagram is drawn.
         fmt: Overrides for 'title', 'abbrev' (see tas_diagram), 'groupby',
             'marker', 'linestyle', 'ms', 'legend', 'grid' (False by default) and
             'show' (True by default). It is not modified.
@@ -335,20 +335,16 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, oxides + [groupby])
-        major = _finite(data[oxides])
-        incomplete = major.isnull().any(axis=1)
-        negative = _find_negative(major)
-        if opt["closure"]:
-            major = _normalize_major(data, oxides)
-        else:
+        values, normalize = _read_major(data, oxides, opt["closure"])
+        major = _normalize_major(values, oxides) if normalize else values
+        incomplete = values[oxides].isnull().any(axis=1)
+        if not opt["closure"]:
             print("Major elements have not been normalized (closed) to 100 wt% "
                   "before plotting.")
-        # Before the sum: the other alkali could hide a negative one
-        major = major.mask(negative)
         plot_data = pd.DataFrame({"SiO2": major["SiO2"],
                                   _ALKALIS: major["Na2O"] + major["K2O"]})
         # The rows are kept, as NaN, so that scatter still knows every group
-        not_normalized = plot_data.isnull().any(axis=1) & ~incomplete & ~negative
+        not_normalized = plot_data.isnull().any(axis=1) & ~incomplete
         if incomplete.any() and opt["dropna"]:
             print(f"{incomplete.sum()} samples of a total of {len(data)} have been "
                   "removed for having missing values.")
@@ -362,13 +358,12 @@ def TAS(data: Union[pd.DataFrame, Sequence[np.ndarray], None] = None,
             if ungrouped > 0:
                 print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
                       "value and are not plotted.")
-        if opt["closure"]:
-            _warn_incomplete_closure(data, plot_data)
+        if normalize:
+            _warn_incomplete_closure(values, plot_data)
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         values = _arrays_to_frame(["SiO2", _ALKALIS], data)
-        negative = _find_negative(values)
-        _report_missing(values, values, opt["dropna"], excluded=negative)
-        plot_data = values.mask(negative)
+        _report_missing(values, values, opt["dropna"])
+        plot_data = values
     else:
         raise TypeError("data must be a DataFrame or a sequence [SiO2, Na2O + K2O]")
 

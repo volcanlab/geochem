@@ -4,7 +4,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, List, Optional, Any, Dict, Sequence
 
-from ._common import _options, _warn_text
+from ._common import (_clean_arrays, _clean_components, _options,
+                      _warn_text)
 from .scatter import _draw_scatter
 from ..parameters import getnames_major
 
@@ -23,8 +24,9 @@ def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2',
             `legend` has no effect.
         opt: Options dictionary (see scatter function).
 
-    Unknown keys of fmt and opt, and columns with numbers written as text, are
-    reported as in scatter, only once for the figure.
+    Unknown keys of fmt and opt, columns with numbers written as text, and the negative
+    or infinite values of components, which are taken as missing, are reported as in
+    scatter, only once for the figure.
         
     Returns:
         plt.Figure: The generated figure containing the grid of subplots.
@@ -49,6 +51,9 @@ def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2',
         raise ValueError("No y-variables specified or found for plotting.")
     if isinstance(data, pd.DataFrame):
         _warn_text(data, [x_col, *y_cols])
+        data = _clean_components(data, [x_col, *y_cols], opt['report'])
+    elif isinstance(data, (list, tuple)):
+        data = _clean_arrays(data, [x_col, *y_cols], opt['report'])
         
     # Determine grid size
     ncols = 3

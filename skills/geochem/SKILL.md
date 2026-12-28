@@ -27,6 +27,8 @@ This skill describes version 0.9.0. If the version is older, propose to update i
 
 - **0.8.2** does not have the functions of water analyses, and `closure` accepts wrong values without a message. The notes
   *In 0.8.2* of this skill say what is different; ignore them with 0.9.0. The other examples work with both.
+- **After 0.9.0** (in the repository, not yet in PyPI), negative and infinite concentrations are missing values, with a warning.
+  The notes *In 0.9.0* say what is different: [details](references/data-and-utilities.md#negative-and-infinite-values).
 - **0.8.1 and 0.8.0**, also: `geochem.coda` gives **wrong results without an error** with a DataFrame, and `preproc` loses
   text without a message.
 
@@ -185,10 +187,11 @@ major oxides. Seven are mandatory (SiO2 Al2O3 FeOT MgO CaO Na2O K2O) and three a
 tolerated if missing (TiO2 MnO P2O5):
 
 - one of the three is missing: it plots, with a `Warning`: a first approximation;
-- a *sample* lacks one of the seven: it is not plotted, nor with a negative oxide;
+- a *sample* lacks one of the seven: it is not plotted;
+- a negative oxide is a missing one, with a warning. **In 0.9.0**, one of the ten is enough to leave out the sample;
 - a *column* of the seven does not exist: the values are plotted **without normalizing**;
-- `opt={"closure": False}` plots the values as they are. Samples with negative oxides are left out,
-  with a message. **In 0.8.2 they are plotted** (Na2O + K2O can look valid): remove them before.
+- `opt={"closure": False}` plots the values as they are. Samples with a negative oxide in an axis are left
+  out, with a message. **In 0.8.2 they are plotted** (Na2O + K2O can look valid): remove them before.
 
 Do not normalize the table before: the functions do it. Ratios and ternaries do not need it.
 
@@ -330,7 +333,7 @@ gcplt.triangle_boundary([(50, 0, 50), (20, 80, 0)], ax=ax,   # placeholder coord
 | `preproc` warns that values become missing | Often commas, for decimals or for thousands: do not guess ([recipe](references/data-and-utilities.md#load-and-rename)) |
 | `Repeated columns` | Two columns with the same component, also if only the spaces differ: keep one |
 | `FeOT was calculated with one oxide` | `FeO` or `Fe2O3` is missing: check that the other one is the total iron ([details](references/data-and-utilities.md#calculate_feot-total-iron-as-feo)) |
-| `FeOT is missing (NaN) in`, `FeOT is negative or infinite` | A negative or infinite value of iron, such as -9999: correct it with the source ([details](references/data-and-utilities.md#calculate_feot-total-iron-as-feo)) |
+| `negative values in ... taken as missing`; in 0.9.0, `FeOT is missing (NaN) in`, `have negative values` | A concentration cannot be negative, and -9999 is a code: tell the user which ones ([details](references/data-and-utilities.md#negative-and-infinite-values)) |
 | `FeOT cannot be calculated` | A value of iron is a text such as `3,2`: correct it with the source ([details](references/data-and-utilities.md#calculate_feot-total-iron-as-feo)) |
 | Few or no numbers in a logarithmic axis; a group hides another | See [customization.md](references/customization.md) |
 | `scatter` or `harker` with an axis in the wrong order, or `has text, such as` | The column is text (`"1"`, `"<5"`), plotted as categories: use `preproc`. In 0.8.2 there is no message |
@@ -343,7 +346,7 @@ gcplt.triangle_boundary([(50, 0, 50), (20, 80, 0)], ax=ax,   # placeholder coord
 | `cannot be ...: it is an axis` | `groupby` must not be a plotted variable |
 | `module 'geochem' has no attribute 'plt'` | `import geochem.plt as gcplt` |
 | Titles or symbols missing after `AFM`, `triangle` or `tridata` | In 0.8.2 they add keys to your `fmt` and `opt`: pass a new dictionary, `fmt={**fmt}`, each time |
-| `data has negative values`, `data has infinite values`, `Columns with text` | `gc.closure`: correct or leave out these samples or columns. **In 0.8.2 there is no error, and the numbers are wrong** |
+| `Columns with text`; in 0.9.0, `data has negative values`, `data has infinite values` | `gc.closure`: correct or leave out these samples or columns. **In 0.8.2 there is no error, and the numbers are wrong** |
 | `AFM` ignores `marker`, `ms`, `legend` | geochem 0.8.2: update it, or use `"fmt_plt": {"marker": "s", "linestyle": "", "ms": 6}` (all three keys) |
 
 ## 11. Scientific rules

@@ -5,9 +5,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _find_negative, _finite,
-                      _normalize_major, _options, _report_missing,
-                      _warn_incomplete_closure, _widen)
+from ._common import (_arrays_to_frame, _check_unique, _normalize_major, _options,
+                      _read_major, _report_missing, _warn_incomplete_closure, _widen)
 from .scatter import scatter
 
 # All boundaries are (SiO2, K2O) pairs in wt%, from the highest to the lowest K2O.
@@ -143,9 +142,9 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     Plot samples on the K2O-SiO2 diagram.
 
     Args:
-        data: DataFrame with numeric 'SiO2' and 'K2O' columns (wt%), or a
-            sequence of two 1D arrays [SiO2, K2O]. It is not modified. Infinite
-            values are treated as missing.
+        data: DataFrame with numeric 'SiO2' and 'K2O' columns (wt%), or a sequence of
+            two 1D arrays [SiO2, K2O]. It is not modified. Negative and infinite values
+            are taken as missing, with a warning.
         scheme: 'peccerillo', 'lemaitre' or 'rickwood' (see k2o_diagram).
         fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
             'legend' and 'show' (True by default). It is not modified.
@@ -186,27 +185,23 @@ def K2O_SiO2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, ["SiO2", "K2O", groupby])
-        values = _finite(data[["SiO2", "K2O"]])
-        negative = _find_negative(values)
-        if opt["closure"]:
-            plot_data = _normalize_major(data, ["SiO2", "K2O"])
-        else:
-            plot_data = values.copy()
-        plot_data = plot_data.mask(negative)
-        _report_missing(values, plot_data, opt["dropna"], excluded=negative)
+        values, normalize = _read_major(data, ["SiO2", "K2O"], opt["closure"])
+        measured = values[["SiO2", "K2O"]]
+        plot_data = _normalize_major(values, ["SiO2", "K2O"]) if normalize \
+            else measured.copy()
+        _report_missing(measured, plot_data, opt["dropna"])
         if groupby is not None and groupby in data.columns:
             plot_data[groupby] = data[groupby]
             ungrouped = data[groupby].isnull().sum()
             if ungrouped > 0:
                 print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
                       "value and are not plotted.")
-        if opt["closure"]:
-            _warn_incomplete_closure(data, plot_data)
+        if normalize:
+            _warn_incomplete_closure(values, plot_data)
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         values = _arrays_to_frame(["SiO2", "K2O"], data)
-        negative = _find_negative(values)
-        _report_missing(values, values, opt["dropna"], excluded=negative)
-        plot_data = values.mask(negative)
+        _report_missing(values, values, opt["dropna"])
+        plot_data = values
     else:
         raise TypeError("data must be a DataFrame or a sequence [SiO2, K2O]")
 

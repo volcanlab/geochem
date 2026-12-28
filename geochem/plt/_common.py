@@ -3,11 +3,12 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from typing import Any, Dict, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from ..parameters import getnames_all, getnames_major
-from ..preproc import _NUMBER, _WITH_COMMA, _is_absent
-from ..utils import _check_amounts, _close, _to_float
+from ..parameters import getnames_all, getnames_major, getvalues_ions
+from ..preproc import (_NOT_AMOUNTS, _NUMBER, _WITH_COMMA, _amount_columns,
+                       _is_absent)
+from ..utils import _check_amounts, _close, _discard_impossible, _has_text, _to_float
 
 # The correct normalization to 100 wt% uses the ten major oxides. A sample can be
 # normalized without the last three, as a first approximation: if they add up to
@@ -21,9 +22,8 @@ _TI_PPM = 5995
 # Columns with labels, in lower case: a text such as '12' is a name there, not a number
 _LABEL_COLUMNS = ("sample", "source", "type", "description")
 
-# Names of getnames_all that are not chemical components: their text can be a label. 'Y'
-# is not here because it is yttrium
-_NOT_CHEMICAL = ("X", "Z")
+# Components of waters that are not in getnames_all
+_WATER_NAMES = ("B", *getvalues_ions())
 
 
 def _is_number_text(text: str) -> bool:
@@ -83,7 +83,8 @@ def _warn_text(data: pd.DataFrame, columns: Sequence[Any]) -> None:
     component any text is reported; in other columns, only if all of it are numbers,
     such as '1' or '<5', since text can be a valid label.
     """
-    components = set(getnames_all()) - set(_NOT_CHEMICAL)
+    # The text of the others can be a label. 'Y' is yttrium
+    components = set(getnames_all()) - set(_NOT_AMOUNTS)
     for name in dict.fromkeys(columns):
         # scatter raises the error of the missing and the repeated columns
         if name not in data.columns or isinstance(data[name], pd.DataFrame):
@@ -106,16 +107,123 @@ def _warn_text(data: pd.DataFrame, columns: Sequence[Any]) -> None:
                   f"plotted as categories and not as numbers. {advice}.")
 
 
-def _finite(data: pd.DataFrame) -> pd.DataFrame:
+def _read_amounts(data: pd.DataFrame, report: bool = True) -> pd.DataFrame:
     """
-    Return a float copy of data, with infinite values as missing (NaN).
+    Return a float copy of data, with negative and infinite values as missing (NaN).
+
+    A warning says in which columns and samples they are. Read each column only once, or
+    use report=False afterwards, so that it is not repeated.
 
     Raises:
         ValueError: If a column has booleans, dates or complex numbers.
     """
     for i, name in enumerate(data.columns):
         _check_amounts(str(name), data.iloc[:, i])
-    return _to_float(data).replace([np.inf, -np.inf], np.nan)
+    return _discard_impossible(_to_float(data), report=report)
+
+
+def _read_major(data: pd.DataFrame, columns: Sequence[str],
+                closure: bool) -> Tuple[pd.DataFrame, bool]:
+    """
+    Read the columns of a diagram, and the major oxides if it has to normalize them.
+
+    Args:
+        data: DataFrame with the columns. It is not modified.
+        columns: Components that the diagram uses. They must exist in data.
+        closure: Whether the user wants to normalize the major oxides to 100 wt%.
+
+    Returns:
+        The values, as _read_amounts, and whether they can be normalized: if a column of
+        _CLOSURE_REQUIRED does not exist, a message says it.
+
+    Raises:
+        ValueError: If a major oxide is repeated in data and has to be normalized.
+    """
+    missing = [col for col in _CLOSURE_REQUIRED if col not in data.columns]
+    used = list(columns)
+    if closure and not missing:
+        _check_unique(data, getnames_major())
+        used += [col for col in getnames_major() if col in data.columns]
+    values = _read_amounts(data[list(dict.fromkeys(used))])
+    if closure and missing:
+        print("Plotting without normalizing to 100 wt%. "
+              f"Columns not found: {', '.join(missing)}.")
+    return values, closure and not missing
+
+
+def _has_numbers(values: Any, *, allow_text: bool = False) -> bool:
+    """Rule out non-amount types and, unless allowed, text."""
+    try:
+        _check_amounts("", values)
+    except ValueError:
+        return False
+    return allow_text or not _has_text(values)
+
+
+def _component_names(names: Sequence[Any]) -> List[Any]:
+    """
+    Return which of the names to plot are amounts, without negative values.
+
+    They are those of _amount_columns and the components of waters. Any other variable,
+    such as LOI, Eh, an isotopic ratio, a balance or R1, can be really negative.
+    """
+    stripped = [str(name).strip() for name in names]
+    amounts = {*_amount_columns(stripped), *_WATER_NAMES}
+    return [name for name, text in zip(names, stripped) if text in amounts]
+
+
+def _clean_components(data: pd.DataFrame, columns: Sequence[Any],
+                      report: bool) -> pd.DataFrame:
+    """
+    Take as missing the negative and infinite values of the components to plot.
+
+    It is for the plots of any variable: see _component_names. The columns with text are
+    not changed: _warn_text reports them.
+
+    Returns:
+        data, or a copy of it if there are any of these values.
+    """
+    amounts = set(_component_names(data.columns))
+    # scatter raises the error of the missing and the repeated columns
+    used = [name for name in dict.fromkeys(columns)
+            if name in amounts and not isinstance(data[name], pd.DataFrame)
+            and _has_numbers(data[name])]
+    values = _to_float(data[used])
+    clean = _discard_impossible(values, report=report)
+    if clean is values:
+        return data
+    data = data.copy()
+    for name in used:
+        if not clean[name].equals(values[name]):
+            data[name] = clean[name].to_numpy()
+    return data
+
+
+def _clean_arrays(arrays: Sequence[Any], names: Sequence[Any],
+                  report: bool) -> List[Any]:
+    """Do the same as _clean_components with a list of arrays, one for each name."""
+    arrays = list(arrays)
+    amounts = _component_names(names)
+    tables = {}
+    for i, (name, array) in enumerate(zip(names, arrays)):
+        # Unlike DataFrame columns, arrays are always plotted as numbers.
+        if name in amounts and np.size(array) > 0 and _has_numbers(array, allow_text=True):
+            values = np.atleast_1d(_to_float(array))
+            # An array of two dimensions has several series
+            table = pd.DataFrame(values.reshape(len(values), -1))
+            tables[i] = table.set_axis([name] * table.shape[1], axis=1)
+    if len({len(table) for table in tables.values()}) != 1:
+        return arrays  # scatter raises the error of the different lengths
+    values = pd.concat(tables.values(), axis=1)
+    clean = _discard_impossible(values, positions=True, report=report)
+    if clean is values:
+        return arrays
+    start = 0
+    for i, table in tables.items():
+        part = clean.iloc[:, start:start + table.shape[1]].to_numpy()
+        arrays[i] = part.reshape(np.shape(arrays[i]))
+        start += table.shape[1]
+    return arrays
 
 
 def _titanium_ppm(values: pd.DataFrame) -> pd.Series:
@@ -123,7 +231,7 @@ def _titanium_ppm(values: pd.DataFrame) -> pd.Series:
     Return Ti in ppm from the columns 'Ti' (ppm), 'TiO2' (wt%) or both.
 
     With both, TiO2 is used only in the samples without a positive Ti. The values must
-    be floats without infinite values, as _finite returns them.
+    be floats without infinite values, as _read_amounts returns them.
     """
     if "TiO2" not in values.columns:
         return values["Ti"]
@@ -135,9 +243,19 @@ def _titanium_ppm(values: pd.DataFrame) -> pd.Series:
     return converted
 
 
-def _arrays_to_frame(names: Sequence[str], arrays: Sequence[Any]) -> pd.DataFrame:
+def _arrays_to_frame(names: Sequence[str], arrays: Sequence[Any],
+                     signed: Sequence[str] = (), rounding: float = 0,
+                     report: bool = True) -> pd.DataFrame:
     """
-    Return a float DataFrame, with a column for each array, as _finite does.
+    Return a float DataFrame, with a column for each array, as _read_amounts does.
+
+    Args:
+        names: Names of the columns.
+        arrays: One 1D array for each name. They are not modified.
+        signed: Names of the variables that can be negative, such as R1.
+        rounding: Values below this fraction of their sample are only errors of rounding,
+            also the negative ones, and become zero.
+        report: Print the warning about negative and infinite values.
 
     Raises:
         ValueError: If any item is not 1D, if they have different lengths, or if they
@@ -153,7 +271,12 @@ def _arrays_to_frame(names: Sequence[str], arrays: Sequence[Any]) -> pd.DataFram
     ):
         raise ValueError(f"[{', '.join(map(str, names))}] must be 1D arrays of the "
                          "same length")
-    return _finite(pd.DataFrame(dict(zip(names, columns))))
+    values = _to_float(pd.DataFrame(dict(zip(names, columns))))
+    if rounding > 0:
+        sizes = values.abs().where(np.isfinite(values))
+        limits = rounding * sizes.sum(axis=1)
+        values = values.mask(sizes.le(limits, axis=0), 0.0)
+    return _discard_impossible(values, signed, positions=True, report=report)
 
 
 def _check_same_shape(names: Sequence[str], arrays: Sequence[Any],
@@ -185,61 +308,41 @@ def _check_unique(data: pd.DataFrame, columns: Sequence[Any]) -> None:
                          f"{', '.join(repeated)}")
 
 
-def _normalize_major(data: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame:
+def _normalize_major(values: pd.DataFrame, columns: Sequence[str]) -> pd.DataFrame:
     """
     Close the major oxides to 100 wt% and return some of them.
 
     Args:
-        data: DataFrame with the major oxides (wt%). It is not modified.
-            Infinite values are treated as missing.
-        columns: Major oxides to return. They must exist in data.
+        values: DataFrame of _read_major, if it can be normalized. It is not modified.
+        columns: Major oxides to return.
 
     Returns:
-        New DataFrame with the requested columns and every row of data. Samples
-        that lack any of _CLOSURE_REQUIRED, or with a negative oxide, are returned as
-        NaN; report them with _report_missing. Those of _CLOSURE_OPTIONAL are used
-        where present; call _warn_incomplete_closure to report the samples without
-        them. If a column of _CLOSURE_REQUIRED does not exist, the values are returned
-        without normalizing, also the negative ones, and a message is printed: exclude
-        the samples of _find_negative.
-
-    Raises:
-        ValueError: If a major oxide is repeated in data and has to be normalized.
+        New DataFrame with the requested columns and every row of values. Samples that
+        lack any of _CLOSURE_REQUIRED are returned as NaN; report them with
+        _report_missing. Those of _CLOSURE_OPTIONAL are used where present; call
+        _warn_incomplete_closure to report the samples without them.
     """
-    columns = list(columns)
-    missing = [col for col in _CLOSURE_REQUIRED if col not in data.columns]
-    if missing:
-        print("Plotting without normalizing to 100 wt%. "
-              f"Columns not found: {', '.join(missing)}.")
-        return _finite(data[columns])
-
-    _check_unique(data, getnames_major())
-    major = _finite(data[[col for col in getnames_major() if col in data.columns]])
+    major = values[[col for col in getnames_major() if col in values.columns]]
     incomplete = major[list(_CLOSURE_REQUIRED)].isnull().any(axis=1)
-    # A negative oxide, also one that is not plotted, would give a wrong sum
-    invalid = incomplete | (major < 0).any(axis=1)
     # The rows are kept, as NaN, so that scatter still knows every group.
     closed = pd.DataFrame(_close(major.to_numpy(), 100), index=major.index,
                           columns=major.columns)
-    return closed[columns].mask(invalid)
+    return closed[list(columns)].mask(incomplete)
 
 
-def _warn_incomplete_closure(data: pd.DataFrame, plot_data: pd.DataFrame) -> None:
+def _warn_incomplete_closure(values: pd.DataFrame, plot_data: pd.DataFrame) -> None:
     """
     Print a warning if plotted samples were normalized without the ten major oxides.
 
     Call it only if the samples were normalized, and before drawing the figure.
 
     Args:
-        data: DataFrame given to _normalize_major.
+        values: DataFrame given to _normalize_major.
         plot_data: The same rows, with the plotted variables and, when grouping, the
             group. Samples with any missing value here are not plotted or counted.
     """
-    if any(col not in data.columns for col in _CLOSURE_REQUIRED):
-        return  # _normalize_major did not normalize
     plotted = plot_data.notna().all(axis=1).to_numpy()
-    present = [col for col in _CLOSURE_OPTIONAL if col in data.columns]
-    minor = _finite(data[present])[plotted].reindex(columns=_CLOSURE_OPTIONAL)
+    minor = values.reindex(columns=_CLOSURE_OPTIONAL)[plotted]
     missing = minor.isnull()
     incomplete = missing.any(axis=1).sum()
     if incomplete > 0:
@@ -267,31 +370,11 @@ def _report_not_normalized(count: int, total: int) -> None:
     if count > 0:
         print(f"{count} samples out of {total} cannot be normalized to 100 wt% and are "
               "not plotted: they lack one or more of "
-              f"{', '.join(_CLOSURE_REQUIRED)}, or have a negative major oxide, or "
-              "only zeros.")
-
-
-def _find_negative(values: pd.DataFrame) -> pd.Series:
-    """
-    Tell which samples have negative values, and print how many.
-
-    Use it before adding or dividing the columns: the result can look valid, such as
-    Na2O + K2O with a negative K2O. Samples that also lack a value are not included,
-    since they are reported as missing.
-
-    Args:
-        values: The measured values that the diagram uses, as _finite returns them.
-    """
-    negative = (values < 0).any(axis=1) & values.notnull().all(axis=1)
-    if negative.any():
-        names = ", ".join(map(str, values.columns[(values[negative] < 0).any()]))
-        print(f"{negative.sum()} samples out of {len(values)} have negative values "
-              f"({names}) and are not plotted.")
-    return negative
+              f"{', '.join(_CLOSURE_REQUIRED)}, or have only zeros.")
 
 
 def _report_missing(values: pd.DataFrame, plot_data: pd.DataFrame, dropna: bool,
-                    note: str = "", excluded: Optional[pd.Series] = None) -> None:
+                    note: str = "") -> None:
     """
     Print why some samples are not plotted, counting each one only once.
 
@@ -303,14 +386,10 @@ def _report_missing(values: pd.DataFrame, plot_data: pd.DataFrame, dropna: bool,
         plot_data: The same variables as they will be plotted.
         dropna: Whether scatter will drop the samples with missing values.
         note: Explanation to add to the message about missing values.
-        excluded: Samples already reported by _find_negative, which are not counted.
     """
     x_col, y_col = values.columns
     missing = values.isnull().any(axis=1)
     not_normalized = plot_data[[x_col, y_col]].isnull().any(axis=1) & ~missing
-    if excluded is not None:
-        missing &= ~excluded
-        not_normalized &= ~excluded
     if missing.any():
         message = _missing_message(missing.sum(), len(values), [x_col, y_col], dropna)
         print(f"{message} {note}".strip())

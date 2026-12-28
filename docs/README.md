@@ -179,9 +179,8 @@ where available; omitting any prints a warning because the resulting positions
 are a first approximation (especially for basalts rich in Ti or P). If a
 required closure column is absent, the plot uses unnormalized values, provided
 its axis columns are present. If the required columns exist but a sample lacks
-one of their values, or has a negative major oxide, that sample cannot be normalized
-and is not plotted. Without normalizing, samples in which a plotted oxide is negative are
-not plotted either.
+one of their values, that sample cannot be normalized and is not plotted. A negative
+oxide is a missing one ([details](#negative-and-infinite-values)).
 Closure does not apply to array inputs.
 
 ### Major-oxide classification and series
@@ -279,9 +278,10 @@ the last table are in `geochem` and in `geochem.plt`, and have these options as 
 | `tolerance` | `5` | A warning counts the samples with a charge balance error over this value (%). `None` skips it. |
 | `drop_unbalanced` | `False` | Leaves out these samples. Only in the diagrams. |
 
-- **A missing ion is not zero.** Samples without one of the ions used, or with a negative,
-  infinite or unreadable value, are not plotted, and a message counts them. If `CO3` exists
-  but is missing in a sample, the sample is plotted without it, with a warning.
+- **A missing ion is not zero.** Samples without one of the ions used, or with an unreadable
+  text, are not plotted, and a message counts them. Negative and infinite values are missing.
+  If `CO3` exists but is missing in a sample, the sample is plotted without it, with a
+  warning.
 - `HCO3` can be the total alkalinity expressed as HCO3 only if HCO3 and CO3 are practically
   the only species that contribute to it: not with a pH over about 9.5, or with much borate,
   silicate, sulfide or organic acids (Hem, 1985). If you give the alkalinity, do not give
@@ -376,24 +376,24 @@ becomes missing, and `preproc` prints which ones. If such a text is in `FeO`, `F
 `FeOT` and `FeOT` would have to be calculated without it, `preproc` raises a `ValueError`
 and does not change the table; `n.d.`, `-` and similar texts only mean that there is no
 value. If only one of `FeO` and `Fe2O3` has a value, `FeOT` is calculated from it, and a
-warning counts these samples: it is correct only if that oxide is the total iron. With a
-negative or infinite oxide, such as the code -9999, `FeOT` is not calculated (NaN), and a
-warning says in which samples. The options below do not undo these changes.
+warning counts these samples: it is correct only if that oxide is the total iron. A
+negative or infinite value, such as the code -9999, becomes missing, with a warning. The
+options below do not undo these changes.
 
 Each adjustment has its own key in `opt`:
 
 | Option | Default | What it does |
 |---|---|---|
-| `drop_nonpositive` | `True` | Takes zero and negative values as missing: a logarithmic axis cannot show them. |
+| `drop_nonpositive` | `True` | Takes zeros as missing: a logarithmic axis cannot show them. |
 | `drop_empty` | `True` | Leaves out of the axis the elements without any valid value. Their neighbors become contiguous. |
 | `bridge_gaps` | `True` | Joins the values at both sides of a gap with a **dashed** line (dotted if the line of the user is not solid). Solid lines join only contiguous elements with a value. |
 | `max_gap` | `None` | Maximum number of consecutive missing elements that `bridge_gaps` joins. `None` joins all the gaps; `2` leaves open those of three or more elements; `0` leaves all of them open. Elements left out by `drop_empty` do not count. |
 | `calc_from_oxides` | `False` | Calculates K, Ti and P (ppm) from `K2O`, `TiO2` and `P2O5` (wt%), only where there is no valid measured value (a zero discarded by `drop_nonpositive` is not valid), and draws them with **hollow** markers. The factors are 8302, 5995 and 4364. These estimates can be unrealistic. In `spiderplot`, use it only with data in ppm. |
 | `dropna` | `False` | Plots only the samples with a value for every element left on the axis. |
-| `as_reported` | `False` | Turns off all the options above, even if they are given: the values of the table are plotted without changes, except the infinite ones. |
+| `as_reported` | `False` | Turns off all the options above, even if they are given: the values of the table are plotted without changes, except the negative and infinite ones. |
 | `report` | `True` | Prints what was done. |
 
-Infinite values are always taken as missing. `fmt['note']=False` removes the note under
+Negative and infinite values are always taken as missing. `fmt['note']=False` removes the note under
 the axes, also that of a previous call on the same `ax`.
 
 ```python
@@ -413,6 +413,25 @@ For DataFrame workflows:
 - standard names in DataFrames should follow the symbols defined in `geochem.parameters`;
 - metadata columns such as `Sample`, `Source`, `Type`, or `Description` can be
   kept alongside the geochemical data.
+
+### Negative and infinite values
+
+A concentration cannot be negative or infinite. All the functions **take these values as
+missing (NaN) and print a warning** with the columns and the samples. Then the rules of the
+missing values apply: for example, a sample with P2O5 = -0.01 is normalized to 100 wt%
+without P2O5, and a sample without a valid K2O is not plotted in `TAS`.
+
+- `preproc` writes the NaN in the table, as its other changes. The other functions do not
+  change the data (`calculate_FeOT` only changes `FeOT`).
+- It is for oxides, elements, volatiles, ions and `Mg#`. Other columns are not changed,
+  because they can be really negative: `LOI` (the iron takes oxygen), Eh, isotopic ratios,
+  balances, or R1. `X` and `Z` are not changed either, nor `Y` together with `X`, since they
+  can be coordinates; without `X`, `Y` is yttrium.
+- `scatter` and `harker` use the names of the variables to decide. The three components of
+  `ternary` and `tridata`, and the columns of `closure` and `geochem.coda`, cannot be
+  negative whatever their names. With a negative `LOI`, `closure` and `coda` raise a
+  `ValueError`: it can be real, but it is not a component.
+- `opt={"report": False}`, in the functions that have it, also turns off this warning.
 
 Useful column-name helpers:
 
@@ -469,9 +488,9 @@ gc.closure(arr, total=100)
 ```
 
 `closure` leaves missing values out of the sum, so the other components of those samples
-are overestimated: a warning says how many samples are affected. Negative or infinite
-values, text and repeated columns raise a `ValueError`. Select complete analyses, without
-`FeO` and `Fe2O3` if you use `FeOT`.
+are overestimated: a warning says how many samples are affected. Negative and infinite
+values are missing, with a warning. Text and repeated columns raise a `ValueError`.
+Select complete analyses, without `FeO` and `Fe2O3` if you use `FeOT`.
 
 The functions of `geochem.coda` (`closure`, `clr`, `alr`, `centrec`, `pertur`, `power`,
 `geom`) work with compositions, in arrays, or in a DataFrame or a Series with only the
@@ -485,8 +504,8 @@ coda.clr(oxides)                 # DataFrame with the same samples and columns
 coda.alr(oxides, "SiO2")         # ln(x / SiO2), without the column SiO2
 ```
 
-Zeros and negative values raise a `ValueError` where a logarithm is needed; samples with
-missing values give NaN.
+Zeros raise a `ValueError` where a logarithm is needed; samples with missing values, also
+the negative ones, give NaN.
 
 ## Documentation
 

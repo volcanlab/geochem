@@ -113,7 +113,7 @@ Everything is printed. Read it, and tell the user what matters.
 
 | `opt` | Default | Effect |
 |---|---|---|
-| `drop_nonpositive` | True | zero and negative values are missing (the axis is logarithmic) |
+| `drop_nonpositive` | True | zeros are missing (the axis is logarithmic). Negative values always are, with a warning; in 0.9.0, only with this option |
 | `drop_empty` | True | elements without any value are left out of the axis |
 | `bridge_gaps` | True | a **dashed** line joins the values at both sides of a gap: it is not data |
 | `max_gap` | None | maximum number of consecutive missing elements to join. None: all; 0: none |

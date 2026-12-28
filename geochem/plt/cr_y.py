@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _options,
+from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _options,
                       _report_missing, _widen_log)
 from .scatter import scatter
 
@@ -134,9 +134,9 @@ def cr_y(data: Union[pd.DataFrame, Sequence[np.ndarray]],
 
     Args:
         data: DataFrame with the numeric columns 'Y' and 'Cr', in ppm, or a sequence of
-            two 1D arrays, in ppm, in this order: [Y, Cr]. It is not modified. Infinite
-            values are treated as missing. Samples in which any of the elements is
-            missing, zero or negative are not plotted.
+            two 1D arrays, in ppm, in this order: [Y, Cr]. It is not modified. Negative
+            and infinite values are taken as missing, with a warning. Samples in which
+            any of the elements is missing or zero are not plotted.
         fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms', 'legend'
             and 'show' (True by default). It is not modified.
         opt: Overrides for 'dropna' (True): drop samples without a valid value of each
@@ -169,19 +169,19 @@ def cr_y(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, elements + [groupby])
-        values = _finite(data[elements])
+        values = _read_amounts(data[elements])
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         values = _arrays_to_frame(elements, data)
     else:
         raise TypeError("data must be a DataFrame or a sequence [Y, Cr]")
 
-    not_positive = (values <= 0).any(axis=1).sum()
+    zero = (values == 0).any(axis=1).sum()
     # The rows are kept, as NaN, so that every group has its color
-    plot_data = values.mask(values <= 0)
+    plot_data = values.mask(values == 0)
     note = ""
-    if not_positive > 0:
-        note = (f"Of these, {not_positive} have zero or negative values, which cannot "
-                "be plotted on logarithmic axes.")
+    if zero > 0:
+        note = (f"Of these, {zero} have zeros, which cannot be plotted on logarithmic "
+                "axes.")
     _report_missing(plot_data, plot_data, opt["dropna"], note)
 
     if isinstance(data, pd.DataFrame) and groupby is not None and (

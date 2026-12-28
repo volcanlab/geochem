@@ -1,6 +1,6 @@
 # Data, cleaning, and numerical tools
 
-Contents: loading a table, names and units, `preproc`, FeOT, closure, moles and cations, lists of
+Contents: loading a table, names and units, `preproc`, negative values, FeOT, closure, moles and cations, lists of
 names, reference values, log-ratios (`geochem.coda`).
 
 ```python
@@ -85,6 +85,37 @@ gc.preproc(clean)
 print(clean)
 ```
 
+## Negative and infinite values
+
+A concentration cannot be negative or infinite. **After 0.9.0**, every function takes these values as missing, and
+prints one warning with the columns and the samples:
+
+```text
+Warning: negative values in K2O (1), P2O5 (2) taken as missing (NaN). Check the samples with index 3, 8.
+```
+
+- Then the rules of the missing values apply: with P2O5 = -0.01, `TAS` normalizes with the other nine oxides; with K2O = -1, it
+  does not plot the sample.
+- **Tell the user which values they are.** -9999 is often a code of "not measured", and -0.01 a value below the detection
+  limit. Do not replace them by zero or by their absolute value.
+- `preproc` writes the NaN in the table. The diagrams and calculations do not change the data.
+- **Not changed**, because they can be really negative: `LOI` (the iron takes oxygen), Eh, isotopic ratios (`d18O`, epsilon), balances,
+  R1, and any column that is not a component. `X` and `Z` are never changed, nor `Y` in a table (or a plot) with `X`: they can
+  be coordinates.
+- `scatter` and `harker` do it only in the names of components (`SiO2`, `Zr`, `HCO3`). For a ratio such as `Rb/Sr`, calculate it
+  after `preproc`.
+- `closure` and `coda` raise a ValueError with a negative `LOI`: it is real, but it is not a component.
+- **In 0.9.0** there is not one rule: `preproc`, `scatter`, `harker` and `spider_norm` keep these values, `closure` and `coda` raise a
+  ValueError, and the diagrams leave out the sample, also for a P2O5 of -0.01. Clean the table before:
+
+```python
+table = pd.DataFrame({"SiO2": [50.1, 61.0], "P2O5": [-0.01, 0.2], "LOI": [-0.3, 1.1]})
+amounts = ["SiO2", "P2O5"]                                  # only the components, without LOI
+wrong = (table[amounts] < 0) | np.isinf(table[amounts])
+print(wrong.sum())                                          # tell the user
+table[amounts] = table[amounts].mask(wrong)
+```
+
 ## calculate_FeOT: total iron as FeO
 
 ```text
@@ -99,10 +130,10 @@ calculate_FeOT(data)
 - `Warning: FeOT was calculated with one oxide in n samples` counts them, only if the table has both columns (not in 0.8.2).
   The values do not change. **Check in the source if that oxide is the total iron**, and tell the user; a sum of the major
   oxides near 100 supports it, but does not prove it.
-- `Warning: FeOT is missing (NaN) in n samples`: their `FeO` or `Fe2O3` is negative or infinite, often a code such as -9999.
-  Correct them with the source. If the oxide was not measured, leave it empty: then `FeOT` uses only the other one.
-- `Warning: FeOT is negative or infinite in n samples`: the `FeOT` of the table is wrong, and it is **not changed**. Correct it,
-  or leave it empty to calculate it.
+- A negative or infinite value, such as -9999, is a missing one, with a warning: with FeO = 6 and Fe2O3 = -9999, `FeOT` is 6, and
+  it also counts as calculated with one oxide. A wrong `FeOT` is calculated again from the oxides, or is NaN.
+- **In 0.9.0**, `FeOT` is NaN in these samples (`Warning: FeOT is missing (NaN) in n samples`), and a wrong `FeOT` is **not changed**
+  (`FeOT is negative or infinite`).
 - **In 0.8.2 there are no such warnings**, and negative values enter in the sum (6 and -9999 give -8991): remove them before.
 - A text without a measurement in `FeOT` (`"n.d."`) becomes missing, and then `preproc` **replaces it with the
   calculated value**. In `FeO` or `Fe2O3`, `FeOT` uses only the other oxide. `preproc` prints the index of the
@@ -123,8 +154,8 @@ closure(data=None, total=100.0)
   count twice).
 - **Missing values are left out of the sum**, so the other oxides are too high. Check that they are complete.
 - A DataFrame and an array give the same result: a warning counts the samples with missing values, or
-  with iron counted twice, and a ValueError rejects negative or infinite values, text, booleans, dates and
-  repeated columns.
+  with iron counted twice, and a ValueError rejects text, booleans, dates and repeated columns. Negative and
+  infinite values are missing, with a warning (in 0.9.0, a ValueError).
 - **In 0.8.2 there are no warnings**, and it also accepts negative or infinite values, booleans and repeated
   columns: the numbers look valid. Check the table before. In an array, a missing value makes the row NaN.
 
@@ -214,7 +245,8 @@ coda.clr(c1)
 - **Select only the components**: text, dates and booleans raise a ValueError, but a numeric column that is not a component
   (`LOI`, `Sum`, an age), or `FeOT` together with `FeO`, enters in the calculation without a warning.
 - Use the same units in all the components: do not mix wt% and ppm in `closure`, `power`, `pertur` or `centrec`.
-- Negative values raise a ValueError, and zeros too in `clr`, `alr`, `geom` and `centrec`. geochem does not
+- Negative values are missing, with a warning (in 0.9.0, a ValueError). Zeros raise a ValueError in `clr`, `alr`, `geom` and
+  `centrec`. geochem does not
   replace zeros; do not do it without the user. A missing value makes the sample NaN (in `alr`, only its
   log-ratios; in `centrec`, the whole center): `table.dropna()` before, and say how many samples are left out.
 - `pertur` matches the components by name if both have names, and by position with a list.

@@ -57,7 +57,8 @@ cipw(data, iron=None, oxides=None, units='wt', endmembers=False, minor_as_zero=F
 - **Returns** a new DataFrame with the same index and always the same columns: `Q C or ab an lc
   ne kp ac ns ks di wo hy ol cs mt hm il tn pf ru ap excess_MgO excess_FeO excess_P2O5`.
 - It does not normalize the analyses: in wt%, each row sums to the total of its oxides.
-- Samples with a missing, infinite or negative oxide are NaN, and a message counts them.
+- Samples with a missing oxide are NaN, and a message counts them. A negative or infinite one is missing, with a
+  warning, and `minor_as_zero` takes it as zero in TiO2, MnO and P2O5 (in 0.9.0 it does not).
 - CO2 is not used, so `an` is too high in rocks with calcite. Alteration also changes the norm.
 
 ### Norm of 100 wt% (anhydrous)

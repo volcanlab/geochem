@@ -3,9 +3,9 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from typing import Union, Optional, Any, Dict, Sequence
+from typing import Union, Optional, Any, Dict, Sequence, Tuple
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _missing_message,
+from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _missing_message,
                       _options, _titanium_ppm, _widen)
 from .scatter import scatter
 from .trivar import ternary, triangle, triangle_boundary
@@ -104,8 +104,14 @@ def _set_axis_labels(ax: plt.Axes) -> None:
     ax.set_ylabel("Ti (ppm)")
 
 
-def _concentrations(data: pd.DataFrame, kind: str, groupby: Any) -> pd.DataFrame:
-    """Check the columns and return the elements of the diagram, in ppm."""
+def _concentrations(data: pd.DataFrame, kind: str, groupby: Any
+                    ) -> Tuple[pd.DataFrame, Optional[pd.Series]]:
+    """
+    Check the columns and return the elements of the diagram, in ppm.
+
+    It also returns whether each sample has CaO + MgO inside _BASALT_RANGE, or None if
+    data does not have one column of each.
+    """
     elements = list(_KINDS[kind]["elements"])
     others = [element for element in elements if element != "Ti"]
     titanium = [col for col in ("Ti", "TiO2") if col in data.columns]
@@ -116,17 +122,20 @@ def _concentrations(data: pd.DataFrame, kind: str, groupby: Any) -> pd.DataFrame
         raise ValueError(f"Required columns not found: {', '.join(missing)}")
     _check_unique(data, others + titanium + [groupby])
 
-    values = _finite(data[others + titanium]).reset_index(drop=True)
+    table = data[others + titanium]
+    has_range = all(col in data.columns and not isinstance(data[col], pd.DataFrame)
+                    for col in ("CaO", "MgO"))
+    if has_range:
+        # Text that is not a number does not stop a diagram that does not use CaO or MgO
+        table = table.assign(**{col: pd.to_numeric(data[col], errors="coerce")
+                                for col in ("CaO", "MgO")})
+    values = _read_amounts(table).reset_index(drop=True)
+    in_range = None
+    if has_range:
+        total = values["CaO"] + values["MgO"]
+        in_range = (total > _BASALT_RANGE[0]) & (total < _BASALT_RANGE[1])
     values["Ti"] = _titanium_ppm(values)
-    return values[elements]
-
-
-def _in_basalt_range(data: pd.DataFrame) -> pd.Series:
-    """Return whether each sample has CaO + MgO inside _BASALT_RANGE."""
-    # Text that is not a number does not stop a diagram that does not use CaO or MgO
-    oxides = _finite(data[["CaO", "MgO"]].apply(pd.to_numeric, errors="coerce"))
-    total = oxides.mask(oxides < 0).sum(axis=1, skipna=False).reset_index(drop=True)
-    return (total > _BASALT_RANGE[0]) & (total < _BASALT_RANGE[1])
+    return values[elements], in_range
 
 
 def pearce_cann_diagram(kind: str, fmt: Optional[Dict[str, Any]] = None,
@@ -207,13 +216,13 @@ def pearce_cann(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
 
     Args:
         data: DataFrame with numeric columns of Zr and, according to the diagram, Y or
-            Sr, in ppm, and titanium as 'TiO2' (wt%) or 'Ti' (ppm). If it has both,
-            Ti is used, and TiO2 only in the samples without a positive Ti. TiO2 is
+            Sr, in ppm, and titanium as 'TiO2' (wt%) or 'Ti' (ppm). If it has both, Ti
+            is used, and TiO2 only in the samples without a positive Ti. TiO2 is
             converted with Ti (ppm) = 5995 TiO2 (wt%). Or a sequence of 1D arrays, in
-            ppm: [Zr, Ti, Y], [Zr, Ti, Sr] or [Zr, Ti]. The factors of the vertices
-            are applied here. It is not modified, and the values are not normalized to
-            100 wt%. Infinite values are treated as missing. Samples in which any of
-            the elements is missing, zero or negative are not plotted.
+            ppm: [Zr, Ti, Y], [Zr, Ti, Sr] or [Zr, Ti]. The factors of the vertices are
+            applied here. It is not modified, and the values are not normalized to 100
+            wt%. Negative and infinite values are taken as missing, with a warning.
+            Samples in which any of the elements is missing or zero are not plotted.
         kind: 'Ti-Zr-Y', 'Ti-Zr-Sr' or 'Ti-Zr' (see pearce_cann_diagram).
         fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
             'ms', 'legend' and 'show' (True by default). It is not modified.
@@ -252,15 +261,13 @@ def pearce_cann(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
 
     in_range = None
     if isinstance(data, pd.DataFrame):
-        values = _concentrations(data, kind, groupby)
+        values, in_range = _concentrations(data, kind, groupby)
         if opt["basalt_range"]:
             missing_cols = [col for col in ("CaO", "MgO") if col not in data.columns]
             if missing_cols:
                 raise ValueError("opt['basalt_range'] needs columns not found: "
                                  f"{', '.join(missing_cols)}")
             _check_unique(data, ["CaO", "MgO"])
-        if all(list(data.columns).count(col) == 1 for col in ("CaO", "MgO")):
-            in_range = _in_basalt_range(data)
     elif isinstance(data, (list, tuple)) and len(data) == len(elements):
         if opt["basalt_range"]:
             raise ValueError("opt['basalt_range'] needs a DataFrame with 'CaO' and "
@@ -271,14 +278,14 @@ def pearce_cann(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
                         f"[{', '.join(elements)}]")
 
     total = len(values)
-    not_positive = (values <= 0).any(axis=1).sum()
-    values = values.mask(values <= 0)
+    zero = (values == 0).any(axis=1).sum()
+    values = values.mask(values == 0)
     missing = values.isnull().any(axis=1)
     if missing.any():
         message = _missing_message(missing.sum(), total, elements, opt["dropna"])
-        if not_positive > 0:
-            message += (f" Of these, {not_positive} have zero or negative values, "
-                        "which are not valid in these diagrams.")
+        if zero > 0:
+            message += (f" Of these, {zero} have zeros, which are not valid in these "
+                        "diagrams.")
         print(message)
     if in_range is not None and (~in_range & ~missing).any():
         low, high = _BASALT_RANGE

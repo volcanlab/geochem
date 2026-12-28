@@ -5,9 +5,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _find_negative, _finite,
-                      _normalize_major, _options, _report_missing,
-                      _warn_incomplete_closure, _widen)
+from ._common import (_arrays_to_frame, _check_unique, _normalize_major, _options,
+                      _read_major, _report_missing, _warn_incomplete_closure, _widen)
 from .scatter import scatter
 
 # All points are (SiO2 in wt%, FeO*/MgO). Miyashiro (1974, p. 325) defines the
@@ -42,10 +41,8 @@ def _set_axis_labels(ax: plt.Axes) -> None:
 
 
 def _iron_magnesium_ratio(data: pd.DataFrame) -> pd.Series:
-    """Return FeOT/MgO, as NaN where MgO is missing, zero or negative."""
-    iron_magnesium = _finite(data[["FeOT", "MgO"]])
-    mgo = iron_magnesium["MgO"]
-    return iron_magnesium["FeOT"] / mgo.mask(mgo <= 0)
+    """Return FeOT/MgO from the values of _read_major, as NaN where MgO is zero."""
+    return data["FeOT"] / data["MgO"].mask(data["MgO"] == 0)
 
 
 def miyashiro_diagram(fmt: Optional[Dict[str, Any]] = None,
@@ -100,8 +97,8 @@ def miyashiro(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     Args:
         data: DataFrame with numeric 'SiO2', 'FeOT' and 'MgO' columns (wt%), or
             a sequence of two 1D arrays [SiO2, FeOT/MgO]. It is not modified.
-            Infinite values are treated as missing. Samples with MgO missing,
-            zero or negative have no ratio and are not plotted.
+            Negative and infinite values are taken as missing, with a warning.
+            Samples with MgO missing or zero have no ratio and are not plotted.
         fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
             'legend' and 'show' (True by default). It is not modified.
         opt: Overrides for the data processing. It is not modified.
@@ -142,35 +139,31 @@ def miyashiro(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, ["SiO2", "FeOT", "MgO", groupby])
-        values = _finite(data[["SiO2"]])
-        values[_RATIO] = _iron_magnesium_ratio(data)
+        oxides, normalize = _read_major(data, ["SiO2", "FeOT", "MgO"], opt["closure"])
+        values = oxides[["SiO2"]].copy()
+        values[_RATIO] = _iron_magnesium_ratio(oxides)
         plot_data = values.copy()
-        if opt["closure"]:
-            plot_data["SiO2"] = _normalize_major(data, ["SiO2"])["SiO2"]
-        # The samples without a ratio, also those with MgO <= 0, are reported below
-        negative = _find_negative(
-            _finite(data[["SiO2", "FeOT"]]).mask(values.isnull().any(axis=1)))
-        plot_data = plot_data.mask(negative)
-        not_positive = (_finite(data[["MgO"]])["MgO"] <= 0).sum()
+        if normalize:
+            plot_data["SiO2"] = _normalize_major(oxides, ["SiO2"])["SiO2"]
+        zero = (oxides["MgO"] == 0).sum()
         note = ""
-        if not_positive > 0:
-            note = (f"Of these, {not_positive} samples out of {len(data)} have "
-                    f"MgO <= 0: {_RATIO} cannot be calculated.")
-        _report_missing(values, plot_data, opt["dropna"], note, excluded=negative)
+        if zero > 0:
+            note = (f"Of these, {zero} samples out of {len(data)} have "
+                    f"MgO = 0: {_RATIO} cannot be calculated.")
+        _report_missing(values, plot_data, opt["dropna"], note)
         if groupby is not None and groupby in data.columns:
             plot_data[groupby] = data[groupby]
             ungrouped = data[groupby].isnull().sum()
             if ungrouped > 0:
                 print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
                       "value and are not plotted.")
-        if opt["closure"]:
-            _warn_incomplete_closure(data, plot_data)
+        if normalize:
+            _warn_incomplete_closure(oxides, plot_data)
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         # A ratio calculated by the user with MgO = 0 is infinite
         values = _arrays_to_frame(["SiO2", _RATIO], data)
-        negative = _find_negative(values)
-        _report_missing(values, values, opt["dropna"], excluded=negative)
-        plot_data = values.mask(negative)
+        _report_missing(values, values, opt["dropna"])
+        plot_data = values
     else:
         raise TypeError("data must be a DataFrame or a sequence [SiO2, FeOT/MgO]")
 

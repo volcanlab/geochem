@@ -1,10 +1,11 @@
 """Normative mineralogy: CIPW norm in wt% or in cation %."""
 import numpy as np
 import pandas as pd
-from typing import Dict, Optional, Sequence, Union
+from typing import Any, Dict, List, Optional, Sequence, Union
 
 from .parameters import getvalues_molwt
-from .utils import _TWO_CATIONS, _oxide_names, _to_float, molar_proportions
+from .utils import (_TWO_CATIONS, _discard_impossible, _oxide_names, _to_float,
+                    molar_proportions)
 
 # Oxides of the norm besides iron. The minor ones can be taken as zero on request
 _MAIN_OXIDES = ("SiO2", "Al2O3", "MgO", "CaO", "Na2O", "K2O")
@@ -72,9 +73,19 @@ def _to_frame(data: Union[pd.DataFrame, np.ndarray],
 
 
 def _valid(data: pd.DataFrame, names: Sequence[str]) -> pd.DataFrame:
-    """Return the oxides as floats; infinite and negative values become NaN."""
-    values = _to_float(data[_oxide_names(data, names)])
-    return values.where((values >= 0) & np.isfinite(values))
+    """Return the oxides as floats; negative and infinite values become NaN."""
+    names = _oxide_names(data, list(dict.fromkeys(names)))
+    return _discard_impossible(_to_float(data[names]))
+
+
+def _iron_columns(data: pd.DataFrame, iron: Any) -> List[str]:
+    """Return the oxides that split_FeOT uses, of those that are in data."""
+    names = [name for name in ("FeOT",) if name in data.columns]
+    if "FeO" in data.columns and "Fe2O3" in data.columns:
+        names += ["FeO", "Fe2O3"]
+    if isinstance(iron, str) and iron in _LEMAITRE:
+        names += ["SiO2", "Na2O", "K2O"]
+    return names
 
 
 def split_FeOT(data: Union[pd.DataFrame, np.ndarray],
@@ -103,7 +114,8 @@ def split_FeOT(data: Union[pd.DataFrame, np.ndarray],
 
     Returns:
         New DataFrame with the columns 'Fe2O3' and 'FeO'. Samples without a valid
-        total or ratio are NaN.
+        total or ratio are NaN. Negative and infinite oxides are taken as missing, with
+        a warning.
 
     Raises:
         TypeError: If data is neither a DataFrame nor a numpy array.
@@ -118,25 +130,23 @@ def split_FeOT(data: Union[pd.DataFrame, np.ndarray],
     if "FeOT" not in data.columns and not has_both:
         raise ValueError("Total iron not found: use a 'FeOT' column (see "
                          "calculate_FeOT), or both 'FeO' and 'Fe2O3'")
+    if isinstance(iron, str) and iron not in _LEMAITRE:
+        raise ValueError(f"Unknown iron option '{iron}'. Use a Fe2O3/FeO ratio, "
+                         f"or one of: {', '.join(_LEMAITRE)}")
+    values = _valid(data, _iron_columns(data, iron))
     total = pd.Series(np.nan, index=data.index)
     if has_both:
-        measured = _valid(data, ["FeO", "Fe2O3"])
-        total = measured["FeO"] + factor * measured["Fe2O3"]
+        total = values["FeO"] + factor * values["Fe2O3"]
     if "FeOT" in data.columns:
-        given = _to_float(data[_oxide_names(data, ["FeOT"])])["FeOT"]
-        # an invalid FeOT is an error of the sample; only a missing one is replaced,
-        # or a zero in a sample with iron, as in calculate_FeOT
+        given = values["FeOT"]
+        # only a missing FeOT is replaced, or a zero in a sample with iron, as in
+        # calculate_FeOT
         replaced = given.isna() | (given.eq(0) & total.gt(0))
         total = given.where(~replaced, total)
-        total = total.where((total >= 0) & np.isfinite(total))
     total = total.to_numpy()
 
     if isinstance(iron, str):
-        if iron not in _LEMAITRE:
-            raise ValueError(f"Unknown iron option '{iron}'. Use a Fe2O3/FeO ratio, "
-                             f"or one of: {', '.join(_LEMAITRE)}")
         a, b, c = _LEMAITRE[iron]
-        values = _valid(data, ["SiO2", "Na2O", "K2O"])
         ox = a - b * values["SiO2"] - c * (values["Na2O"] + values["K2O"])
         ox = ox.where(ox > 0).to_numpy()
         ratio = (1 - ox) / ox
@@ -300,9 +310,9 @@ def cipw(data: Union[pd.DataFrame, np.ndarray],
         ap, and the oxides that do not fit in any mineral: excess_MgO, excess_FeO
         (not enough SiO2 for olivine) and excess_P2O5 (not enough CaO for apatite).
         In wt%, each row sums to the total of the oxides used. MnO is included in the
-        minerals with FeO, with its own weight. Samples with a missing, infinite or
-        negative oxide, or with too little SiO2 for any norm, are NaN, and a message
-        reports how many.
+        minerals with FeO, with its own weight. Negative and infinite oxides are taken
+        as missing, with a warning. Samples with a missing oxide, or with too little
+        SiO2 for any norm, are NaN, and a message reports how many.
 
     Raises:
         TypeError: If data is neither a DataFrame nor a numpy array.
@@ -318,18 +328,18 @@ def cipw(data: Union[pd.DataFrame, np.ndarray],
                              "total iron ('FeOT'), choose how to divide it with "
                              "'iron': a Fe2O3/FeO ratio, 'lemaitre_volcanic' or "
                              "'lemaitre_plutonic'")
-        iron_oxides = _valid(data, ["Fe2O3", "FeO"])
-    else:
-        iron_oxides = split_FeOT(data, iron)
-
     minor = [name for name in _MINOR_OXIDES
              if not minor_as_zero or name in data.columns]
-    values = _to_float(data[_oxide_names(data, [*_MAIN_OXIDES, *minor])])
+    oxides = [*_MAIN_OXIDES, *minor]
+    used = ["Fe2O3", "FeO"] if iron is None else _iron_columns(data, iron)
+    # All together, so that there is only one warning
+    amounts = _valid(data, [*oxides, *used])
+    iron_oxides = amounts[used] if iron is None else split_FeOT(amounts, iron)
+    values = amounts[oxides]
     if minor_as_zero:
-        values[minor] = values[minor].fillna(0)
-        values = values.assign(**{name: 0.0 for name in _MINOR_OXIDES
-                                  if name not in minor})
-    values = pd.concat([values.where(values >= 0), iron_oxides], axis=1)
+        values = values.fillna({name: 0 for name in minor}).assign(
+            **{name: 0.0 for name in _MINOR_OXIDES if name not in minor})
+    values = pd.concat([values, iron_oxides], axis=1)
 
     moles = molar_proportions(values)
     complete = moles.notna().all(axis=1).to_numpy()
@@ -360,7 +370,7 @@ def cipw(data: Union[pd.DataFrame, np.ndarray],
     norm[~(complete & solved)] = np.nan
     if not complete.all():
         print(f"{(~complete).sum()} samples out of {len(data)} without norm due to "
-              "missing, infinite or negative oxides.")
+              "missing oxides.")
     if not solved[complete].all():
         print(f"{(~solved[complete]).sum()} samples out of {len(data)} without norm "
               "due to insufficient SiO2.")

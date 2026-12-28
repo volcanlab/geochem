@@ -5,8 +5,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _normalize_major,
-                      _options, _report_missing, _warn_incomplete_closure, _widen,
+from ._common import (_arrays_to_frame, _check_unique, _normalize_major, _options,
+                      _read_major, _report_missing, _warn_incomplete_closure, _widen,
                       _widen_log)
 from .scatter import scatter
 
@@ -213,12 +213,12 @@ def winchester_floyd(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
     Plot samples on a diagram of Winchester and Floyd (1977).
 
     Args:
-        data: DataFrame with a numeric column for each component of the diagram: Nb,
-            Y and Zr in ppm, and TiO2 and SiO2 in wt%. Or a sequence of two 1D arrays
-            [x, y] with the values of the axes, for example [Nb/Y, Zr/TiO2]; there,
-            Zr/TiO2 must be Zr (ppm) / (10000 TiO2 (wt%)). It is not modified.
-            Infinite values are treated as missing. Samples in which any of the
-            components is missing, zero or negative are not plotted.
+        data: DataFrame with a numeric column for each component of the diagram: Nb, Y
+            and Zr in ppm, and TiO2 and SiO2 in wt%. Or a sequence of two 1D arrays [x,
+            y] with the values of the axes, for example [Nb/Y, Zr/TiO2]; there, Zr/TiO2
+            must be Zr (ppm) / (10000 TiO2 (wt%)). It is not modified. Negative and
+            infinite values are taken as missing, with a warning. Samples in which any
+            of the components is missing or zero are not plotted.
         kind: 'Zr/TiO2-Nb/Y', 'SiO2-Nb/Y' or 'SiO2-Zr/TiO2' (see
             winchester_floyd_diagram).
         fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
@@ -265,27 +265,29 @@ def winchester_floyd(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, required + [groupby])
-        components = _finite(data[required])
-        positive = components.mask(components <= 0)
+        amounts, normalize = _read_major(data, required,
+                                         y_name == "SiO2" and opt["closure"])
+        components = amounts[required]
+        positive = components.mask(components == 0)
         values = pd.DataFrame({x_name: _axis_values(positive, x_name),
                                y_name: _axis_values(positive, y_name)})
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         components = _arrays_to_frame([x_name, y_name], data)
-        values = components.mask(components <= 0)
+        values = components.mask(components == 0)
+        normalize = False
     else:
         raise TypeError(f"data must be a DataFrame or a sequence [{x_name}, {y_name}]")
 
     plot_data = values.copy()
-    normalize = isinstance(data, pd.DataFrame) and y_name == "SiO2" and opt["closure"]
     if normalize:
-        normalized = _normalize_major(data, ["SiO2"])["SiO2"]
+        normalized = _normalize_major(amounts, ["SiO2"])["SiO2"]
         plot_data["SiO2"] = normalized.mask(values["SiO2"].isnull())
 
-    not_positive = (components <= 0).any(axis=1).sum()
+    zero = (components == 0).any(axis=1).sum()
     note = ""
-    if not_positive > 0:
-        note = (f"Of these, {not_positive} have zero or negative values, which are "
-                "not valid in these diagrams.")
+    if zero > 0:
+        note = (f"Of these, {zero} have zeros, which are not valid in these "
+                "diagrams.")
     _report_missing(values, plot_data, opt["dropna"], note)
 
     if isinstance(data, pd.DataFrame) and groupby is not None and (
@@ -297,7 +299,7 @@ def winchester_floyd(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
             print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
                   "value and are not plotted.")
     if normalize:
-        _warn_incomplete_closure(data, plot_data)
+        _warn_incomplete_closure(amounts, plot_data)
 
     fmt_diagram = {"title": fmt["title"]} if "title" in fmt else {}
     ax = winchester_floyd_diagram(kind, fmt=fmt_diagram, ax=ax)

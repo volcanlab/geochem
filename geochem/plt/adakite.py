@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _options,
+from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _options,
                       _report_missing, _widen)
 from .scatter import scatter
 from ..parameters import getvalues_SM89
@@ -153,23 +153,22 @@ def _plot_samples(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, [top, bottom, groupby])
-        values = _finite(data[[top, bottom]])
-        positive = values.mask(values <= 0)
+        values = _read_amounts(data[[top, bottom]])
+        positive = values.mask(values == 0)
         x = positive[bottom] / reference[bottom]
         # An extremely small denominator can give an infinite ratio
-        plot_data = _finite(pd.DataFrame({
+        plot_data = _read_amounts(pd.DataFrame({
             x_name: x, y_name: positive[top] / reference[top] / x}))
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         values = _arrays_to_frame([x_name, y_name], data)
-        plot_data = values.mask(values <= 0)
+        plot_data = values.mask(values == 0)
     else:
         raise TypeError(f"data must be a DataFrame or a sequence [{x_name}, {y_name}]")
 
-    not_positive = (values <= 0).any(axis=1).sum()
+    zero = (values == 0).any(axis=1).sum()
     note = ""
-    if not_positive > 0:
-        note = (f"Of these, {not_positive} have zero or negative values, which are "
-                "not valid in this diagram.")
+    if zero > 0:
+        note = (f"Of these, {zero} have zeros, which are not valid in this diagram.")
     _report_missing(plot_data, plot_data, dropna, note)
 
     if isinstance(data, pd.DataFrame) and groupby is not None and (
@@ -230,10 +229,10 @@ def la_yb(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     Plot samples on the (La/Yb)N-YbN diagram of Martin (1986).
 
     Args:
-        data: DataFrame with numeric columns 'La' and 'Yb' (ppm), which are
-            normalized here, or a sequence of two 1D arrays already normalized, [YbN,
-            (La/Yb)N]. It is not modified. Infinite values are treated as missing.
-            Samples in which any of the values is missing, zero or negative are not
+        data: DataFrame with numeric columns 'La' and 'Yb' (ppm), which are normalized
+            here, or a sequence of two 1D arrays already normalized, [YbN, (La/Yb)N]. It
+            is not modified. Negative and infinite values are taken as missing, with a
+            warning. Samples in which any of the values is missing or zero are not
             plotted.
         fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
             'legend' and 'show' (True by default). It is not modified.
@@ -295,10 +294,10 @@ def sr_y(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     Plot samples on the Sr/Y-Y diagram of Defant and Drummond (1990).
 
     Args:
-        data: DataFrame with numeric columns 'Sr' and 'Y' (ppm), or a sequence of two
-            1D arrays [Y, Sr/Y], with Y in ppm. It is not modified. Infinite values
-            are treated as missing. Samples in which any of the values is missing,
-            zero or negative are not plotted.
+        data: DataFrame with numeric columns 'Sr' and 'Y' (ppm), or a sequence of two 1D
+            arrays [Y, Sr/Y], with Y in ppm. It is not modified. Negative and infinite
+            values are taken as missing, with a warning. Samples in which any of the
+            values is missing or zero are not plotted.
         fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
             'legend' and 'show' (True by default). It is not modified.
         opt: Overrides for the data processing. It is not modified.

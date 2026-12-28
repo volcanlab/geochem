@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence, Tuple
 
-from ._common import (_arrays_to_frame, _check_unique, _finite, _options,
+from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _options,
                       _report_missing, _widen_log)
 from .scatter import scatter
 
@@ -158,12 +158,12 @@ def pearce_granite(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
     Plot samples on a diagram of Pearce et al. (1984) for granites.
 
     Args:
-        data: DataFrame with a numeric column (ppm) for each element of the diagram,
-            or a sequence of two 1D arrays [x, y] in ppm, for example [Y + Nb, Rb].
-            It is not modified. Infinite values are treated as missing. Samples in
-            which any of the elements is missing, zero or negative are not plotted:
-            they are not used in logarithms or sums. Consult the original analytical
-            metadata to interpret zero and negative values.
+        data: DataFrame with a numeric column (ppm) for each element of the diagram, or
+            a sequence of two 1D arrays [x, y] in ppm, for example [Y + Nb, Rb]. It is
+            not modified. Negative and infinite values are taken as missing, with a
+            warning. Samples in which any of the elements is missing or zero are not
+            plotted: they are not used in logarithms or sums. Consult the original
+            analytical metadata to interpret zero and negative values.
         kind: 'Nb-Y', 'Ta-Yb', 'Rb-(Y+Nb)' or 'Rb-(Yb+Ta)' (see
             pearce_granite_diagram).
         fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
@@ -202,22 +202,22 @@ def pearce_granite(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, required + [groupby])
-        values = _finite(data[required])
+        values = _read_amounts(data[required])
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         x_elements, y_elements = [x_name], [y_name]
         values = _arrays_to_frame([x_name, y_name], data)
     else:
         raise TypeError(f"data must be a DataFrame or a sequence [{x_name}, {y_name}]")
 
-    not_positive = (values <= 0).any(axis=1).sum()
-    values = values.mask(values <= 0)
+    zero = (values == 0).any(axis=1).sum()
+    values = values.mask(values == 0)
     # Without skipna=False, a missing element would count as zero in the sum
     plot_data = pd.DataFrame({x_name: values[x_elements].sum(axis=1, skipna=False),
                               y_name: values[y_elements].sum(axis=1, skipna=False)})
     note = ""
-    if not_positive > 0:
-        note = (f"Of these, {not_positive} have zero or negative values, which cannot "
-                "be plotted on logarithmic axes.")
+    if zero > 0:
+        note = (f"Of these, {zero} have zeros, which cannot be plotted on logarithmic "
+                "axes.")
     _report_missing(plot_data, plot_data, opt["dropna"], note)
 
     if isinstance(data, pd.DataFrame) and groupby is not None and (

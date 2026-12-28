@@ -5,7 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import _arrays_to_frame, _check_unique, _finite, _options
+from ._common import _arrays_to_frame, _check_unique, _read_amounts, _options
 from .trivar import ternary, triangle, triangle_boundary
 from ..norms import cipw
 
@@ -62,7 +62,9 @@ def _normative_feldspars(data: pd.DataFrame, opt: Dict[str, Any]) -> pd.DataFram
     norm = norm.reset_index(drop=True)
     total = len(norm)
     if iron is None:
-        no_iron = _finite(data[["FeO", "Fe2O3"]]).isnull().any(axis=1).sum()
+        # cipw has already reported the negative and infinite values
+        measured = _read_amounts(data[["FeO", "Fe2O3"]], report=False)
+        no_iron = measured.isnull().any(axis=1).sum()
         if no_iron > 0:
             print(f"{no_iron} samples out of {total} lack FeO or Fe2O3. To use their "
                   "total iron ('FeOT'), choose how to divide it with opt['iron'].")
@@ -150,8 +152,9 @@ def barker(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             of three 1D arrays [Ab, An, Or] with normative feldspars in molar or
             cation units, for which the quartz cannot be checked. It is not modified.
             The analyses are not normalized to 100 wt%. CO2 is not used, so the An of
-            rocks with calcite is too high. Samples with missing, infinite or negative
-            values, or without feldspars, are not plotted.
+            rocks with calcite is too high. Negative and infinite values are taken as
+            missing, with a warning. Samples with missing values, or without
+            feldspars, are not plotted.
         fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
             'ms', 'legend' and 'show' (True by default). It is not modified.
         opt: Overrides for the data processing. It is not modified. All except

@@ -5,8 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence, Tuple
 
-from ._common import (_arrays_to_frame, _check_unique, _find_negative, _options,
-                      _report_missing, _widen)
+from ._common import _arrays_to_frame, _check_unique, _options, _report_missing, _widen
 from .scatter import scatter
 from ..utils import molar_proportions
 
@@ -72,12 +71,9 @@ def _shand_ratios(data: pd.DataFrame,
         the oxides but not both ratios. Each sample has only one cause.
     """
     moles = molar_proportions(data, _OXIDES + (["P2O5"] if apatite else []))
-    negative = (moles < 0).any(axis=1) & moles.notnull().all(axis=1)
-    # Negative concentrations would give ratios that look valid
-    moles = moles.mask(moles < 0)
     alkalis = moles["Na2O"] + moles["K2O"]
     no_alkalis = (alkalis == 0) & moles.notnull().all(axis=1)
-    causes = {"have negative oxides": negative, "have no alkalis": no_alkalis}
+    causes = {"have no alkalis": no_alkalis}
 
     cao = moles["CaO"]
     if apatite:
@@ -163,9 +159,9 @@ def shand(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     Args:
         data: DataFrame with numeric 'Al2O3', 'CaO', 'Na2O' and 'K2O' columns
             (wt%), or a sequence of two 1D arrays [A/CNK, A/NK] with the molar
-            ratios. It is not modified. Infinite values are treated as missing.
-            Samples with a missing or negative oxide, or without alkalis, have no
-            ratios and are not plotted. The normalization to 100 wt% is not
+            ratios. It is not modified. Negative and infinite values are taken as
+            missing, with a warning. Samples with a missing oxide, or without
+            alkalis, have no ratios and are not plotted. The normalization to 100 wt% is not
             necessary, because it does not change the ratios.
         fmt: Overrides for 'title', 'is_line', 'groupby', 'marker', 'linestyle',
             'ms', 'legend' and 'show' (True by default). It is not modified. See
@@ -227,9 +223,8 @@ def shand(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                              "ratios [A/CNK, A/NK] cannot be corrected")
         # A ratio calculated by the user without alkalis is infinite
         values = _arrays_to_frame([_X, _Y], data)
-        negative = _find_negative(values)
-        _report_missing(values, values, opt["dropna"], excluded=negative)
-        plot_data = values.mask(negative)
+        _report_missing(values, values, opt["dropna"])
+        plot_data = values
     else:
         raise TypeError("data must be a DataFrame or a sequence [A/CNK, A/NK]")
 

@@ -1,13 +1,18 @@
+import re
 import numpy as np
 import pandas as pd
 from datetime import date, timedelta
 from numbers import Real
-from typing import Any, List, Optional, Union, Sequence
+from typing import Any, List, Optional, Tuple, Union, Sequence
 
 from .parameters import getvalues_molwt
 
 # Oxides with two cations per formula unit; the other major oxides have one
 _TWO_CATIONS = ("Al2O3", "Fe2O3", "Na2O", "K2O", "P2O5")
+
+# Names of the loss on ignition, in lower case and only with letters. It can be really
+# negative: the iron takes oxygen when the sample is heated
+_LOSS_NAME = re.compile(r"(loi|goi|lossonignition)(wt|wtpct|pct|percent)?")
 
 def closure(data: Union[pd.DataFrame, np.ndarray] = None, total: float = 100.) -> Union[pd.DataFrame, np.ndarray]:
     """
@@ -15,7 +20,9 @@ def closure(data: Union[pd.DataFrame, np.ndarray] = None, total: float = 100.) -
 
     A DataFrame and an array with the same values give the same numbers. Missing
     values are left out of the sum and stay missing, so the other components of these
-    samples are overestimated: a message says how many samples are affected.
+    samples are overestimated: a message says how many samples are affected. Negative and
+    infinite values are not possible amounts: they are taken as missing, and a warning
+    says in which components and samples.
 
     Args:
         data: DataFrame with only the components in the columns and the samples in the
@@ -30,8 +37,9 @@ def closure(data: Union[pd.DataFrame, np.ndarray] = None, total: float = 100.) -
     Raises:
         TypeError: If data is neither a DataFrame nor a numpy array.
         ValueError: If total is not a positive number, if a column is repeated, if the
-            array is not 1D or 2D, or if there are negative or infinite values, text,
-            booleans, dates or complex numbers.
+            array is not 1D or 2D, if there is text, booleans, dates or complex numbers,
+            or if there is a column of loss on ignition with negative values. They can be
+            real, but it is not a component to normalize.
     """
     if (isinstance(total, (bool, np.bool_, np.timedelta64))
             or not isinstance(total, Real) or not 0 < total < np.inf):
@@ -64,14 +72,14 @@ def closure(data: Union[pd.DataFrame, np.ndarray] = None, total: float = 100.) -
     else:
         raise TypeError("Input data must be a pandas DataFrame or numpy array")
 
-    for problem, wrong in (("infinite", np.isinf(values)), ("negative", values < 0)):
-        if wrong.any():
-            row, col = np.argwhere(np.atleast_2d(wrong))[0]
-            place = (f"row {row}, column {col}" if names is None
-                     else f"{names[col]!r}, sample {data.index[row]!r}")
-            more = f", and {wrong.sum() - 1} more" if wrong.sum() > 1 else ""
-            raise ValueError(f"data has {problem} values, which are not valid amounts: "
-                             f"{place}{more}. Correct them, or drop these samples")
+    if names is None:
+        table = pd.DataFrame(np.atleast_2d(values))
+        table.columns = [f"column {i}" for i in range(table.shape[1])]
+    else:
+        table = pd.DataFrame(values, index=data.index, columns=data.columns)
+        _check_loss(table)
+    table = _discard_impossible(table, positions=names is None)
+    values = table.to_numpy().reshape(values.shape)
 
     _report_closure(np.atleast_2d(values), names)
     closed = _close(values, total)
@@ -125,8 +133,9 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
     oxide counts as zero: FeOT is correct if the other one is the total iron, and too low
     if not. A warning counts these samples if data has both oxides.
 
-    FeOT is not calculated with a negative or infinite oxide: it is NaN, and a warning
-    says in which samples. A FeOT that is negative or infinite is reported, not changed.
+    Negative and infinite values are taken as missing, and a warning says in which oxides
+    and samples. A negative FeOT is then calculated from the oxides, or it is NaN. The
+    values of FeO and Fe2O3 in data do not change.
 
     Args:
         data: A pandas DataFrame (modified in-place), OR
@@ -158,7 +167,7 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
             Fe2O3 = np.zeros(n_rows)
 
         FeOT = _to_float(df["FeOT"]) if "FeOT" in df.columns else np.full(n_rows, np.nan)
-        _discard_wrong_iron(FeO, Fe2O3, FeOT, df.index)
+        FeO, Fe2O3, FeOT = _clean_iron(FeO, Fe2O3, FeOT, df.index)
         _report_one_oxide(FeO, Fe2O3, FeOT)
         FeO[np.isnan(FeO)] = 0. #necessary for calculating FeOT
         Fe2O3[np.isnan(Fe2O3)] = 0.
@@ -191,7 +200,7 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
         FeO = _to_float(FeO_orig)
         Fe2O3 = _to_float(Fe2O3_orig)
         FeOT = _to_float(FeOT_orig)
-        _discard_wrong_iron(FeO, Fe2O3, FeOT)
+        FeO, Fe2O3, FeOT = _clean_iron(FeO, Fe2O3, FeOT)
         _report_one_oxide(FeO, Fe2O3, FeOT)
 
         FeO_clean = FeO.copy()
@@ -221,33 +230,81 @@ def _some(values: List[Any], limit: int) -> str:
     return ", ".join(texts) + more
 
 
-def _discard_wrong_iron(FeO: np.ndarray, Fe2O3: np.ndarray, FeOT: np.ndarray,
-                        index: Optional[pd.Index] = None) -> None:
+def _impossible(values: pd.DataFrame, signed: Sequence[str] = (),
+                positions: bool = False) -> Tuple[pd.DataFrame, str]:
     """
-    Make NaN both oxides, in place, where one is negative or infinite, and report it.
+    Take as missing the negative and infinite values, which are not possible amounts.
 
-    It is only for the samples whose FeOT has to be calculated. The arrays must be copies
-    of the data. The samples whose FeOT is negative or infinite are only reported.
+    Every function that reads concentrations uses it, only once for each value, so that
+    the warning is not repeated.
+
+    Args:
+        values: Floats, with the samples in the rows. It is not modified.
+        signed: Columns in which a negative value is possible, such as R1.
+        positions: The samples do not have labels, because data was an array.
+
+    Returns:
+        The table with NaN instead of these values, and the text of the warning, which
+        is empty if there are none.
+    """
+    numbers = values.to_numpy()
+    infinite = np.isinf(numbers)
+    allowed = [isinstance(name, str) and name in signed for name in values.columns]
+    negative = (numbers < 0) & ~infinite & ~np.array(allowed, dtype=bool)
+    wrong = negative | infinite
+    if not wrong.any():
+        return values, ""
+    found = []
+    for problem, mask in (("negative", negative), ("infinite", infinite)):
+        if mask.any():
+            counts = ", ".join(f"{name} ({count})" for name, count
+                               in zip(values.columns, mask.sum(axis=0)) if count > 0)
+            found.append(f"{problem} values in {counts}")
+    text = f"Warning: {' and '.join(found)} taken as missing (NaN)."
+    if len(values) > 1:
+        where = "in positions" if positions else "with index"
+        labels = values.index[wrong.any(axis=1)].tolist()
+        text += f" Check the samples {where} {_some(labels, 10)}."
+    return values.mask(wrong), text
+
+
+def _discard_impossible(values: pd.DataFrame, signed: Sequence[str] = (),
+                        positions: bool = False, report: bool = True) -> pd.DataFrame:
+    """Return the table of _impossible, and print its warning if report is True."""
+    values, text = _impossible(values, signed, positions)
+    if text and report:
+        print(text)
+    return values
+
+
+def _check_loss(values: pd.DataFrame) -> None:
+    """Raise a ValueError if there is a loss on ignition with negative values."""
+    for i, name in enumerate(values.columns):
+        key = re.sub(r"[^a-z]", "", str(name).lower())
+        if _LOSS_NAME.fullmatch(key) and (values.iloc[:, i] < 0).any():
+            raise ValueError(f"{str(name)!r} has negative values. They can be real in a "
+                             "loss on ignition, but it is not a component of a "
+                             "composition: select only the components")
+
+
+def _clean_iron(FeO: np.ndarray, Fe2O3: np.ndarray, FeOT: np.ndarray,
+                index: Optional[pd.Index] = None) -> List[np.ndarray]:
+    """
+    Return FeO, Fe2O3 and FeOT without impossible values, and print the warning.
+
+    The oxides are NaN in the samples with a valid FeOT, where they are not used.
 
     Args:
         FeO, Fe2O3, FeOT: Arrays of floats, one value for each sample.
-        index: Labels of the samples for the messages, or None to give the positions.
+        index: Labels of the samples for the warning, or None to give the positions.
     """
-    where = "in positions" if index is None else "with index"
-    labels = np.arange(len(FeOT)) if index is None else index
-    wrong_FeOT = (FeOT < 0) | np.isinf(FeOT)
-    if wrong_FeOT.any():
-        print(f"Warning: FeOT is negative or infinite in {wrong_FeOT.sum()} samples out "
-              f"of {len(FeOT)}. It is not changed: correct it, or leave it empty. Check "
-              f"the samples {where} {_some(labels[wrong_FeOT].tolist(), 10)}.")
-    wrong = ((np.isnan(FeOT) | (FeOT == 0))
-             & ((FeO < 0) | np.isinf(FeO) | (Fe2O3 < 0) | np.isinf(Fe2O3)))
-    if wrong.any():
-        print(f"Warning: FeOT is missing (NaN) in {wrong.sum()} samples out of "
-              f"{len(FeOT)}, because their FeO or Fe2O3 is negative or infinite. Check "
-              f"the samples {where} {_some(labels[wrong].tolist(), 10)}.")
-        FeO[wrong] = np.nan
-        Fe2O3[wrong] = np.nan
+    # NaN is not larger than zero either
+    calculated = ~((FeOT > 0) & np.isfinite(FeOT))
+    table = pd.DataFrame({"FeO": np.where(calculated, FeO, np.nan),
+                          "Fe2O3": np.where(calculated, Fe2O3, np.nan), "FeOT": FeOT},
+                         index=index)
+    table = _discard_impossible(table, positions=index is None)
+    return [table[name].to_numpy(copy=True) for name in table]
 
 
 def _report_one_oxide(FeO: np.ndarray, Fe2O3: np.ndarray, FeOT: np.ndarray) -> None:
@@ -364,8 +421,8 @@ def molar_proportions(data: Union[pd.DataFrame, np.ndarray],
 
     Args:
         data: DataFrame with oxides in the columns, or numpy array of one sample
-            (1D) or samples x oxides (2D), in wt%. It is not modified. Infinite
-            values are treated as missing (NaN).
+            (1D) or samples x oxides (2D), in wt%. It is not modified. Negative
+            and infinite values are taken as missing (NaN), with a warning.
         oxides: Names of the oxides, as in getvalues_molwt. Required for arrays,
             in the order of the columns. In a DataFrame, columns to use (all of
             them by default).
@@ -381,9 +438,12 @@ def molar_proportions(data: Union[pd.DataFrame, np.ndarray],
     names = _oxide_names(data, oxides)
     molwt = getvalues_molwt()
     if isinstance(data, pd.DataFrame):
-        values = _to_float(data[names]).to_numpy()
+        values = _discard_impossible(_to_float(data[names])).to_numpy()
     else:
         values = _to_float(data)
+        table = pd.DataFrame(np.atleast_2d(values), columns=names)
+        values = _discard_impossible(table, positions=True).to_numpy().reshape(
+            values.shape)
     moles = values / [molwt[name] for name in names]
     moles[~np.isfinite(moles)] = np.nan
     if isinstance(data, pd.DataFrame):

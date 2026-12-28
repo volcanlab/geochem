@@ -2,11 +2,11 @@
 name: geochem
 description: Plot and analyze whole-rock geochemical data (igneous petrology, volcanology) with the Python package geochem. Use when the user wants a geochemical diagram or calculation, or has a table with SiO2, MgO, La, Zr, and similar columns - TAS, AFM, K2O-SiO2, Harker and other variation diagrams, spider / multi-element / REE patterns normalized to chondrite, primitive mantle, N-MORB or OIB, ternary plots, tectonic discrimination of basalts and granites (Pearce, Wood, Meschede, Shervais, Mullen, Harris), Winchester-Floyd, Jensen, Miyashiro, Shand A/CNK, R1-R2, adakite Sr/Y and La/Yb, CMAS, QAPF-like and normative diagrams, CIPW norm, FeOT, closure to 100 wt%, or log-ratios (clr, alr). Also for water analyses - Piper, Stiff, Cl-SO4-HCO3, Cl-Li-B, Na-K-Mg, geothermometers, charge balance. Also use to customize, combine, or export these figures for publication, or when code imports geochem. Not for geochronology, isotope modeling, or mineral chemistry.
 license: MIT
-compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for and tested with geochem 0.9.1.5; the water diagrams need 0.9.0 or later.
+compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for and tested with geochem 0.9.1.6; the water diagrams need 0.9.0 or later.
 metadata:
   author: Jose Luis Palma
-  version: "1.5"
-  geochem-version: "0.9.1.5"
+  version: "1.6"
+  geochem-version: "0.9.1.6"
 ---
 
 # geochem
@@ -23,9 +23,10 @@ python -m pip install geochem            # add "geochem[excel]" to read .xlsx fi
 python -c "import geochem; print(geochem.__version__)"
 ```
 
-This skill describes version 0.9.1.5. If the
+This skill describes version 0.9.1.6. If the
 version is older, propose to update it (`python -m pip install --upgrade geochem`):
 
+- **0.9.1.5** does not calculate `Mg#` in `harker(x_col="Mg#")`: 0.9.1.6 does.
 - **0.9.1** hides the warning about negative and infinite concentrations with
   `report=False`; 0.9.1.5 still prints it. In 0.9.1 `coda` and `gc.closure` use a positive
   `LOI` in the calculation and raise a `ValueError` for a negative one: leave `LOI` out of

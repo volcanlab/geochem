@@ -1,6 +1,6 @@
 {
   "title": "geochem",
-  "version": "0.9.1.5",
+  "version": "0.9.1.6",
   "description": "A Python package for exploration, description, and analysis of geochemical data of rocks and waters. It has diagrams of igneous petrology and tectonic setting, spider diagrams, the CIPW norm, compositional data analysis, and, for water analyses, Piper, Stiff, Cl-SO4-HCO3, Cl-Li-B and Na-K-Mg diagrams with the K-Na and K-Mg geothermometers. The MIT License applies to the source code only. The example datasets in docs/data/ retain their own licenses or reuse terms (including CC BY 4.0, CC BY-SA 4.0, and CC0 1.0), separate from MIT. The Láscar thesis data (lascar_water_example.csv) have no declared reuse license, and no open license was found for the original tables behind data_example.csv and datos_ejemplo.xlsx. See docs/data/THIRD_PARTY.md for each dataset.",
   "creators": [
     {

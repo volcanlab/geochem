@@ -58,7 +58,7 @@ harker(data, x_col='SiO2', y_cols=None, fmt=None, opt=None)
   order of `y_cols`, in three columns.
 - `y_cols=None`: all the major oxides of the table, except `x_col`. `x_col` can be any column, such
   as `"MgO"` for basalts.
-- **Mg# on the x-axis (after 0.9.1.5):** `x_col="Mg#"` (or `"#Mg"`) calculates
+- **Mg# on the x-axis (since 0.9.1.6):** `x_col="Mg#"` (or `"#Mg"`) calculates
   100 MgO / (MgO + FeO) in moles from `MgO` and `FeOT`, if the table has no such column. All the
   iron is taken as Fe2+; `opt={"fe2_fraction": 0.85}` changes it. Say in the caption which fraction
   you used. In 0.9.1.5 and older, add the column yourself.

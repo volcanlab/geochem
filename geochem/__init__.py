@@ -8,7 +8,7 @@ Note: To use this package in a different directory, if you did not set PYTHONPAT
   sys.path.append('/path-to-module/geochem') #add the directory where this module is located
 
 """
-__version__ = "0.9.1.5"
+__version__ = "0.9.1.6"
 __author__  = 'Jose Luis Palma, jose@udec.cl'
 
 from .parameters import getnames_all, getnames_major, getnames_REE, getnames_trace

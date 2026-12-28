@@ -6,20 +6,24 @@ components in the columns (2D), and the result has the same dimensions. The labe
 DataFrame or a Series are kept.
 
 Negative and infinite values are not possible in a composition: they are taken as missing
-(NaN), and a warning says in which components and samples. A negative loss on ignition (a
-component labeled LOI) can be real, but it is not part of a composition: it is also taken
-as missing, and its warning explains it. Leave LOI out to calculate these samples.
+(NaN), and a warning says in which components and samples.
+
+The loss on ignition (a column of a DataFrame, or a label of a Series, such as LOI) is
+not a component of the composition. Whatever its values are, it is always left out, with
+a warning: it is NaN in the result, and the others are calculated as if it did not
+exist. Arrays and lists do not have names, so it must be removed from them before.
 """
 
 import operator
 from decimal import Decimal
 from numbers import Real
-from typing import Any, Callable, List, Optional, Union
+from typing import Any, Callable, List, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
 
-from ..utils import _discard_impossible, _discard_loss
+from ..parameters import getnames_all
+from ..utils import _discard_impossible, _is_loss
 
 Composition = Union[List[float], np.ndarray, pd.Series, pd.DataFrame]
 Result = Union[np.ndarray, pd.Series, pd.DataFrame]
@@ -57,8 +61,38 @@ def _index(names: List[Any]) -> pd.Index:
     return pd.Index(names, dtype=object, tupleize_cols=False)
 
 
+def _find_loss(data: Composition, name: str = "c1") -> Optional[np.ndarray]:
+    """
+    Return a mask of the components that are a loss on ignition, or None if none is.
+
+    Raises:
+        ValueError: If data does not have any other component.
+    """
+    loss = _is_loss(_names(data) or [])
+    if not loss.any():
+        return None
+    if loss.all():
+        raise ValueError(f"{name} has no components: the loss on ignition is not one")
+    return loss
+
+
+def _warn_loss(*names: Any) -> None:
+    """Print the warning about the labels of loss on ignition that are left out."""
+    labels = ", ".join(dict.fromkeys(repr(str(name)) for name in names))
+    print(f"Warning: {labels} left out: the loss on ignition is not a component of the "
+          "composition. The other components are calculated without it.")
+
+
+def _leave_out_loss(data: Composition, name: str = "c1") -> Optional[np.ndarray]:
+    """Return the mask of _find_loss, after a warning if there is a loss on ignition."""
+    loss = _find_loss(data, name)
+    if loss is not None:
+        _warn_loss(*_index(_names(data))[loss])
+    return loss
+
+
 def _read(data: Composition, positive: bool = False, name: str = "c1",
-          components: bool = True) -> np.ndarray:
+          components: bool = True, loss: Optional[np.ndarray] = None) -> np.ndarray:
     """
     Return the compositions as a new float array, after checking them.
 
@@ -67,6 +101,8 @@ def _read(data: Composition, positive: bool = False, name: str = "c1",
         positive: Reject zeros too, for the functions that need logarithms.
         name: Name of the argument in the messages.
         components: The labels of a Series are components, so they cannot be repeated.
+        loss: Mask of the components that are a loss on ignition: they are not checked,
+            and they are NaN.
 
     Returns:
         1D or 2D array. Missing values, also pd.NA and masked ones, are NaN, and also
@@ -88,6 +124,11 @@ def _read(data: Composition, positive: bool = False, name: str = "c1",
     advice = ". Select only the components, and convert the text with preproc() before"
     if isinstance(data, pd.DataFrame):
         columns = [data.iloc[:, i] for i in range(data.shape[1])]
+        ignored = np.zeros(data.shape, dtype=bool)
+        if loss is not None:
+            ignored[:, loss] = True
+            columns = [pd.Series(np.nan, index=data.index) if is_loss else column
+                       for column, is_loss in zip(columns, loss)]
         text = [label for label, column in zip(names, columns)
                 if not _is_numeric(column)]
         if text:
@@ -105,6 +146,11 @@ def _read(data: Composition, positive: bool = False, name: str = "c1",
         raw = (np.asarray(data) if isinstance(data, (np.ndarray, pd.Series))
                else np.asarray(data, dtype=object))
         flat = data if isinstance(data, pd.Series) else pd.Series(raw.ravel())
+        ignored = np.zeros(raw.shape, dtype=bool)
+        if loss is not None:
+            # c2 of pertur can be an array of one column
+            ignored |= loss.reshape(raw.shape) if raw.size == loss.size else loss
+            flat = flat.where(~ignored.ravel())
         if not _is_numeric(flat):
             raise ValueError(f"{name} has values that are not numeric{advice}")
         values = _to_floats(flat).reshape(raw.shape)
@@ -119,7 +165,10 @@ def _read(data: Composition, positive: bool = False, name: str = "c1",
 
     values = _clean(values, data, name, components)
     problem = "zero" if positive else "total of zero"
-    wrong = values == 0 if positive else (values == 0).all(axis=-1, keepdims=True)
+    wrong = values == 0
+    if not positive:
+        wrong = ((wrong | ignored).all(axis=-1, keepdims=True)
+                 & ~ignored.all(axis=-1, keepdims=True))
     if wrong.any():
         more = f" and {wrong.sum() - 1} more" if wrong.sum() > 1 else ""
         place = _place(data, np.argwhere(wrong)[0], positive)
@@ -134,8 +183,6 @@ def _clean(values: np.ndarray, data: Composition, name: str,
            components: bool) -> np.ndarray:
     """
     Return the values without the negative and infinite ones, after a warning.
-
-    A negative loss on ignition has its own warning, since it can be real.
 
     Args:
         values: Array of _read, with the values of data.
@@ -152,10 +199,6 @@ def _clean(values: np.ndarray, data: Composition, name: str,
         table.columns = _index(names)
         if isinstance(data, pd.DataFrame):
             table.index = data.index
-        table, _ = _discard_loss(
-            table, "and the results that need them are NaN. To calculate them, select "
-            "only the components.", source=name if name == "c2" else "",
-            labels=isinstance(data, pd.DataFrame))
     labels = isinstance(data, (pd.DataFrame, pd.Series))
     return _discard_impossible(table, positions=not labels).to_numpy().reshape(
         values.shape)
@@ -194,13 +237,20 @@ def _total(cn: np.ndarray, k: Optional[float] = None) -> float:
 
 
 def _by_sample(function: Callable[[np.ndarray], np.ndarray], values: np.ndarray,
-               size: int) -> np.ndarray:
-    """Apply a function to a composition or to each row; it returns size values."""
+               loss: Optional[np.ndarray] = None) -> np.ndarray:
+    """
+    Apply a function to a composition or to each row; it returns a value by component.
+
+    The function does not receive the components of the mask loss, which are NaN in the
+    result.
+    """
+    keep = slice(None) if loss is None else ~loss
+    result = np.full(values.shape, np.nan)
     if values.ndim == 1:
-        return function(values)
-    result = np.empty((len(values), size))
+        result[keep] = function(values[keep])
+        return result
     for i, row in enumerate(values):
-        result[i] = function(row)
+        result[i, keep] = function(row[keep])
     return result
 
 
@@ -269,17 +319,18 @@ def closure(c1: Composition, k: float = 1.0) -> Result:
     Returns:
         New array with the dimensions of c1, or DataFrame or Series with its labels.
         A sample with any missing value, also a negative or infinite one, is NaN:
-        missing is never taken as zero.
+        missing is never taken as zero. A loss on ignition (LOI) is always left out of
+        the sum, with a warning, and it is NaN; the same is done in the other functions.
 
     Raises:
-        ValueError: If c1 has samples whose total is zero, values that are not numeric
-            (text, dates, booleans), or repeated components, or if k is not a positive
-            number.
+        ValueError: If c1 has only a loss on ignition, samples whose total is
+            zero, values that are not numeric (text, dates, booleans), or repeated
+            components, or if k is not a positive number.
     """
     _check_total(k)
-    values = _read(c1)
-    result = _by_sample(lambda cn: closure1(cn, k), values, values.shape[-1])
-    return _like(result, c1)
+    loss = _leave_out_loss(c1)
+    values = _read(c1, loss=loss)
+    return _like(_by_sample(lambda cn: closure1(cn, k), values, loss), c1)
 
 
 def geom(x: Union[List[float], np.ndarray, pd.Series]) -> float:
@@ -288,7 +339,10 @@ def geom(x: Union[List[float], np.ndarray, pd.Series]) -> float:
 
     Args:
         x: List, 1D array or Series of positive values. A table of only one row or
-            one column is also accepted.
+            one column is also accepted. The labels of a composition are components,
+            and a loss on ignition (LOI) is left out, with a warning. In a column of a
+            table, such as df['SiO2'], whose name is a component, the labels are names
+            of samples, also one such as 'LOI-01'.
 
     Returns:
         The geometric mean, or NaN if any value is missing, negative or infinite.
@@ -297,6 +351,21 @@ def geom(x: Union[List[float], np.ndarray, pd.Series]) -> float:
         ValueError: If x has zeros, or if it is a table; use centrec for the geometric
             mean of each component.
     """
+    if isinstance(x, pd.Series) or (isinstance(x, pd.DataFrame) and 1 in x.shape):
+        # The name of only one column is not a label of its values
+        by_row = isinstance(x, pd.DataFrame) and x.shape[1] > 1
+        name = None
+        if not by_row:
+            name = x.name if isinstance(x, pd.Series) else x.columns[0]
+        loss = None
+        # A column with the name of a component, such as df['SiO2'], has samples. A name
+        # with digits, such as 'LOI-01', is that of a sample, not of a column of LOI.
+        is_loss = isinstance(name, str) and _is_loss([name])[0]
+        is_loss = is_loss and not any(char.isdigit() for char in name)
+        if not (isinstance(name, str) and (name in getnames_all() or is_loss)):
+            loss = _leave_out_loss(x if by_row else pd.Series(0, index=x.index), "x")
+        if loss is not None:
+            x = x.loc[:, ~loss] if by_row else x.loc[~loss]
     # The labels of a Series can be samples here, and they can be repeated
     values = _read(x, positive=True, name="x", components=False)
     if values.ndim == 2 and 1 not in values.shape:
@@ -321,50 +390,92 @@ def centrec(X: Union[List[List[float]], np.ndarray, pd.DataFrame]
 
     Returns:
         Array of one row, or DataFrame of one row, 'center', with the columns of X.
-        It is NaN if any value of X is missing, negative or infinite.
+        It is NaN if any value of X is missing, negative or infinite. A loss on
+        ignition (LOI) is always left out, with a warning, and only it is NaN.
 
     Raises:
         ValueError: If X is not a table with samples, or if it has zeros, or columns
             that are repeated or not numeric.
     """
-    values = _read(X, positive=True, name="X")
+    loss = _leave_out_loss(X, "X")
+    values = _read(X, positive=True, name="X", loss=loss)
     if values.ndim != 2:
         raise ValueError("X must be a table with samples in the rows (2D)")
     if len(values) == 0:
         raise ValueError("X has no samples")
 
-    totals = np.array([_total(row) for row in values])
+    keep = slice(None) if loss is None else ~loss
+    totals = np.array([_total(row) for row in values[:, keep]])
     if totals.max() - totals.min() > 1e-3 * totals.max():
         print(f"Warning: the samples have different totals ({totals.min():g} to "
               f"{totals.max():g}). The center has the total of the first one, "
               f"{totals[0]:g}; use closure before to choose another.")
-    center = closure1([geom(component) for component in values.T], totals[0])
-    center = center.reshape(1, -1)
+    center = np.full((1, values.shape[1]), np.nan)
+    center[0, keep] = closure1([geom(component) for component in values[:, keep].T],
+                               totals[0])
     if isinstance(X, pd.DataFrame):
         return pd.DataFrame(center, index=["center"], columns=X.columns)
     return center
 
 
-def _match(a2: np.ndarray, c1: Composition, c2: Composition) -> np.ndarray:
+def _find_losses(c1: Composition, c2: Composition
+                 ) -> Tuple[Optional[np.ndarray], Optional[np.ndarray]]:
+    """
+    Return the masks of the loss on ignition of c1 and c2, after only one warning.
+
+    If only one of them has names, the components are matched by position, so the loss
+    of one is also that of the other.
+    """
+    losses = [_find_loss(c1), _find_loss(c2, "c2")]
+    found = [label for data, loss in zip((c1, c2), losses) if loss is not None
+             for label in _index(_names(data))[loss]]
+    if not found:
+        return None, None
+    _warn_loss(*found)
+    if _by_position(c1) or _by_position(c2):
+        loss = losses[0] if losses[0] is not None else losses[1]
+        if np.shape(c1)[-1:] != (loss.size,) or np.size(c2) != loss.size:
+            raise ValueError("c2 must be one composition with the components of "
+                             "c1, also with the loss on ignition if only one of them "
+                             "has names; "
+                             f"their shapes are {np.shape(c1)} and {np.shape(c2)}")
+        return loss, loss
+    return losses[0], losses[1]
+
+
+def _by_position(data: Composition) -> bool:
+    """Tell if data has no names, or only the labels 0, 1, 2... that pandas writes."""
+    names = _names(data)
+    return names is None or _index(names).equals(_index(list(range(len(names)))))
+
+
+def _match(a2: np.ndarray, c1: Composition, c2: Composition,
+           loss1: Optional[np.ndarray], loss2: Optional[np.ndarray]) -> np.ndarray:
     """
     Return the values of c2 in the order of the components of c1, if both have names.
 
     The labels 0, 1, 2..., which pandas writes when there are no names, are positions,
-    except if the other composition has the same ones in another order.
+    except if the other composition has the same ones in another order. a2 does not have
+    the components of loss2, the loss on ignition of c2.
     """
     names, own = _names(c1), _names(c2)
     if names is None or own is None:
         return a2
     labels, others = _index(names), _index(own)
+    if loss1 is not None or loss2 is not None:
+        if _by_position(c1) or _by_position(c2):
+            return a2
+        labels = labels if loss1 is None else labels[~loss1]
+        others = others if loss2 is None else others[~loss2]
     if labels.equals(others):
         return a2
     order = others.get_indexer(labels)  # -1 if a label is not in the others
     if (order >= 0).all():
         return a2[order]
-    positions = _index(list(range(len(names))))
-    if labels.equals(positions) or others.equals(positions):
+    if _by_position(c1) or _by_position(c2):
         return a2
-    raise ValueError(f"c1 and c2 must have the same components: {names} and {own}")
+    raise ValueError("c1 and c2 must have the same components: "
+                     f"{labels.tolist()} and {others.tolist()}")
 
 
 def pertur(c1: Composition, c2: Composition, k: Optional[float] = None) -> Result:
@@ -378,13 +489,16 @@ def pertur(c1: Composition, c2: Composition, k: Optional[float] = None) -> Resul
         c1: Composition or table of compositions, as in closure. It is not modified.
         c2: One composition, with the same components as c1. If both have names (a
             DataFrame or a Series), the components are matched by name; otherwise, by
-            position. A DataFrame must have only one row.
+            position. A DataFrame must have only one row. A loss on ignition (LOI) is
+            left out of both, with one warning, and it can be in only one of them; by
+            position, the other must also have a value for it, which is not used.
         k: Closure constant of the result. If None, each sample keeps the total that
             it has in c1; the total of c2 has no effect.
 
     Returns:
         New array with the dimensions of c1, or DataFrame or Series with its labels.
-        A sample with any missing value is NaN.
+        A sample with any missing value is NaN. A loss on ignition is NaN, and it is not
+        in the total.
 
     Raises:
         ValueError: If c2 is not one composition with the components of c1, if k is
@@ -397,16 +511,19 @@ def pertur(c1: Composition, c2: Composition, k: Optional[float] = None) -> Resul
         return _close_logarithms(logarithms, _total(a1, k))
 
     _check_total(k)
-    values = _read(c1)
-    a2 = _read(c2, name="c2")
-    size = values.shape[-1]
+    loss1, loss2 = _find_losses(c1, c2)
+    values = _read(c1, loss=loss1)
+    a2 = _read(c2, name="c2", loss=loss2)
+    size = values.shape[-1] - (0 if loss1 is None else loss1.sum())
+    own_size = a2.size - (0 if loss2 is None else loss2.sum())
     # A DataFrame of one column has its names in the index, where they would be ignored
-    if (a2.size != size or (a2.ndim == 2 and 1 not in a2.shape)
+    if (own_size != size or (a2.ndim == 2 and 1 not in a2.shape)
             or (isinstance(c2, pd.DataFrame) and len(c2) != 1)):
         raise ValueError(f"c2 must be one composition with {size} components, as c1; "
                          f"its shape is {a2.shape}")
-    a2 = _match(a2.ravel(), c1, c2)
-    return _like(_by_sample(pertur1, values, size), c1)
+    a2 = a2.ravel() if loss2 is None else a2.ravel()[~loss2]
+    a2 = _match(a2, c1, c2, loss1, loss2)
+    return _like(_by_sample(pertur1, values, loss1), c1)
 
 
 def power(c1: Composition, p: float = 1.0, k: Optional[float] = None) -> Result:
@@ -420,7 +537,8 @@ def power(c1: Composition, p: float = 1.0, k: Optional[float] = None) -> Result:
 
     Returns:
         New array with the dimensions of c1, or DataFrame or Series with its labels.
-        A sample with any missing value is NaN.
+        A sample with any missing value is NaN. A loss on ignition (LOI) is always left
+        out, also of the total, with a warning, and it is NaN.
 
     Raises:
         ValueError: If p is not a finite number, if k is not a positive number, if
@@ -440,8 +558,9 @@ def power(c1: Composition, p: float = 1.0, k: Optional[float] = None) -> Result:
     if np.ndim(p) != 0 or not np.isfinite(p):
         raise ValueError(f"p must be a finite number, not {p!r}")
     _check_total(k)
-    values = _read(c1, positive=p <= 0)
-    return _like(_by_sample(power1, values, values.shape[-1]), c1)
+    loss = _leave_out_loss(c1)
+    values = _read(c1, positive=p <= 0, loss=loss)
+    return _like(_by_sample(power1, values, loss), c1)
 
 
 def _denominator(c1: Composition, ind: Union[int, str], size: int) -> int:
@@ -478,24 +597,32 @@ def alr(c1: Composition, ind: Union[int, str] = 0) -> Result:
     Returns:
         New array with the dimensions of c1, or DataFrame or Series with its labels,
         without the denominator. Each log-ratio keeps the name of its numerator, and
-        it is NaN if any of its two values is missing.
+        it is NaN if any of its two values is missing. A loss on ignition (LOI) is
+        always left out, with a warning: its log-ratio is NaN.
 
     Raises:
         TypeError: If ind is not a position or a name.
         IndexError: If the position ind does not exist.
-        ValueError: If the column ind does not exist, if there are zeros, or if the
-            values are not valid, as in closure.
+        ValueError: If the column ind does not exist or is a loss on ignition, if there
+            are zeros, or if the values are not valid, as in closure.
     """
-    values = _read(c1, positive=True)
-    size = values.shape[-1]
-    position = _denominator(c1, ind, size)
+    loss = _leave_out_loss(c1)
+    values = _read(c1, positive=True, loss=loss)
+    position = _denominator(c1, ind, values.shape[-1])
+    own = position  # among the components that alr1 receives
+    if loss is not None:
+        if loss[position]:
+            raise ValueError(f"The denominator {_names(c1)[position]!r} is a loss on "
+                             "ignition, not a component. Choose another one with ind")
+        own -= loss[:position].sum()
 
     def alr1(cn: np.ndarray) -> np.ndarray:
         """Transform one composition."""
         logarithms = np.log(cn)  # their difference cannot overflow, but a ratio can
-        return np.delete(logarithms, position) - logarithms[position]
+        return logarithms - logarithms[own]
 
-    return _like(_by_sample(alr1, values, size - 1), c1, drop=position)
+    result = np.delete(_by_sample(alr1, values, loss), position, axis=-1)
+    return _like(result, c1, drop=position)
 
 
 def clr(c1: Composition) -> Result:
@@ -508,7 +635,8 @@ def clr(c1: Composition) -> Result:
 
     Returns:
         New array with the dimensions of c1, or DataFrame or Series with its labels.
-        A sample with any missing value is NaN.
+        A sample with any missing value is NaN. A loss on ignition (LOI) is always left
+        out, also of the geometric mean, with a warning, and it is NaN.
 
     Raises:
         ValueError: If there are zeros, or if the values are not valid, as in closure.
@@ -518,5 +646,6 @@ def clr(c1: Composition) -> Result:
         logarithms = np.log(cn)
         return logarithms - logarithms.mean()
 
-    values = _read(c1, positive=True)
-    return _like(_by_sample(clr1, values, values.shape[-1]), c1)
+    loss = _leave_out_loss(c1)
+    values = _read(c1, positive=True, loss=loss)
+    return _like(_by_sample(clr1, values, loss), c1)

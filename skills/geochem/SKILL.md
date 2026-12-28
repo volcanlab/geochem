@@ -29,8 +29,8 @@ version is older, propose to update it (`python -m pip install --upgrade geochem
 - **After 0.9.1 (unreleased):** the warning about negative and infinite concentrations
   taken as missing still appears once per call with `report=False`. Other messages
   controlled by `report` stay quiet. In published 0.9.1, this option also hides the warning.
-  A negative `LOI` in `gc.closure` and `coda` is taken as missing, with a warning; in published 0.9.1 it is a
-  `ValueError`: leave `LOI` out of the table.
+  `coda` always leaves `LOI` out of the composition, with a warning; `gc.closure` only leaves out a negative one. In published
+  0.9.1 a positive `LOI` is in the calculation of both, and a negative one is a `ValueError`: leave `LOI` out of the table.
 
 - **0.9.0** handles negative and infinite concentrations differently by function and does not support Na-K-Mg `isotherms`.
   In 0.9.1 these concentrations are missing values, with a warning, and Na-K-Mg supports optional `isotherms`.
@@ -355,7 +355,8 @@ gcplt.triangle_boundary([(50, 0, 50), (20, 80, 0)], ax=ax,   # placeholder coord
 | `module 'geochem' has no attribute 'plt'` | `import geochem.plt as gcplt` |
 | Titles or symbols missing after `AFM`, `triangle` or `tridata` | In 0.8.2 they add keys to your `fmt` and `opt`: pass a new dictionary, `fmt={**fmt}`, each time |
 | `Columns with text`; in 0.9.0, `data has negative values`, `data has infinite values` | `gc.closure`: correct or leave out these samples or columns. **In 0.8.2 there is no error, and the numbers are wrong** |
-| `'LOI' has negative values` | `gc.closure` or `coda` (an error up to 0.9.1, a warning later): select only the components, without `LOI` |
+| `'LOI' has negative values` | `gc.closure`, or `coda` up to 0.9.1 (an error up to 0.9.1, a warning later): select only the components, without `LOI` |
+| `'LOI' left out` | `coda` after 0.9.1: expected; `LOI` is NaN in the result, and the others are calculated without it |
 | `AFM` ignores `marker`, `ms`, `legend` | geochem 0.8.2: update it, or use `"fmt_plt": {"marker": "s", "linestyle": "", "ms": 6}` (all three keys) |
 
 ## 11. Scientific rules

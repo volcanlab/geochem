@@ -2,15 +2,32 @@
 
 ## Unreleased
 
+**Behavior change: the functions of `geochem.coda` always leave out the loss on ignition
+(`LOI`). The results of tables with a positive `LOI` are different from those of 0.9.1.**
+
+### Changed
+
+- `geochem.coda` (`closure`, `clr`, `alr`, `centrec`, `pertur`, `power`, `geom`): a component
+  labeled `LOI`, in a DataFrame or a Series, is not part of the composition, whatever its
+  value is (positive, negative, zero or missing), so all the samples use the same components.
+  `LOI` is NaN in the result, the others are calculated as if it did not exist, and there is
+  one warning per call. In 0.9.1, a positive `LOI` was one more component: it changed the sums,
+  the geometric means of `clr` and the totals; a negative one raised a `ValueError`. Now:
+  - `alr` raises a `ValueError` if `LOI` is the denominator. Positions still count it;
+  - a table with only `LOI`, or a sample whose other components are all zero, raises a
+    `ValueError`;
+  - arrays and lists do not have names: remove `LOI` from them before.
+
+  `geochem.closure` is a different function: a positive `LOI` is still in its sum.
+
 ### Fixed
 
 - Functions with a `report` option now print the warning about negative and infinite
   concentrations once per call, even with `report=False`. Other messages controlled by
   `report` stay quiet.
-- `closure` and `geochem.coda` do not raise a `ValueError` with a negative loss on ignition
-  (`LOI`). It can be real, but it is not a component of the composition: `closure` leaves it
-  out of the sum, `geochem.coda` takes it as missing, and one warning explains it. A positive
-  `LOI` is used as before.
+- `geochem.closure` does not raise a `ValueError` with a negative loss on ignition (`LOI`). It
+  can be real, but it is not a component of the composition: it is left out of the sum, and
+  one warning explains it. A positive `LOI` is used as before.
 - `split_FeOT`, `cipw` and the diagrams that use them do not raise a `ValueError` if the
   Fe2O3/FeO ratio of a sample is negative or infinite: it is missing, with a warning. Only
   one ratio for all the samples must still be valid.

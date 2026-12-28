@@ -284,8 +284,13 @@ def _discard_impossible(values: pd.DataFrame, signed: Sequence[str] = (),
     return values
 
 
-def _discard_loss(values: pd.DataFrame, effect: str, *, source: str = "",
-                  labels: bool = True) -> Tuple[pd.DataFrame, np.ndarray]:
+def _is_loss(names: Sequence[Any]) -> np.ndarray:
+    """Tell which of the labels are names of a loss on ignition, such as LOI."""
+    return np.array([_LOSS_NAME.fullmatch(re.sub(r"[^a-z]", "", str(name).lower()))
+                     is not None for name in names], dtype=bool)
+
+
+def _discard_loss(values: pd.DataFrame, effect: str) -> Tuple[pd.DataFrame, np.ndarray]:
     """
     Take as missing the negative values of a loss on ignition, and print one warning.
 
@@ -295,28 +300,20 @@ def _discard_loss(values: pd.DataFrame, effect: str, *, source: str = "",
     Args:
         values: Floats, with the samples in the rows. It is not modified.
         effect: End of the warning, with the consequences for the result.
-        source: Name of the argument, if the warning has to say it.
-        labels: The rows have labels that identify the samples.
 
     Returns:
         The table with NaN instead of these values, and a mask with their positions.
     """
-    names = [str(name) for name in values.columns]
-    is_loss = [_LOSS_NAME.fullmatch(re.sub(r"[^a-z]", "", name.lower())) is not None
-               for name in names]
     numbers = values.to_numpy()
-    wrong = (numbers < 0) & np.isfinite(numbers) & np.array(is_loss, dtype=bool)
+    wrong = (numbers < 0) & np.isfinite(numbers) & _is_loss(values.columns)
     if not wrong.any():
         return values, wrong
-    found = [repr(name) for name, any_wrong in zip(names, wrong.any(axis=0)) if any_wrong]
-    where = ""
-    if labels:
-        samples = values.index[wrong.any(axis=1)].tolist()
-        where = f" in the samples with index {_some(samples, 10)}"
-    print(f"Warning: {', '.join(found)}{f' of {source}' if source else ''} has negative "
-          f"values{where}. They can be real, since iron takes oxygen when the sample is "
-          "heated, but the loss on ignition is not a component of the composition: they "
-          f"are taken as missing (NaN), {effect}")
+    found = [repr(str(name)) for name in values.columns[wrong.any(axis=0)]]
+    samples = values.index[wrong.any(axis=1)].tolist()
+    print(f"Warning: {', '.join(found)} has negative values in the samples with index "
+          f"{_some(samples, 10)}. They can be real, since iron takes oxygen when the "
+          "sample is heated, but the loss on ignition is not a component of the "
+          f"composition: they are taken as missing (NaN), {effect}")
     return values.mask(wrong), wrong
 
 

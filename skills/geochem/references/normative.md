@@ -33,7 +33,7 @@ A norm needs Fe2O3 and FeO separately. The option `iron` is the same in all thes
 |---|---|
 | `None` (default) | Use the measured `FeO` and `Fe2O3`. Both columns are mandatory |
 | a number, `0.15` | Fe2O3/FeO weight ratio for all the samples. `0` takes all the iron as FeO |
-| a sequence or Series | One ratio for each sample. A Series needs the index of the table |
+| a sequence or Series | One ratio for each sample. A Series needs the index of the table. A negative or infinite ratio is missing, with a warning (up to 0.9.1, a ValueError) |
 | `"lemaitre_volcanic"`, `"lemaitre_plutonic"` | Equations of Le Maitre (1976), from SiO2 and Na2O + K2O |
 
 It changes the norm (more Fe2O3 gives more quartz or less olivine and nepheline), so

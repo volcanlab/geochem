@@ -6,8 +6,9 @@ components in the columns (2D), and the result has the same dimensions. The labe
 DataFrame or a Series are kept.
 
 Negative and infinite values are not possible in a composition: they are taken as missing
-(NaN), and a warning says in which components and samples. A negative value in a
-component labeled LOI (loss on ignition) raises ValueError instead.
+(NaN), and a warning says in which components and samples. A negative loss on ignition (a
+component labeled LOI) can be real, but it is not part of a composition: it is also taken
+as missing, and its warning explains it. Leave LOI out to calculate these samples.
 """
 
 import operator
@@ -18,7 +19,7 @@ from typing import Any, Callable, List, Optional, Union
 import numpy as np
 import pandas as pd
 
-from ..utils import _check_loss, _discard_impossible
+from ..utils import _discard_impossible, _discard_loss
 
 Composition = Union[List[float], np.ndarray, pd.Series, pd.DataFrame]
 Result = Union[np.ndarray, pd.Series, pd.DataFrame]
@@ -74,8 +75,7 @@ def _read(data: Composition, positive: bool = False, name: str = "c1",
     Raises:
         ValueError: If a component is repeated, if there are values that are not
             numeric, if the dimensions are not valid, or if there are zeros (with
-            positive), samples whose total is zero, or a loss on ignition with negative
-            values, which can be real but is not a component.
+            positive) or samples whose total is zero.
     """
     names = _names(data)
     if names is not None and components:
@@ -135,6 +135,8 @@ def _clean(values: np.ndarray, data: Composition, name: str,
     """
     Return the values without the negative and infinite ones, after a warning.
 
+    A negative loss on ignition has its own warning, since it can be real.
+
     Args:
         values: Array of _read, with the values of data.
         data, name, components: As in _read.
@@ -150,7 +152,10 @@ def _clean(values: np.ndarray, data: Composition, name: str,
         table.columns = _index(names)
         if isinstance(data, pd.DataFrame):
             table.index = data.index
-        _check_loss(table)
+        table, _ = _discard_loss(
+            table, "and the results that need them are NaN. To calculate them, select "
+            "only the components.", source=name if name == "c2" else "",
+            labels=isinstance(data, pd.DataFrame))
     labels = isinstance(data, (pd.DataFrame, pd.Series))
     return _discard_impossible(table, positions=not labels).to_numpy().reshape(
         values.shape)
@@ -227,15 +232,15 @@ def closure1(cn: Union[List[float], np.ndarray], k: float = 1.0) -> np.ndarray:
         k: Sum of the components of the result.
 
     Returns:
-        1D array that sums to k. It is NaN if any component is missing.
+        1D array that sums to k. It is NaN if any component is missing, also a negative
+        or infinite one, which is reported with a warning.
 
     Raises:
-        ValueError: If cn has negative values or its total is zero.
+        ValueError: If the total of cn is zero.
     """
     cn = np.asarray(cn, dtype=float)
-    if (cn < 0).any():
-        raise ValueError(f"The vector {cn} is not a composition (contains negative "
-                         "values)")
+    if ((cn < 0) | np.isinf(cn)).any():
+        cn = _clean(cn, cn, "cn", components=True)
     largest = cn.max()
     if largest == 0:
         raise ValueError(f"The vector {cn} is not a composition (its total is zero)")

@@ -7,8 +7,13 @@
 - Functions with a `report` option now print the warning about negative and infinite
   concentrations once per call, even with `report=False`. Other messages controlled by
   `report` stay quiet.
-- Documented and tested the existing `ValueError` for negative `LOI` in `closure`
-  and `geochem.coda`.
+- `closure` and `geochem.coda` do not raise a `ValueError` with a negative loss on ignition
+  (`LOI`). It can be real, but it is not a component of the composition: `closure` leaves it
+  out of the sum, `geochem.coda` takes it as missing, and one warning explains it. A positive
+  `LOI` is used as before.
+- `split_FeOT`, `cipw` and the diagrams that use them do not raise a `ValueError` if the
+  Fe2O3/FeO ratio of a sample is negative or infinite: it is missing, with a warning. Only
+  one ratio for all the samples must still be valid.
 
 ## 0.9.1
 

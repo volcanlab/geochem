@@ -114,12 +114,13 @@ def split_FeOT(data: Union[pd.DataFrame, np.ndarray],
 
     Returns:
         New DataFrame with the columns 'Fe2O3' and 'FeO'. Samples without a valid
-        total or ratio are NaN. Negative and infinite oxides are taken as missing, with
-        a warning.
+        total or ratio are NaN. Negative and infinite oxides, and ratios of a sequence,
+        are taken as missing, with a warning.
 
     Raises:
         TypeError: If data is neither a DataFrame nor a numpy array.
-        ValueError: If iron is not one of the options, or if a column is missing.
+        ValueError: If iron is not one of the options, or only one ratio that is negative,
+            infinite or missing, or if a column is missing.
     """
     data = _to_frame(data, oxides)
     # weight of FeO with the iron of one gram of Fe2O3
@@ -158,9 +159,12 @@ def split_FeOT(data: Union[pd.DataFrame, np.ndarray],
         if ratio.ndim > 0 and ratio.shape != (len(data),):
             raise ValueError("iron must be one Fe2O3/FeO ratio, or one for each of "
                              f"the {len(data)} samples")
-        if np.any(ratio < 0) or np.any(np.isinf(ratio)):
-            raise ValueError("Fe2O3/FeO ratios must be finite and not negative")
-        if ratio.ndim == 0 and np.isnan(ratio):
+        if ratio.ndim > 0:  # data of each sample, unlike only one ratio
+            table = pd.DataFrame({"Fe2O3/FeO": ratio}, index=data.index)
+            ratio = _discard_impossible(table)["Fe2O3/FeO"].to_numpy()
+        elif ratio < 0 or np.isinf(ratio):
+            raise ValueError("The Fe2O3/FeO ratio must be finite and not negative")
+        elif np.isnan(ratio):
             raise ValueError("The Fe2O3/FeO ratio is missing")
 
     ferrous = total / (1 + factor * ratio)

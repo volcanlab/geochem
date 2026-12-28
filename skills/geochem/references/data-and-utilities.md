@@ -104,7 +104,9 @@ Warning: negative values in K2O (1), P2O5 (2) taken as missing (NaN). Check the 
   be coordinates.
 - `scatter` and `harker` do it only in the names of components (`SiO2`, `Zr`, `HCO3`). For a ratio such as `Rb/Sr`, calculate it
   after `preproc`.
-- `closure` and `coda` raise `ValueError` for a negative `LOI`: it can be real, but is not a component.
+- A negative `LOI` can be real, but it is not a component. **After 0.9.1**, `gc.closure` leaves it out of the sum (NaN in the
+  result), `coda` takes it as missing (the sample is NaN; in `alr`, only the log-ratios that use it), and one warning explains it. **In 0.9.1 and 0.9.0** both raise a
+  `ValueError`. In any version, select only the components, without `LOI`.
 - **After 0.9.1:** `report=False` does not suppress the warning about negative or infinite concentrations.
 - **In 0.9.0** there is not one rule: `preproc`, `scatter`, `harker` and `spider_norm` keep these values, `closure` and `coda` raise a
   ValueError, and the diagrams leave out the sample, also for a P2O5 of -0.01. Clean the table before:
@@ -246,7 +248,7 @@ coda.clr(c1)
 - **Select only the components**: text, dates and booleans raise a ValueError, but a numeric column that is not a component
   (`LOI`, `Sum`, an age), or `FeOT` together with `FeO`, enters in the calculation without a warning.
 - Use the same units in all the components: do not mix wt% and ppm in `closure`, `power`, `pertur` or `centrec`.
-- Negative values are missing, with a warning (in 0.9.0, a ValueError). Zeros raise a ValueError in `clr`, `alr`, `geom` and
+- Negative values are missing, with a warning (in 0.9.0, a ValueError; for a negative `LOI`, also in 0.9.1). Zeros raise a ValueError in `clr`, `alr`, `geom` and
   `centrec`. geochem does not
   replace zeros; do not do it without the user. A missing value makes the sample NaN (in `alr`, only its
   log-ratios; in `centrec`, the whole center): `table.dropna()` before, and say how many samples are left out.

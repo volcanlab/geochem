@@ -24,6 +24,10 @@ def closure(data: Union[pd.DataFrame, np.ndarray] = None, total: float = 100.) -
     infinite values are not possible amounts: they are taken as missing, and a warning
     says in which components and samples.
 
+    A negative loss on ignition (a column such as 'LOI') can be real, but it is not a
+    component to normalize: it is left out of the sum, and it is NaN in the result, with
+    its own warning. A positive one is in the sum, as any other column.
+
     Args:
         data: DataFrame with only the components in the columns and the samples in the
             rows, or numpy array of one sample (1D) or samples x components (2D), all
@@ -37,9 +41,8 @@ def closure(data: Union[pd.DataFrame, np.ndarray] = None, total: float = 100.) -
     Raises:
         TypeError: If data is neither a DataFrame nor a numpy array.
         ValueError: If total is not a positive number, if a column is repeated, if the
-            array is not 1D or 2D, if there is text, booleans, dates or complex numbers,
-            or if there is a column of loss on ignition with negative values. They can be
-            real, but it is not a component to normalize.
+            array is not 1D or 2D, or if there is text, booleans, dates or complex
+            numbers.
     """
     if (isinstance(total, (bool, np.bool_, np.timedelta64))
             or not isinstance(total, Real) or not 0 < total < np.inf):
@@ -72,16 +75,20 @@ def closure(data: Union[pd.DataFrame, np.ndarray] = None, total: float = 100.) -
     else:
         raise TypeError("Input data must be a pandas DataFrame or numpy array")
 
+    loss = np.zeros(np.atleast_2d(values).shape, dtype=bool)
     if names is None:
         table = pd.DataFrame(np.atleast_2d(values))
         table.columns = [f"column {i}" for i in range(table.shape[1])]
     else:
         table = pd.DataFrame(values, index=data.index, columns=data.columns)
-        _check_loss(table)
+        table, loss = _discard_loss(
+            table, "out of the sum. A positive one is in the sum: select only the "
+            "components to normalize all the samples in the same way.")
     table = _discard_impossible(table, positions=names is None)
     values = table.to_numpy().reshape(values.shape)
 
-    _report_closure(np.atleast_2d(values), names)
+    # Without the negative losses, the other components are not overestimated
+    _report_closure(np.where(loss, 0, np.atleast_2d(values)), names)
     closed = _close(values, total)
     if names is None:
         return closed
@@ -277,14 +284,40 @@ def _discard_impossible(values: pd.DataFrame, signed: Sequence[str] = (),
     return values
 
 
-def _check_loss(values: pd.DataFrame) -> None:
-    """Raise a ValueError if there is a loss on ignition with negative values."""
-    for i, name in enumerate(values.columns):
-        key = re.sub(r"[^a-z]", "", str(name).lower())
-        if _LOSS_NAME.fullmatch(key) and (values.iloc[:, i] < 0).any():
-            raise ValueError(f"{str(name)!r} has negative values. They can be real in a "
-                             "loss on ignition, but it is not a component of a "
-                             "composition: select only the components")
+def _discard_loss(values: pd.DataFrame, effect: str, *, source: str = "",
+                  labels: bool = True) -> Tuple[pd.DataFrame, np.ndarray]:
+    """
+    Take as missing the negative values of a loss on ignition, and print one warning.
+
+    They can be real, unlike those of _impossible, but not part of a composition. Use it
+    before _discard_impossible, which reports the other values.
+
+    Args:
+        values: Floats, with the samples in the rows. It is not modified.
+        effect: End of the warning, with the consequences for the result.
+        source: Name of the argument, if the warning has to say it.
+        labels: The rows have labels that identify the samples.
+
+    Returns:
+        The table with NaN instead of these values, and a mask with their positions.
+    """
+    names = [str(name) for name in values.columns]
+    is_loss = [_LOSS_NAME.fullmatch(re.sub(r"[^a-z]", "", name.lower())) is not None
+               for name in names]
+    numbers = values.to_numpy()
+    wrong = (numbers < 0) & np.isfinite(numbers) & np.array(is_loss, dtype=bool)
+    if not wrong.any():
+        return values, wrong
+    found = [repr(name) for name, any_wrong in zip(names, wrong.any(axis=0)) if any_wrong]
+    where = ""
+    if labels:
+        samples = values.index[wrong.any(axis=1)].tolist()
+        where = f" in the samples with index {_some(samples, 10)}"
+    print(f"Warning: {', '.join(found)}{f' of {source}' if source else ''} has negative "
+          f"values{where}. They can be real, since iron takes oxygen when the sample is "
+          "heated, but the loss on ignition is not a component of the composition: they "
+          f"are taken as missing (NaN), {effect}")
+    return values.mask(wrong), wrong
 
 
 def _clean_iron(FeO: np.ndarray, Fe2O3: np.ndarray, FeOT: np.ndarray,

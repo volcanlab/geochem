@@ -432,8 +432,9 @@ without P2O5, and a sample without a valid K2O is not plotted in `TAS`.
   can be coordinates; without `X`, `Y` is yttrium.
 - `scatter` and `harker` use the names of the variables to decide. The three components of
   `ternary` and `tridata`, and the columns of `closure` and `geochem.coda`, cannot be
-  negative whatever their names. With a negative `LOI`, `closure` and `coda` raise a
-  `ValueError`: it can be real, but it is not a component.
+  negative whatever their names. A negative `LOI` can be real, but it is not a component of
+  the composition: after 0.9.1, `closure` leaves it out of the sum, `coda` takes it as
+  missing, and one warning explains it. In 0.9.1 they raise a `ValueError`.
 - After 0.9.1, in the functions with a `report` option, this warning still appears, once
   per call, with `report=False` (in the plots, `opt={"report": False}`); the other messages
   controlled by `report` remain hidden.
@@ -494,7 +495,9 @@ gc.closure(arr, total=100)
 
 `closure` leaves missing values out of the sum, so the other components of those samples
 are overestimated: a warning says how many samples are affected. Negative and infinite
-values are missing, with a warning. Text and repeated columns raise a `ValueError`.
+values are missing, with a warning. A negative `LOI` is also left out of the sum and is NaN
+in the result, but a positive one is in the sum: select only the components to normalize all
+the samples in the same way. Text and repeated columns raise a `ValueError`.
 Select complete analyses, without `FeO` and `Fe2O3` if you use `FeOT`.
 
 The functions of `geochem.coda` (`closure`, `clr`, `alr`, `centrec`, `pertur`, `power`,
@@ -510,7 +513,8 @@ coda.alr(oxides, "SiO2")         # ln(x / SiO2), without the column SiO2
 ```
 
 Zeros raise a `ValueError` where a logarithm is needed; samples with missing values, also
-the negative ones, give NaN.
+the negative ones, give NaN (in `alr`, only the log-ratios that use the missing value). A
+negative `LOI` does it too: leave out that column to calculate these samples.
 
 ## Documentation
 

@@ -87,7 +87,7 @@ print(clean)
 
 ## Negative and infinite values
 
-A concentration cannot be negative or infinite. **After 0.9.0**, every function takes these values as missing, and
+A concentration cannot be negative or infinite. **Since 0.9.1**, every function takes these values as missing, and
 prints one warning with the columns and the samples:
 
 ```text

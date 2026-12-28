@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.9.1
 
-**Negative concentrations are now missing values in all the functions, always with a
-warning.** Before, each function had its own rule. Tables without negative or infinite
-values give the same results.
+**Behavior change: negative and infinite concentrations now become missing values
+(NaN), with a warning.** In 0.9.0 the rules varied by function. Check results if your
+data contain negative values or sentinels such as `-9999`; values that can legitimately
+be negative (such as Eh) are not concentrations.
 
 ### Added
 

@@ -2,11 +2,11 @@
 name: geochem
 description: Plot and analyze whole-rock geochemical data (igneous petrology, volcanology) with the Python package geochem. Use when the user wants a geochemical diagram or calculation, or has a table with SiO2, MgO, La, Zr, and similar columns - TAS, AFM, K2O-SiO2, Harker and other variation diagrams, spider / multi-element / REE patterns normalized to chondrite, primitive mantle, N-MORB or OIB, ternary plots, tectonic discrimination of basalts and granites (Pearce, Wood, Meschede, Shervais, Mullen, Harris), Winchester-Floyd, Jensen, Miyashiro, Shand A/CNK, R1-R2, adakite Sr/Y and La/Yb, CMAS, QAPF-like and normative diagrams, CIPW norm, FeOT, closure to 100 wt%, or log-ratios (clr, alr). Also for water analyses - Piper, Stiff, Cl-SO4-HCO3, Cl-Li-B, Na-K-Mg, geothermometers, charge balance. Also use to customize, combine, or export these figures for publication, or when code imports geochem. Not for geochronology, isotope modeling, or mineral chemistry.
 license: MIT
-compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for and tested with geochem 0.9.0; the water diagrams need 0.9.0 or later.
+compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for and tested with geochem 0.9.1; the water diagrams need 0.9.0 or later.
 metadata:
   author: Jose Luis Palma
-  version: "1.3"
-  geochem-version: "0.9.0"
+  version: "1.4"
+  geochem-version: "0.9.1"
 ---
 
 # geochem
@@ -23,12 +23,13 @@ python -m pip install geochem            # add "geochem[excel]" to read .xlsx fi
 python -c "import geochem; print(geochem.__version__)"
 ```
 
-This skill describes version 0.9.0. If the version is older, propose to update it (`python -m pip install --upgrade geochem`):
+This skill describes version 0.9.1. If the version is older, propose to update it (`python -m pip install --upgrade geochem`):
 
+- **0.9.0** handles negative and infinite concentrations differently by function and does not support Na-K-Mg `isotherms`.
+  In 0.9.1 these concentrations are missing values, with a warning, and Na-K-Mg supports optional `isotherms`.
+  See [details](references/data-and-utilities.md#negative-and-infinite-values) and the Láscar and well examples in the repository notebooks.
 - **0.8.2** does not have the functions of water analyses, and `closure` accepts wrong values without a message. The notes
-  *In 0.8.2* of this skill say what is different; ignore them with 0.9.0. The other examples work with both.
-- **After 0.9.0** (in the repository, not yet in PyPI), negative and infinite concentrations are missing values, with a warning. Na-K-Mg also supports optional `isotherms`; the Láscar and well examples are in the repository notebooks.
-  The notes *In 0.9.0* say what is different: [details](references/data-and-utilities.md#negative-and-infinite-values).
+  *In 0.8.2* of this skill say what is different.
 - **0.8.1 and 0.8.0**, also: `geochem.coda` gives **wrong results without an error** with a DataFrame, and `preproc` loses
   text without a message.
 
@@ -206,12 +207,12 @@ Do not normalize the table before: the functions do it. Ratios and ternaries do 
 | `AFM` (`marker linestyle ms legend` are ignored in 0.8.2) | `title groupby marker linestyle ms legend verts vertsize fmt_plt fmt_str show` |
 | `piper` | `title groupby marker linestyle ms legend vertsize grid facies show` |
 | `stiff` | `title label groupby scale ncols labelsize fmt_plt legend show` |
-| `cl_so4_hco3`; `cl_li_b`; `na_k_mg` add to the ternary keys | `verts labels`; `verts`; `verts labels temperatures isotherms` (isotherms after 0.9.0) |
+| `cl_so4_hco3`; `cl_li_b`; `na_k_mg` add to the ternary keys | `verts labels`; `verts`; `verts labels temperatures isotherms` (isotherms since 0.9.1) |
 | `harker` (as `scatter`, except `legend`) | adds `legend_loc legend_bbox_to_anchor legend_ncol` |
 | `spider`, `spiderplot` | `title groupby mode colors markers markersize fmt_plt label note show` |
 | `tridata`, `triangle_lineplot` | `fmt_plt fmt_str label show` |
 | `triangle`; `triangle_boundary` | `title verts vertsize fmt_plt show`; `fmt_plt label show` |
-| Templates (`*_diagram`) | `title show`, and `vertsize`, `abbrev`, `is_line`, `minima`, `grid facies`, `verts labels temperatures` as above; `na_k_mg_diagram` also accepts `isotherms` after 0.9.0; `stiff_diagram`: `title scale labels labelsize show` |
+| Templates (`*_diagram`) | `title show`, and `vertsize`, `abbrev`, `is_line`, `minima`, `grid facies`, `verts labels temperatures` as above; `na_k_mg_diagram` also accepts `isotherms` since 0.9.1; `stiff_diagram`: `title scale labels labelsize show` |
 
 | `opt` key | Functions | Default |
 |---|---|---|

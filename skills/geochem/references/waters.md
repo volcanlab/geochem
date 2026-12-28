@@ -185,7 +185,7 @@ maturity_index(data, censored='half')
 - **Vertices:** K/100 (left), Na/1000 (top), square root of Mg (right). The function calculates them. **Arrays:** `[Na, K, Mg]`.
 - **Solid curve:** full equilibrium, 60-340 deg C. **Dashed:** maturity index MI = 2.0. Both are calculated from equations.
 - **fmt:** ternary keys, plus `verts`, `labels`, and `temperatures` (marks in deg C, from 60 to 340; None for no marks).
-  **After 0.9.0:** `isotherms=True` adds both families at those temperatures (off by default); this works with `na_k_mg_diagram` too.
+  **Since 0.9.1:** `isotherms=True` adds both families at those temperatures (off by default); this works with `na_k_mg_diagram` too.
   Blue dots indicate K-Na; orange dash-dots, K-Mg. Set `temperatures=None` to omit marks and isotherms.
   **opt:** `censored`, `dropna`, `report`.
 - `geothermometers` returns `T(K-Na)` and `T(K-Mg)` in deg C (Giggenbach, 1988); `maturity_index`, a Series. About 2.66 is

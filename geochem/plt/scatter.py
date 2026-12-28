@@ -21,9 +21,10 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
     preproc() before.
 
     If x_col or y_col is the name of a component ('SiO2', 'Zr', 'HCO3'), its negative and
-    infinite values are taken as missing, with a warning. The variables with any other
-    name, such as 'LOI', 'Eh', 'd18O' or 'Rb/Sr', can be negative and are not changed. 'Y'
-    is yttrium unless the DataFrame has an 'X' column or an array is labeled 'X'.
+    infinite values are taken as missing, with a warning even when 'report' is False.
+    Other variables, such as 'LOI', 'Eh', 'd18O' or 'Rb/Sr', can be negative and are not
+    changed. 'Y' is yttrium unless the DataFrame has an 'X' column or an array is
+    labeled 'X'.
 
     Args:
         data: The input DataFrame containing the data OR sequence of two numpy arrays.
@@ -42,9 +43,7 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
         opt (dict, optional): Dictionary to override default behavior/options.
             Defaults:
                 'dropna': True,   # Drop rows with NaN in x_col or y_col
-                'report': True    # Print how many rows have NaN in x_col or y_col,
-                                  # and the negative or infinite values of components.
-                                  # Use False if the caller already reports them.
+                'report': True    # Print how many rows have NaN in x_col or y_col.
         ax (matplotlib.axes.Axes, optional): An existing Axes object to plot on.
                                             If None, a new figure and axes are created.
 
@@ -72,9 +71,9 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
     fmt = _options("fmt", fmt_default, fmt)
     if isinstance(data, pd.DataFrame):
         _warn_text(data, [x_col, y_col])
-        data = _clean_components(data, [x_col, y_col], opt['report'])
+        data = _clean_components(data, [x_col, y_col])
     elif isinstance(data, (list, tuple)) and len(data) == 2:
-        data = _clean_arrays(data, [x_col, y_col], opt['report'])
+        data = _clean_arrays(data, [x_col, y_col])
     return _draw_scatter(data, x_col, y_col, fmt, opt, ax)
 
 

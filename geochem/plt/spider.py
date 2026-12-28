@@ -197,7 +197,10 @@ def _concentrations(data: pd.DataFrame, elements: Sequence[str],
     table = pd.concat([raw, _numeric(data, extra_oxides)], axis=1) if extra_oxides else raw
     table, text = _impossible(table, positions=positions)
     if text:
-        messages.append(f"{text} No option turns this off.")
+        if opt["report"]:
+            messages.append(f"{text} No option turns this off.")
+        else:
+            print(text)
     values, oxides = table[present], table[oxide_names]
 
     zero = values == 0
@@ -1354,7 +1357,8 @@ def spiderplot(data: Union[pd.DataFrame, np.ndarray],
                 (False). Missing, negative and infinite values leave a gap, and the
                 line of a zero goes down to the edge of the plot. It does not undo
                 previous changes of the data, such as those of preproc().
-            'report': print what was done (True).
+            'report': print what was done (True). Negative and infinite values
+                are always reported.
         ax: Axes to draw on. A new figure is created if None. Several calls can share
             it: the elements are merged in order, and the samples drawn before are
             updated. Draw bands or texts of your own after the last call.
@@ -1473,7 +1477,8 @@ def spider(data: Union[pd.DataFrame, np.ndarray],
         opt: Overrides for the options of spiderplot: 'drop_nonpositive' (True),
             'drop_empty' (True), 'bridge_gaps' (True), 'max_gap' (None),
             'calc_from_oxides' (False), 'dropna' (False), 'as_reported' (False) and
-            'report' (True). With 'calc_from_oxides', K, Ti and P are estimated in ppm
+            'report' (True). Negative and infinite values are always reported. With
+            'calc_from_oxides', K, Ti and P are estimated in ppm
             before normalizing. It is not modified.
         ax: Axes to draw on, as in spiderplot. A new figure is created if None.
 

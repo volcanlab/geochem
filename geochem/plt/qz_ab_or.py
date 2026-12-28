@@ -116,7 +116,7 @@ def _norm(data: pd.DataFrame, opt: Dict[str, Any], units: str) -> pd.DataFrame:
     norm = cipw(data, iron=iron, units=units, minor_as_zero=opt["minor_as_zero"])
     if iron is None:
         # cipw has already reported the negative and infinite values
-        measured = _read_amounts(data[["FeO", "Fe2O3"]], report=False)
+        measured = _read_amounts(data[["FeO", "Fe2O3"]], warn=False)
         no_iron = measured.isnull().any(axis=1).sum()
         if no_iron > 0:
             print(f"{no_iron} samples out of {len(norm)} lack FeO or Fe2O3. To use "

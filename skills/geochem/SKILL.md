@@ -23,7 +23,12 @@ python -m pip install geochem            # add "geochem[excel]" to read .xlsx fi
 python -c "import geochem; print(geochem.__version__)"
 ```
 
-This skill describes version 0.9.1. If the version is older, propose to update it (`python -m pip install --upgrade geochem`):
+This skill describes version 0.9.1, with the unreleased change marked below. If the
+version is older, propose to update it (`python -m pip install --upgrade geochem`):
+
+- **After 0.9.1 (unreleased):** the warning about negative and infinite concentrations
+  taken as missing still appears once per call with `report=False`. Other messages
+  controlled by `report` stay quiet. In published 0.9.1, this option also hides the warning.
 
 - **0.9.0** handles negative and infinite concentrations differently by function and does not support Na-K-Mg `isotherms`.
   In 0.9.1 these concentrations are missing values, with a warning, and Na-K-Mg supports optional `isotherms`.

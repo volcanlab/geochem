@@ -181,6 +181,7 @@ def stiff_sample(data: Union[pd.Series, pd.DataFrame, Mapping, Sequence[float]],
                 {'facecolor': 'tab:orange', 'alpha': 1}.
             'show': call plt.show() at the end (True).
         opt: Overrides for 'units', 'censored', 'tolerance' and 'report', as in stiff.
+            Negative and infinite concentrations are always reported.
             It is not modified.
         ax: Axes to draw on. A new figure is created if None.
 
@@ -286,7 +287,8 @@ def stiff(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             'tolerance': a warning counts the samples with a charge balance error larger
                 than this value, in % (5). None skips it.
             'drop_unbalanced': leave out these samples (False).
-            'report': print the messages about the samples (True).
+            'report': print the messages about the samples (True). Negative and
+                infinite concentrations are always reported.
 
     Returns:
         The Figure, with an Axes for each sample, in the order of data.

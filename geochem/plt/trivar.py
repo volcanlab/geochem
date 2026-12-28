@@ -521,9 +521,8 @@ def ternary(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                 right components ((1, 1, 1)).
             'dropna': drop samples with missing values (True). Samples with the
                 three components equal to zero are never plotted.
-            'report': print the warning about negative and infinite values, and how
-                many samples are not plotted (True). Use False if the caller already
-                reports them.
+            'report': print sample counts for missing or all-zero values (True).
+                Negative and infinite values are always reported.
         ax: Axes to draw on. If None, a new figure is created, always with the
             triangle.
 
@@ -563,9 +562,9 @@ def ternary(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing_cols:
             raise ValueError(f"Required columns not found: {', '.join(missing_cols)}")
         _check_unique(data, columns + [fmt["groupby"]])
-        values = _read_amounts(data[columns], opt["report"]).reset_index(drop=True)
+        values = _read_amounts(data[columns]).reset_index(drop=True)
     elif isinstance(data, (list, tuple)) and len(data) == 3:
-        values = _arrays_to_frame(columns, data, report=opt["report"])
+        values = _arrays_to_frame(columns, data)
     else:
         raise TypeError("data must be a DataFrame or a sequence [left, top, right]")
 

@@ -104,7 +104,8 @@ Warning: negative values in K2O (1), P2O5 (2) taken as missing (NaN). Check the 
   be coordinates.
 - `scatter` and `harker` do it only in the names of components (`SiO2`, `Zr`, `HCO3`). For a ratio such as `Rb/Sr`, calculate it
   after `preproc`.
-- `closure` and `coda` raise a ValueError with a negative `LOI`: it is real, but it is not a component.
+- `closure` and `coda` raise `ValueError` for a negative `LOI`: it can be real, but is not a component.
+- **After 0.9.1:** `report=False` does not suppress the warning about negative or infinite concentrations.
 - **In 0.9.0** there is not one rule: `preproc`, `scatter`, `harker` and `spider_norm` keep these values, `closure` and `coda` raise a
   ValueError, and the diagrams leave out the sample, also for a P2O5 of -0.01. Clean the table before:
 

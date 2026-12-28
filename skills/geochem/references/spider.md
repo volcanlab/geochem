@@ -120,7 +120,7 @@ Everything is printed. Read it, and tell the user what matters.
 | `calc_from_oxides` | False | estimate K, Ti, P from K2O, TiO2, P2O5 (hollow markers) |
 | `dropna` | False | plot only the samples with all the elements of the axis |
 | `as_reported` | False | turn off all of the above |
-| `report` | True | print what was done |
+| `report` | True | print what was done; after 0.9.1, negative or infinite values are reported even when False |
 
 - `dropna=True` with an element that few samples have leaves an almost empty figure.
 - An empty element disappears from the axis, and its neighbors are joined with a solid
@@ -140,7 +140,8 @@ ax = gcplt.spider(df, gc.getnames_trace(), norm="mantle", opt={"calc_from_oxides
 ## Highlight samples, or add a reference
 
 Several calls can use the same `ax`: the elements are merged in order. Use the same `norm`,
-draw your own lines after the last call, and turn off the note or the report if they repeat.
+draw your own lines after the last call. Turn off the note or the adjustment report if
+they repeat. After 0.9.1, each call still warns about any negative or infinite inputs.
 
 ```python
 from geochem.parameters import getvalues_SM89

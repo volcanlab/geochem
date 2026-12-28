@@ -267,8 +267,8 @@ that of the vertices.
 | Cl-Li-B (Giggenbach, 1991) | `cl_li_b`, `cl_li_b_diagram` | Li, Cl/100, B/4 (mass) | `Cl`, `Li`, `B` | `opt['trace_units']`: units of Li and B, `mg/L` (default) or `ug/L`. Without fields. | [Cl-Li-B](74%20Cl-Li-B%20diagram.ipynb) |
 | Na-K-Mg (Giggenbach, 1988) | `na_k_mg`, `na_k_mg_diagram` | K/100, Na/1000, square root of Mg (mg/kg) | `Na`, `K`, `Mg` | Calculated full-equilibrium and MI = 2.0 curves. `fmt['temperatures']`: marks in °C (`None` for no marks); `fmt['isotherms']` (since 0.9.1): both isotherm families at those temperatures (`False` by default); `fmt['labels']`: names of the zones. | [Na-K-Mg](76%20Na-K-Mg%20diagram.ipynb) |
 
-`piper` and `stiff` have the same `opt` for the data, and `opt['report']=False` hides the
-messages. The ternary diagrams have only `censored`, `dropna` and `report`. The functions of
+`piper` and `stiff` have the same `opt` for the data. `opt['report']=False` hides the
+sample report, but the warning about negative or infinite concentrations still appears. The ternary diagrams have only `censored`, `dropna` and `report`. The functions of
 the last table are in `geochem` and in `geochem.plt`, and have these options as arguments:
 
 | Option | Default | What it does |
@@ -393,7 +393,7 @@ Each adjustment has its own key in `opt`:
 | `calc_from_oxides` | `False` | Calculates K, Ti and P (ppm) from `K2O`, `TiO2` and `P2O5` (wt%), only where there is no valid measured value (a zero discarded by `drop_nonpositive` is not valid), and draws them with **hollow** markers. The factors are 8302, 5995 and 4364. These estimates can be unrealistic. In `spiderplot`, use it only with data in ppm. |
 | `dropna` | `False` | Plots only the samples with a value for every element left on the axis. |
 | `as_reported` | `False` | Turns off all the options above, even if they are given: the values of the table are plotted without changes, except the negative and infinite ones. |
-| `report` | `True` | Prints what was done. |
+| `report` | `True` | Prints what was done. Negative and infinite values are reported even when `False`. |
 
 Negative and infinite values are always taken as missing. `fmt['note']=False` removes the note under
 the axes, also that of a previous call on the same `ax`.
@@ -434,7 +434,9 @@ without P2O5, and a sample without a valid K2O is not plotted in `TAS`.
   `ternary` and `tridata`, and the columns of `closure` and `geochem.coda`, cannot be
   negative whatever their names. With a negative `LOI`, `closure` and `coda` raise a
   `ValueError`: it can be real, but it is not a component.
-- `opt={"report": False}`, in the functions that have it, also turns off this warning.
+- After 0.9.1, in the functions with a `report` option, this warning still appears, once
+  per call, with `report=False` (in the plots, `opt={"report": False}`); the other messages
+  controlled by `report` remain hidden.
 
 Useful column-name helpers:
 

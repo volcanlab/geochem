@@ -6,7 +6,8 @@ components in the columns (2D), and the result has the same dimensions. The labe
 DataFrame or a Series are kept.
 
 Negative and infinite values are not possible in a composition: they are taken as missing
-(NaN), and a warning says in which components and samples.
+(NaN), and a warning says in which components and samples. A negative value in a
+component labeled LOI (loss on ignition) raises ValueError instead.
 """
 
 import operator

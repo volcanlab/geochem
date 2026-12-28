@@ -221,7 +221,8 @@ def piper(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             'drop_unbalanced': leave out these samples (False).
             'dropna': leave out the samples that cannot be plotted (True). With False
                 they are gaps in a line that joins the samples.
-            'report': print the messages about the samples (True).
+            'report': print the messages about the samples (True). Negative and
+                infinite concentrations are always reported.
         ax: Axes to draw on. A new figure is created if None.
 
     Returns:

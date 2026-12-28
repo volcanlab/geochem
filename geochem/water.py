@@ -127,8 +127,7 @@ def _read_column(name: str, column: Any) -> Tuple[np.ndarray, np.ndarray, List[s
     return values, below, unread
 
 
-def _clean_water(values: Dict[str, np.ndarray], data: WaterData,
-                 report: bool = True) -> pd.DataFrame:
+def _clean_water(values: Dict[str, np.ndarray], data: WaterData) -> pd.DataFrame:
     """
     Return the values as a table with a RangeIndex, and the impossible ones as missing.
 
@@ -136,7 +135,7 @@ def _clean_water(values: Dict[str, np.ndarray], data: WaterData,
     """
     frame = isinstance(data, pd.DataFrame)
     table = pd.DataFrame(values, index=data.index if frame else None)
-    table = _discard_impossible(table, positions=not frame, report=report)
+    table = _discard_impossible(table, positions=not frame)
     return table.reset_index(drop=True)
 
 
@@ -157,7 +156,8 @@ def _read_water(data: WaterData, required: Sequence[str], optional: Sequence[str
             exists, a message counts the samples used without them.
         censored: 'half' takes '<x' as x/2, as preproc; 'missing' takes it as missing.
         action: What the samples left out are not, for the message.
-        report: Print the messages.
+        report: Print the sample messages. Negative and infinite values are always
+            reported.
 
     Returns:
         New DataFrame of floats with every row of data, in the same order, and a
@@ -180,7 +180,7 @@ def _read_water(data: WaterData, required: Sequence[str], optional: Sequence[str
             values[name][limits[name]] = np.nan
         texts[name] = np.array([text is not None for text in unread], dtype=bool)
         examples += [text for text in unread if text is not None]
-    result = _clean_water(values, data, report)
+    result = _clean_water(values, data)
     invalid = np.zeros(count, dtype=bool)
     for name, is_text in texts.items():
         found = {"text that is not a number": is_text}

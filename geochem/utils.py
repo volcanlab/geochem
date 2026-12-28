@@ -269,10 +269,10 @@ def _impossible(values: pd.DataFrame, signed: Sequence[str] = (),
 
 
 def _discard_impossible(values: pd.DataFrame, signed: Sequence[str] = (),
-                        positions: bool = False, report: bool = True) -> pd.DataFrame:
-    """Return the table of _impossible, and print its warning if report is True."""
+                        positions: bool = False, *, warn: bool = True) -> pd.DataFrame:
+    """Return the table of _impossible; warn=False is for inputs already reported."""
     values, text = _impossible(values, signed, positions)
-    if text and report:
+    if text and warn:
         print(text)
     return values
 

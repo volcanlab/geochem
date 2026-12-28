@@ -107,19 +107,19 @@ def _warn_text(data: pd.DataFrame, columns: Sequence[Any]) -> None:
                   f"plotted as categories and not as numbers. {advice}.")
 
 
-def _read_amounts(data: pd.DataFrame, report: bool = True) -> pd.DataFrame:
+def _read_amounts(data: pd.DataFrame, *, warn: bool = True) -> pd.DataFrame:
     """
     Return a float copy of data, with negative and infinite values as missing (NaN).
 
-    A warning says in which columns and samples they are. Read each column only once, or
-    use report=False afterwards, so that it is not repeated.
+    A warning says in which columns and samples they are. Pass clean values to other
+    functions, or use warn=False only if the same values were already reported.
 
     Raises:
         ValueError: If a column has booleans, dates or complex numbers.
     """
     for i, name in enumerate(data.columns):
         _check_amounts(str(name), data.iloc[:, i])
-    return _discard_impossible(_to_float(data), report=report)
+    return _discard_impossible(_to_float(data), warn=warn)
 
 
 def _read_major(data: pd.DataFrame, columns: Sequence[str],
@@ -172,8 +172,7 @@ def _component_names(names: Sequence[Any]) -> List[Any]:
     return [name for name, text in zip(names, stripped) if text in amounts]
 
 
-def _clean_components(data: pd.DataFrame, columns: Sequence[Any],
-                      report: bool) -> pd.DataFrame:
+def _clean_components(data: pd.DataFrame, columns: Sequence[Any]) -> pd.DataFrame:
     """
     Take as missing the negative and infinite values of the components to plot.
 
@@ -189,7 +188,7 @@ def _clean_components(data: pd.DataFrame, columns: Sequence[Any],
             if name in amounts and not isinstance(data[name], pd.DataFrame)
             and _has_numbers(data[name])]
     values = _to_float(data[used])
-    clean = _discard_impossible(values, report=report)
+    clean = _discard_impossible(values)
     if clean is values:
         return data
     data = data.copy()
@@ -199,8 +198,7 @@ def _clean_components(data: pd.DataFrame, columns: Sequence[Any],
     return data
 
 
-def _clean_arrays(arrays: Sequence[Any], names: Sequence[Any],
-                  report: bool) -> List[Any]:
+def _clean_arrays(arrays: Sequence[Any], names: Sequence[Any]) -> List[Any]:
     """Do the same as _clean_components with a list of arrays, one for each name."""
     arrays = list(arrays)
     amounts = _component_names(names)
@@ -215,7 +213,7 @@ def _clean_arrays(arrays: Sequence[Any], names: Sequence[Any],
     if len({len(table) for table in tables.values()}) != 1:
         return arrays  # scatter raises the error of the different lengths
     values = pd.concat(tables.values(), axis=1)
-    clean = _discard_impossible(values, positions=True, report=report)
+    clean = _discard_impossible(values, positions=True)
     if clean is values:
         return arrays
     start = 0
@@ -244,8 +242,7 @@ def _titanium_ppm(values: pd.DataFrame) -> pd.Series:
 
 
 def _arrays_to_frame(names: Sequence[str], arrays: Sequence[Any],
-                     signed: Sequence[str] = (), rounding: float = 0,
-                     report: bool = True) -> pd.DataFrame:
+                     signed: Sequence[str] = (), rounding: float = 0) -> pd.DataFrame:
     """
     Return a float DataFrame, with a column for each array, as _read_amounts does.
 
@@ -255,7 +252,6 @@ def _arrays_to_frame(names: Sequence[str], arrays: Sequence[Any],
         signed: Names of the variables that can be negative, such as R1.
         rounding: Values below this fraction of their sample are only errors of rounding,
             also the negative ones, and become zero.
-        report: Print the warning about negative and infinite values.
 
     Raises:
         ValueError: If any item is not 1D, if they have different lengths, or if they
@@ -276,7 +272,7 @@ def _arrays_to_frame(names: Sequence[str], arrays: Sequence[Any],
         sizes = values.abs().where(np.isfinite(values))
         limits = rounding * sizes.sum(axis=1)
         values = values.mask(sizes.le(limits, axis=0), 0.0)
-    return _discard_impossible(values, signed, positions=True, report=report)
+    return _discard_impossible(values, signed, positions=True)
 
 
 def _check_same_shape(names: Sequence[str], arrays: Sequence[Any],

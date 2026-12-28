@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Functions with a `report` option now print the warning about negative and infinite
+  concentrations once per call, even with `report=False`. Other messages controlled by
+  `report` stay quiet.
+- Documented and tested the existing `ValueError` for negative `LOI` in `closure`
+  and `geochem.coda`.
+
 ## 0.9.1
 
 **Behavior change: negative and infinite concentrations now become missing values

@@ -222,7 +222,8 @@ def cl_so4_hco3(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
                 'missing' takes it as missing.
             'dropna': leave out the samples that cannot be plotted (True). With False
                 they are gaps in a line that joins the samples.
-            'report': print the messages about the samples (True).
+            'report': print the messages about the samples (True). Negative and
+                infinite concentrations are always reported.
         ax: Axes to draw on. A new figure is created if None.
 
     Returns:
@@ -316,7 +317,8 @@ def cl_li_b(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
                 'missing' takes it as missing.
             'dropna': leave out the samples that cannot be plotted (True). With False
                 they are gaps in a line that joins the samples.
-            'report': print the messages about the samples (True).
+            'report': print the messages about the samples (True). Negative and
+                infinite concentrations are always reported.
         ax: Axes to draw on. A new figure is created if None.
 
     Returns:
@@ -475,7 +477,8 @@ def na_k_mg(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
                 'missing' takes it as missing.
             'dropna': leave out the samples that cannot be plotted (True). With False
                 they are gaps in a line that joins the samples.
-            'report': print the messages about the samples (True).
+            'report': print the messages about the samples (True). Negative and
+                infinite concentrations are always reported.
         ax: Axes to draw on. A new figure is created if None.
 
     Returns:

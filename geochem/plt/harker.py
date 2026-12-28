@@ -26,7 +26,8 @@ def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2',
 
     Unknown keys of fmt and opt, columns with numbers written as text, and the negative
     or infinite values of components, which are taken as missing, are reported as in
-    scatter, only once for the figure.
+    scatter, only once for the figure. The warning about negative or infinite values is
+    printed even when 'report' is False.
         
     Returns:
         plt.Figure: The generated figure containing the grid of subplots.
@@ -51,9 +52,9 @@ def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2',
         raise ValueError("No y-variables specified or found for plotting.")
     if isinstance(data, pd.DataFrame):
         _warn_text(data, [x_col, *y_cols])
-        data = _clean_components(data, [x_col, *y_cols], opt['report'])
+        data = _clean_components(data, [x_col, *y_cols])
     elif isinstance(data, (list, tuple)):
-        data = _clean_arrays(data, [x_col, *y_cols], opt['report'])
+        data = _clean_arrays(data, [x_col, *y_cols])
         
     # Determine grid size
     ncols = 3

@@ -98,7 +98,7 @@ def _normative_minerals(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         norm = norm.reset_index(drop=True)
         if iron is None:
             # cipw has already reported the negative and infinite values
-            measured = _read_amounts(data[["FeO", "Fe2O3"]], report=False)
+            measured = _read_amounts(data[["FeO", "Fe2O3"]], warn=False)
             no_iron = measured.isnull().any(axis=1).sum()
             if no_iron > 0:
                 print(f"{no_iron} samples out of {len(norm)} lack FeO or Fe2O3. To use "

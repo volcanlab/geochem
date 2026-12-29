@@ -42,8 +42,8 @@ print(df)
 - **Total iron as Fe2O3** (`Fe2O3T`, `Fe2O3*`, `TFe2O3`): `preproc` does not recognize these names. Convert it
   as above, but only if the source says that it is total iron. Do not write over an existing `FeOT`.
 - **A table with only `Fe2O3`** is ambiguous: many laboratories report the total iron in that way, but it can
-  also be ferric iron without its FeO. `preproc` calculates `FeOT` in any case. That number does not
-  confirm how the iron was reported: check the source, and tell the user what you assumed.
+  also be ferric iron without its FeO. `preproc` calculates `FeOT` in any case, with a warning since 0.9.2.
+  That number does not confirm how the iron was reported: check the source, and tell the user what you assumed.
 - Excel: `pd.read_excel("file.xlsx", sheet_name="Data")`, with `pip install "geochem[excel]"`. Use
   `header=` or `skiprows=` if there are titles or a row of units above the data.
 - Tables with the elements in the rows: `df = table.set_index("Element").T`, and then
@@ -131,7 +131,8 @@ calculate_FeOT(data)
 - **If only one of `FeO` or `Fe2O3` has a value, the other counts as zero.** With only FeO (ferrous)
   measured, `FeOT` is too low. With only ferric Fe2O3, too. If the column `Fe2O3` is really total iron,
   `FeOT` is correct, but the norm needs `iron` ([normative.md](normative.md)).
-- `Warning: FeOT was calculated with one oxide in n samples` counts them, only if the table has both columns (not in 0.8.2).
+- `Warning: FeOT was calculated with one oxide in n samples` counts them (not in 0.8.2). Up to 0.9.1.6, only if
+  the table has both columns: with one, there is no message.
   The values do not change. **Check in the source if that oxide is the total iron**, and tell the user; a sum of the major
   oxides near 100 supports it, but does not prove it.
 - A negative or infinite value, such as -9999, is a missing one, with a warning: with FeO = 6 and Fe2O3 = -9999, `FeOT` is 6, and
@@ -204,7 +205,8 @@ getnames_trace()
 ```
 
 `getnames_major()` has the ten major oxides, with `FeOT`. `getnames_all()` has every name that
-`preproc` converts. The reference values are only in `geochem.parameters`:
+`preproc` converts; since 0.9.2, also fluorine, `F` (before, convert it with `pd.to_numeric`).
+The reference values are only in `geochem.parameters`:
 
 ```python
 from geochem.parameters import (getvalues_IB71, getvalues_IB71xy, getvalues_molwt,

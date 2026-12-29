@@ -148,6 +148,69 @@ requirements and examples in the notebooks.
 
 ## Available Diagrams
 
+### Discover diagrams and collect diagnostics
+
+**Since 0.9.2**. `catalog()` creates no figure and needs no table.
+Use the installed library as the source of options; do not assume the development API
+is present just because the version string matches.
+
+```python
+import json
+import pandas as pd
+import geochem.plt as gc
+
+book = gc.catalog()
+serialized = json.dumps(book, allow_nan=False)
+tas = next(d for d in book["diagrams"] if d["id"] == "TAS")
+df = pd.DataFrame({"SiO2": [51, 60], "Na2O": [3, 4], "K2O": [1, None]})
+with gc.collect_messages() as records:
+    ax = gc.TAS(df, fmt={"show": False})
+for record in records:
+    if record["code"] == "samples":
+        data = record["data"]
+        print(len(data["plotted"]), data["excluded"])
+```
+
+Schema `1.0` is independent of `geochem_version`. Breaking changes increment the major
+number; additions increment the minor number. Each call returns a new tree. `families`,
+`components` (separate rock and water units), `element_lists`, `preprocessing`, `diagrams`
+and `references` provide the menu and its supporting data. A null unit or DOI means it
+is not documented here. Scope notes are guidance, not automatic validity checks.
+
+| Entry | How to read it |
+|---|---|
+| `id`, `function`, `family`, `table` | Stable identifier, qualified name, family id and input domain (`rocks`, `waters`, `any`). |
+| `arguments`, `fmt`, `opt` | Resolve `required` arguments first. Null does not supply a default for a required `kind`. `choices` gives value/title pairs or element names. `custom` describes additional input forms. |
+| `columns` | Apply active rules together. Supply `all_of`, one complete alternative in `one_of`, or columns `from_argument`. Respect `at_least` and omit `exclude_argument` from alternatives. `normalization` is not mandatory. Read `if_column_missing` separately from `if_value_missing`. An oxide with `estimates` can supply a requested spider element when calculation is enabled. |
+| `when`, `requires` | All conditions must hold. Resolve `arg.*`, `fmt.*`, `opt.*` and `table.columns`. `in` and `not_in` test membership; `contains` requires every listed item. Outside `when` omit the option; outside `requires` do not activate it. `ignored` denotes compatibility keys. |
+| Defaults and constraints | Override `default` with matching `default_by` values; interpolate `default_template` for scatter titles. Apply `forbidden` or `forbidden_by` to grouping. `min` and `max` are inclusive, `above` exclusive; for lists these refer to items. `min_items` and `max_items` limit length. No UI bounds are implied. |
+| `text_values` | `parsed` uses the water reader, `categories` may draw strings as labels, `error` needs numeric concentrations. `preproc` changes its table in place; it is not run by the diagrams. |
+| `returns`, `accepts_ax`, `references` | Matplotlib result, support for a supplied axis, and sources by role and condition. `yoder_tilley` needs an axis matching its dimension. |
+
+`collect_messages()` yields a list. Each record has `code`, `level`, `function`, `text` and
+`data`. Use codes, not English messages: e.g. `unknown_option`, `impossible_values`,
+`missing_value`, `single_oxide` (FeOT from only FeO or Fe2O3), `group_missing` (assigned to
+Others), `charge_balance`. The ordinary
+text is still printed; `report=False` can silence output without disabling collection.
+Nested contexts collect independently. Exceptions propagate; earlier notices survive.
+`data.action` distinguishes `excluded` from `plotted` for range, balance and missing-value
+notices (null if not applicable). With `dropna=False`, `plotted` means passed to the
+plotter, possibly as a gap. Only `samples` counts finite points. `nonfinite_coordinate`
+identifies infinite coordinates, including ratios computed outside the library.
+`adjustments` and `no_adjustments` are separate informational spider codes.
+
+For AFM, `effective.linestyle` is the resolved Matplotlib line style: `fmt_str`
+takes precedence over `fmt_plt` (`linestyle` or `ls`) and `linestyle`. For Stiff,
+`label=None` uses `Sample`, falling back to the index. `ax_projection_by` specifies
+the required projection when reusing an axis (3D Yoder–Tilley).
+
+For each successful table diagram, `samples` partitions `total` into `plotted` positions
+and `excluded` records (`position`, original `index`, `columns`, `reasons`). Positions are
+zero-based; labels need not be unique. Count positions, not warnings or Matplotlib artists.
+Harker reports each `panel` separately. A spider area counts contributing rows. `outside_axes`
+is a subset of plotted positions outside the final numeric x/y limits of Cartesian panels,
+not a test of marker overlap or a prediction of later zooms. A gap in a line is not a point.
+
 The functions below are available from `geochem.plt`. Where a row lists a
 sample plot and a template, the template draws the frame, fields or reference
 lines without sample data and needs no DataFrame columns.
@@ -158,7 +221,12 @@ lines without sample data and needs no DataFrame columns.
   array with one column per element.
 - `fmt`: a dictionary of formatting overrides, such as `title`, `show` and,
   where supported, `groupby` (the name of a DataFrame column used to color
-  samples).
+  samples). The samples without a group (a missing value or a blank text) are plotted in
+  the group `Others`, in gray and at the end of the legend, and a message counts them. If
+  the column already has a group `Others`, they are added to it. Up to 0.9.1.6, the samples
+  with a missing group are not plotted, and blank text is one more group. A group can have any name: those that start with `_` are in the legend too,
+  although Matplotlib hides these labels. The label of their artists has a space before
+  (`" _A"`), so that they are also in a new `ax.legend()`.
 - `opt`: a dictionary of processing overrides, such as `dropna` and, where
   supported, `closure`. Options specific to a diagram are listed below.
 - The diagrams ignore the keys of `fmt` and `opt` that they do not know, with a warning.
@@ -179,7 +247,10 @@ where available; omitting any prints a warning because the resulting positions
 are a first approximation (especially for basalts rich in Ti or P). If a
 required closure column is absent, the plot uses unnormalized values, provided
 its axis columns are present. If the required columns exist but a sample lacks
-one of their values, that sample cannot be normalized and is not plotted. A negative
+one of their values (for example, `FeOT` is empty because the table has no iron), that
+sample cannot be normalized: it is plotted with its original values if it has those of
+the axes, and a warning says how many samples and which oxides they lack. Up to 0.9.1.6
+these samples are not plotted. A negative
 oxide is a missing one ([details](#negative-and-infinite-values)).
 Closure does not apply to array inputs.
 
@@ -377,10 +448,10 @@ limit, and removes the spaces. Any other text, also numbers with commas such as 
 becomes missing, and `preproc` prints which ones. If such a text is in `FeO`, `Fe2O3` or
 `FeOT` and `FeOT` would have to be calculated without it, `preproc` raises a `ValueError`
 and does not change the table; `n.d.`, `-` and similar texts only mean that there is no
-value. If only one of `FeO` and `Fe2O3` has a value, `FeOT` is calculated from it, and a
-warning counts these samples: it is correct only if that oxide is the total iron. A
-negative or infinite value, such as the code -9999, becomes missing, with a warning. The
-options below do not undo these changes.
+value. If only one of `FeO` and `Fe2O3` has a value, also because the table does not have the
+other column, `FeOT` is calculated from it, and a warning counts these samples: it is correct
+only if that oxide is the total iron. A negative or infinite value, such as the code -9999,
+becomes missing, with a warning. The options below do not undo these changes.
 
 Each adjustment has its own key in `opt`:
 
@@ -450,6 +521,9 @@ gc.getnames_trace()
 gc.getnames_REE()
 gc.getnames_all()
 ```
+
+`preproc` converts the columns with the names of `getnames_all()`. Since 0.9.2, they include
+fluorine, `F`.
 
 ## High-Level And Low-Level Workflows
 

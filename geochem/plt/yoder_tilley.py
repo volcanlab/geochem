@@ -6,8 +6,9 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _group_colors,
-                      _options)
+from .._messages import _notify, _samples, _track
+from ._common import (_arrays_to_frame, _check_unique, _group_legend, _options,
+                      _read_amounts, _report_ungrouped, _set_group_label, _split_groups)
 from .scatter import scatter
 from ..norms import cipw
 from ..parameters import getvalues_molwt
@@ -99,11 +100,16 @@ def _normative_minerals(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if iron is None:
             # cipw has already reported the negative and infinite values
             measured = _read_amounts(data[["FeO", "Fe2O3"]], warn=False)
-            no_iron = measured.isnull().any(axis=1).sum()
+            missing_iron = measured.isna()
+            no_iron = missing_iron.any(axis=1).sum()
             if no_iron > 0:
-                print(f"{no_iron} samples out of {len(norm)} lack FeO or Fe2O3. To use "
-                      "their total iron ('FeOT'), choose how to divide it with "
-                      "opt['iron'].")
+                _notify(
+                    "missing_iron",
+                    f"{no_iron} samples out of {len(norm)} lack FeO or Fe2O3. To use "
+                    "their total iron ('FeOT'), choose how to divide it with "
+                    "opt['iron'].",
+                    mask=missing_iron,
+                )
         values = norm[["di", "hy", "ol", "Q"]].assign(
             ne=norm["ne"] + norm["lc"] + norm["kp"], pl=norm["ab"] + norm["an"])
         values = values[list(_MINERALS)]
@@ -111,15 +117,25 @@ def _normative_minerals(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         values = _arrays_to_frame(_MINERALS, data, rounding=_ROUNDING)
         invalid = values.isna().any(axis=1)
         if invalid.any():
-            print(f"{invalid.sum()} samples out of {len(values)} are not plotted due "
-                  "to missing values.")
+            _notify(
+                "invalid_norm",
+                f"{invalid.sum()} samples out of {len(values)} are not plotted due "
+                "to missing values.",
+                mask=invalid,
+                reason=True,
+            )
         values = values.mask(invalid)
         # They react to form other minerals, so a norm never has both
         impossible = (((values["ne"] > 0) & ((values["hy"] > 0) | (values["Q"] > 0)))
                       | ((values["ol"] > 0) & (values["Q"] > 0)))
         if impossible.any():
-            print(f"{impossible.sum()} samples out of {len(values)} are not plotted: "
-                  "a CIPW norm cannot have ne with hy or Q, or ol with Q.")
+            _notify(
+                "impossible_norm",
+                f"{impossible.sum()} samples out of {len(values)} are not plotted: "
+                "a CIPW norm cannot have ne with hy or Q, or ol with Q.",
+                mask=impossible,
+                reason=True,
+            )
         values = values.mask(impossible)
     else:
         raise TypeError("data must be a DataFrame or a sequence "
@@ -127,11 +143,17 @@ def _normative_minerals(data: Union[pd.DataFrame, Sequence[np.ndarray]],
 
     empty = values.sum(axis=1, skipna=False) <= 0
     if empty.any():
-        print(f"{empty.sum()} samples out of {len(values)} have none of the normative "
-              "minerals of the diagram and are not plotted.")
+        _notify(
+            "empty_norm",
+            f"{empty.sum()} samples out of {len(values)} have none of the normative "
+            "minerals of the diagram and are not plotted.",
+            mask=empty,
+            reason=True,
+        )
     return values.mask(empty)
 
 
+@_track
 def yoder_tilley_norm(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                       opt: Optional[Dict[str, Any]] = None) -> pd.DataFrame:
     """
@@ -328,6 +350,7 @@ def yoder_tilley_diagram(kind: str = "3D", fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def yoder_tilley(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str = "3D",
                  fmt: Optional[Dict[str, Any]] = None,
                  opt: Optional[Dict[str, Any]] = None,
@@ -353,8 +376,9 @@ def yoder_tilley(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str = "3
             taken as missing, with a warning. Samples with missing values are not
             plotted.
         kind: '3D' or '2D' (see yoder_tilley_diagram).
-        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
-            'ms', 'legend' and 'show' (True by default). It is not modified.
+        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle', 'ms',
+            'legend' and 'show' (True by default). It is not modified. Samples without a
+            'groupby' value are in the group 'Others'.
         opt: Overrides for the data processing. It is not modified. 'iron' and
             'minor_as_zero' are only for a DataFrame.
             'iron' (None): oxidation state of iron, as in cipw. None uses the measured
@@ -395,23 +419,30 @@ def yoder_tilley(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str = "3
     total = values.sum(axis=1, skipna=False)
     only_plagioclase = total <= 0
     if only_plagioclase.any():
-        print(f"{only_plagioclase.sum()} samples out of {len(values)} have only "
-              "plagioclase, which these triangles do not use, and are not plotted.")
+        _notify(
+            "only_plagioclase",
+            f"{only_plagioclase.sum()} samples out of {len(values)} have only "
+            "plagioclase, which these triangles do not use, and are not plotted.",
+            mask=only_plagioclase,
+            reason=True,
+        )
     points = values.div(total.mask(only_plagioclase), axis=0) @ positions
     # Longer than the name of the group column, so they can never be the same
     points.columns = columns = [f"{groupby} {axis}" for axis in "xyz"[:points.shape[1]]]
 
+    _samples(points.notna().all(axis=1))
     groups = None
     if groupby is not None:
         if isinstance(data, pd.DataFrame) and groupby in data.columns:
             groups = data[groupby].reset_index(drop=True)
-            ungrouped = (groups.isna() & points.notna().all(axis=1)).sum()
-            if ungrouped > 0:
-                print(f"{ungrouped} samples out of {len(points)} have no '{groupby}' "
-                      "value and are not plotted.")
+            _report_ungrouped(groups, points.notna().all(axis=1))
         else:
-            print(f"Warning: Grouping column '{groupby}' not found. "
-                  "Plotting all data together.")
+            _notify(
+                "group_column_missing",
+                f"Warning: Grouping column '{groupby}' not found. "
+                "Plotting all data together.",
+                column=groupby,
+            )
 
     fmt_diagram = {key: fmt[key] for key in ("title", "vertsize") if key in fmt}
     ax = yoder_tilley_diagram(kind, fmt=fmt_diagram, ax=ax)
@@ -434,12 +465,13 @@ def yoder_tilley(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str = "3
             ax.plot(*points.to_numpy().T, **fmt_plt)
         else:
             # Every group has a color, also those without valid samples
-            colors = _group_colors(groups)
+            groups, colors = _split_groups(groups)
             for name, group in points.groupby(groups[points.index], observed=True):
-                ax.plot(*group.to_numpy().T, label=name, color=colors[name], **fmt_plt)
+                line, = ax.plot(*group.to_numpy().T, color=colors[name], **fmt_plt)
+                _set_group_label(line, name)
             if fmt["legend"] and ax.get_legend_handles_labels()[0]:
-                ax.legend(bbox_to_anchor=(0.72, 1.0), loc="upper left",
-                          borderaxespad=0.)
+                _group_legend(ax, bbox_to_anchor=(0.72, 1.0), loc="upper left",
+                              borderaxespad=0.)
 
     if fmt["show"]:
         plt.show()

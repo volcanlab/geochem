@@ -5,6 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
+from .._messages import _source_columns, _notify, _track
 from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _missing_message,
                       _options)
 from .trivar import ternary, triangle, triangle_boundary
@@ -77,6 +78,7 @@ def meschede_diagram(fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def meschede(data: Union[pd.DataFrame, Sequence[np.ndarray]],
              fmt: Optional[Dict[str, Any]] = None,
              opt: Optional[Dict[str, Any]] = None,
@@ -95,8 +97,9 @@ def meschede(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             of the vertices (Zr/4 and 2Nb) are applied here. It is not modified.
             Negative and infinite values are taken as missing, with a warning. Samples
             in which any of the elements is missing or zero are not plotted.
-        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
-            'ms', 'legend' and 'show' (True by default). It is not modified.
+        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle', 'ms',
+            'legend' and 'show' (True by default). It is not modified. Samples without a
+            'groupby' value are in the group 'Others'.
         opt: Overrides for 'dropna' (True): drop samples without a valid value of each
             element. It is not modified.
         ax: Axes to draw on. A new figure is created if None.
@@ -127,6 +130,7 @@ def meschede(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing_cols:
             raise ValueError(f"Required columns not found: {', '.join(missing_cols)}")
         _check_unique(data, elements + [groupby])
+        _source_columns(elements)
         values = _read_amounts(data[elements]).reset_index(drop=True)
     elif isinstance(data, (list, tuple)) and len(data) == 3:
         values = _arrays_to_frame(elements, data)
@@ -137,13 +141,19 @@ def meschede(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     zero = (values == 0).any(axis=1).sum()
     # The rows are kept, as NaN, so that every group has its color
     plot_data = values.mask(values == 0)
-    missing = plot_data.isnull().any(axis=1).sum()
-    if missing > 0:
-        message = _missing_message(missing, len(values), elements, opt["dropna"])
+    missing = plot_data.isnull().any(axis=1)
+    if missing.any():
+        message = _missing_message(missing.sum(), len(values), elements, opt["dropna"])
         if zero > 0:
             message += (f" Of these, {zero} have zeros, which are not valid in this "
                         "diagram.")
-        print(message)
+        _notify(
+            "missing_value",
+            message,
+            mask=missing,
+            columns=elements,
+            dropped=opt["dropna"],
+        )
     if isinstance(data, pd.DataFrame) and groupby is not None and (
         groupby in data.columns
     ):

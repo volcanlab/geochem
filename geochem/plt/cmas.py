@@ -5,6 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
+from .._messages import _source_columns, _notify, _track
 from ._common import _arrays_to_frame, _check_unique, _options
 from .trivar import convert_abc_to_xy, ternary, triangle, triangle_boundary
 from ..norms import _iron_columns, split_FeOT
@@ -123,6 +124,7 @@ def _cmas_moles(data: pd.DataFrame, opt: Dict[str, Any]) -> pd.DataFrame:
     used = [] if iron is None else _iron_columns(data, iron)
     used = list(dict.fromkeys([*oxides, *used]))
     _check_unique(data, used)
+    _source_columns(used)
     amounts = _discard_impossible(_to_float(data[used]))
     values = amounts[oxides].reset_index(drop=True)
     if opt["minor_as_zero"]:
@@ -132,11 +134,16 @@ def _cmas_moles(data: pd.DataFrame, opt: Dict[str, Any]) -> pd.DataFrame:
     if iron is not None:
         values = values.join(split_FeOT(amounts, iron).reset_index(drop=True))
     else:
-        no_iron = values[["FeO", "Fe2O3"]].isna().any(axis=1).sum()
+        missing_iron = values[["FeO", "Fe2O3"]].isna()
+        no_iron = missing_iron.any(axis=1).sum()
         if no_iron > 0:
-            print(f"{no_iron} samples out of {len(values)} lack FeO or Fe2O3. To use "
-                  "their total iron ('FeOT'), choose how to divide it with "
-                  "opt['iron'].")
+            _notify(
+                "missing_iron",
+                f"{no_iron} samples out of {len(values)} lack FeO or Fe2O3. To use "
+                "their total iron ('FeOT'), choose how to divide it with "
+                "opt['iron'].",
+                mask=missing_iron,
+            )
 
     n = molar_proportions(values)
     alkalis = n["Na2O"] + n["K2O"]
@@ -168,14 +175,29 @@ def _plot_values(moles: pd.DataFrame, kind: str) -> pd.DataFrame:
         moles.set_axis(range(4), axis=1) < 0)).any(axis=1)
 
     if invalid.any():
-        print(f"{invalid.sum()} samples out of {total} cannot be projected due to "
-              "missing values, or only zeros.")
+        _notify(
+            "invalid_projection",
+            f"{invalid.sum()} samples out of {total} cannot be projected due to "
+            "missing values, or only zeros.",
+            mask=invalid,
+            reason=True,
+        )
     if only_olivine.any():
-        print(f"{only_olivine.sum()} samples out of {total} have only olivine, which "
-              "is the point of projection, and are not plotted.")
+        _notify(
+            "only_olivine",
+            f"{only_olivine.sum()} samples out of {total} have only olivine, which "
+            "is the point of projection, and are not plotted.",
+            mask=only_olivine,
+            reason=True,
+        )
     if outside.any():
-        print(f"{outside.sum()} samples out of {total} plot outside the triangle, with "
-              "negative components, and are not shown.")
+        _notify(
+            "outside_triangle",
+            f"{outside.sum()} samples out of {total} plot outside the triangle, with "
+            "negative components, and are not shown.",
+            mask=outside,
+            reason=True,
+        )
     return values.mask(invalid | only_olivine | outside)
 
 
@@ -245,6 +267,7 @@ def cmas_diagram(kind: str = "CS-MS-A", fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def cmas(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str = "CS-MS-A",
          fmt: Optional[Dict[str, Any]] = None,
          opt: Optional[Dict[str, Any]] = None,
@@ -282,8 +305,9 @@ def cmas(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str = "CS-MS-A",
             triangle, are not plotted.
         kind: 'CS-MS-A' or 'Ne-Di-Qz' (see cmas_diagram). Rocks with A > C in moles,
             such as most andesites and dacites, are outside of 'Ne-Di-Qz'.
-        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
-            'ms', 'legend' and 'show' (True by default). It is not modified.
+        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle', 'ms',
+            'legend' and 'show' (True by default). It is not modified. Samples without a
+            'groupby' value are in the group 'Others'.
         opt: Overrides for the data processing. It is not modified. 'iron' and
             'minor_as_zero' are only for a DataFrame.
             'iron' (None): oxidation state of iron, which changes M and A. None uses

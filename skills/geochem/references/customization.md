@@ -79,7 +79,11 @@ style_groups(ax, styles, loc="upper right")
 
 - Common properties: `color`, `marker`, `markersize`, `markerfacecolor`, `markeredgecolor`,
   `markeredgewidth`, `alpha`, `zorder`, `linestyle`.
-- `KeyError`: that group has no valid samples in the diagram, or its name is different.
+- Since 0.9.2, the samples without a group are in `"Others"`. Give it a style too: a group that is not in
+  `styles` is drawn but is not in the new legend.
+- `KeyError`: that group has no valid samples in the diagram, or its name is different. Since 0.9.2, the label
+  of a group such as `_A` is `" _A"`, with a space, because Matplotlib hides the labels that start with `_`:
+  use it in `styles`.
 - Without `groupby` all the samples are the last line: `ax.get_lines()[-1].set(color="red")`.
 
 For `harker`, change each panel and replace the legend of the figure:
@@ -108,6 +112,26 @@ In the modes `"area"` and `"both"` of `spider`, the smallest areas are already o
 
 ## Count the plotted samples
 
+**Since 0.9.2**, in `geochem.plt`:
+
+```text
+catalog()
+collect_messages()
+```
+
+Check availability with `hasattr` rather than the unchanged development version.
+Use `catalog()["diagrams"]` to select a function, resolve required variants first, and
+apply conditional column rules. Do not invent a default for a required `kind`.
+Run the diagram inside `with gcplt.collect_messages() as records:`. For each record with
+`code` equal to `samples`, count `data["plotted"]` and inspect `data["excluded"]` by
+zero-based position, not by index. Harker has one record per panel. Missing groups are
+plotted in Others, not exclusions. Do not sum warning counts. The context does not mute
+printing or catch exceptions. For filter notices, `data["action"]` distinguishes
+`excluded` from `plotted` (null if not applicable). With `dropna=False`, gaps are
+passed to Matplotlib but are not points. `nonfinite_coordinate` flags infinities.
+
+For older versions only, use the following approximation.
+
 Many functions, such as `TAS`, `AFM`, `K2O_SiO2` and `shervais`, print nothing if they plot all the samples, and
 never print the total. Count the points of the figure. `inside` is less than `drawn` if some samples are
 outside the limits of the axes, which happens in `TAS` or after `set_xlim`:
@@ -134,6 +158,8 @@ print(f"{counts['drawn'].sum()} of {len(df)} samples")
 ax = gcplt.shervais(df.assign(V=250), fmt={"show": False})
 print(count_plotted(ax))              # without groups: before you add other lines
 ```
+
+Since 0.9.2, add `"Others"` to the names if there are samples without a group.
 
 Not for the 3D tetrahedron, `harker` (use it in each panel, `fig.axes`), or `spider`, which prints its own count.
 

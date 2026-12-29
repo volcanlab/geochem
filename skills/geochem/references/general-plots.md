@@ -36,6 +36,11 @@ scatter(data, x_col='X', y_col='Y', fmt=None, opt=None, ax=None)
 - **opt:** `dropna` (True), `report` (True): print how many samples have missing values.
   Since 0.9.1.5, the negative/infinite warning still appears once with `report=False`
   in `scatter`, `harker` and `ternary`.
+- **Samples without a group** (missing value or blank text): since 0.9.2, in every diagram, they are in
+  the group `Others`, in gray and at the end of the legend, with a message. A group of the table with this
+  name receives them. Up to 0.9.1.6, a missing group is not plotted and blank text is one more group.
+- **Groups that start with `_`**: up to 0.9.1.6 they are plotted but are not in the legend, without a message.
+  Since 0.9.2 they are in the legend with their name; the label of their artists has a space before (`" _A"`).
 - It does not normalize. Ratios: calculate them in a new column.
 - The columns must be numeric: text such as `"<5"` is plotted as categories, not as numbers. Use
   `preproc` before; it converts only the geochemical components. `scatter`

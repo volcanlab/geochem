@@ -5,7 +5,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Any, Dict, Optional, Sequence, Union
 
-from ._common import _arrays_to_frame, _check_unique, _read_amounts, _options, _widen
+from .._messages import _source_columns, _notify, _track
+from ._common import (_add_groups, _arrays_to_frame, _check_unique, _options,
+                      _read_amounts, _widen)
 from .scatter import scatter
 
 # Chandrasekharam and Parthasarthy (1978, fig. 2, p. 220), as tabulated by
@@ -52,6 +54,7 @@ def taktip_diagram(fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def taktip(data: Union[pd.DataFrame, Sequence[np.ndarray]],
            fmt: Optional[Dict[str, Any]] = None,
            opt: Optional[Dict[str, Any]] = None,
@@ -70,8 +73,9 @@ def taktip(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             tuple of four 1D arrays in that order. Ratios are not multiplied by
             100. The input is not modified. Negative and infinite values are taken
             as missing, with a warning.
-        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
-            'legend', 'grid' and 'show' (True). It is not modified.
+        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms', 'legend',
+            'grid' and 'show' (True). It is not modified. Samples without a 'groupby'
+            value are in the group 'Others'.
         opt: Overrides for 'dropna' (True). Unplottable samples (missing values or
             zero denominators) are kept as NaN gaps if False. It is not modified.
         ax: Axes to draw on. A new figure is created if None.
@@ -97,6 +101,7 @@ def taktip(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if absent:
             raise ValueError(f"Required columns not found: {', '.join(absent)}")
         _check_unique(data, oxides + [groupby])
+        _source_columns(oxides)
         values = _read_amounts(data[oxides]).reset_index(drop=True)
     elif isinstance(data, (list, tuple)) and len(data) == len(oxides):
         values = _arrays_to_frame(oxides, data)
@@ -126,21 +131,18 @@ def taktip(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                   "denominators")
         if overflow.any():
             causes += f", {overflow.sum()} with non-finite ratios"
-        print(f"{unusable.sum()} samples out of {len(values)} {action}: {causes}.")
-    if isinstance(data, pd.DataFrame) and groupby is not None and groupby in data.columns:
-        plot_data[groupby] = data[groupby].reset_index(drop=True)
-        ungrouped = (plot_data[groupby].isna() & ~unusable).sum()
-        if ungrouped:
-            print(f"{ungrouped} otherwise plottable samples have no '{groupby}' "
-                  "group and are not drawn.")
+        _notify(
+            "invalid_ratio",
+            f"{unusable.sum()} samples out of {len(values)} {action}: {causes}.",
+            mask=unusable,
+            columns=oxides,
+        )
+    _add_groups(plot_data, data, groupby)
 
     ax = taktip_diagram(fmt={"title": fmt["title"]}, ax=ax)
     scatter(plot_data, x_col, y_col, fmt={**fmt, "show": False},
             opt={"dropna": opt["dropna"], "report": False}, ax=ax)
-    positions = plot_data if groupby not in plot_data.columns else (
-        plot_data.loc[plot_data[groupby].notna()]
-    )
-    x_values = positions[x_col].dropna().to_numpy()
+    x_values = plot_data[x_col].dropna().to_numpy()
     if x_values.size:
         ax.set_xlim(_widen(_XLIM, x_values))
     ax.set(xlabel=_XLABEL, ylabel=_YLABEL)

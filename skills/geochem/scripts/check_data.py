@@ -244,10 +244,11 @@ def prepare(original: pd.DataFrame) -> Tuple[pd.DataFrame, List[str]]:
         if not_valid.any():
             messages.append(f"FeOT: WARNING, {int(not_valid.sum())} values are negative or "
                             "infinite. They are not changed")
-        # The same rule as calculate_FeOT: both columns, one empty. A zero is a value
+        # The same rule as calculate_FeOT: the other one is empty, or has no column.
+        # A zero is a value
         only_one = calculated & (((iron["FeO"] > 0) & iron["Fe2O3"].isna())
                                  | ((iron["Fe2O3"] > 0) & iron["FeO"].isna()))
-        if only_one.any() and {"FeO", "Fe2O3"} <= set(df.columns):
+        if only_one.any():
             messages.append(f"FeOT: WARNING, {int(only_one.sum())} of them use only one "
                             "oxide. They are total iron only if the source reported all "
                             "the iron in that oxide")
@@ -386,7 +387,12 @@ def report(original: pd.DataFrame, header: Optional[List[str]] = None) -> int:
             notes.append("not normalized to 100 wt%: lacks major oxides")
         elif closed and missing_columns(usable, MAJOR):
             empty_major = ", ".join(missing_columns(usable, MAJOR))
-            notes.append(f"the function normalizes to 100 wt%, and {empty_major} is empty")
+            if drawn:
+                # Since geochem 0.9.2, these samples keep their original values
+                notes.append(f"not normalized to 100 wt%: {empty_major} is empty")
+            else:
+                notes.append("the function normalizes to 100 wt%, and "
+                             f"{empty_major} is empty")
         if inside < drawn:
             notes.append(f"{drawn - inside} outside the axes")
         print(f"  {drawn:5d}  {call}{'  (' + '; '.join(notes) + ')' if notes else ''}")

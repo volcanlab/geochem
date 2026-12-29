@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from numbers import Real
 from typing import Any, List, Optional, Tuple, Union, Sequence
 
+from ._messages import _collecting, _notify, _track
 from .parameters import getvalues_molwt
 
 # Oxides with two cations per formula unit; the other major oxides have one
@@ -14,6 +15,7 @@ _TWO_CATIONS = ("Al2O3", "Fe2O3", "Na2O", "K2O", "P2O5")
 # negative: the iron takes oxygen when the sample is heated
 _LOSS_NAME = re.compile(r"(loi|goi|lossonignition)(wt|wtpct|pct|percent)?")
 
+@_track
 def closure(data: Union[pd.DataFrame, np.ndarray] = None, total: float = 100.) -> Union[pd.DataFrame, np.ndarray]:
     """
     Normalize each sample to a constant sum, 100 by default.
@@ -113,32 +115,46 @@ def _report_closure(values: np.ndarray, names: Optional[List[Any]]) -> None:
     if names is None:
         names = [f"column {i}" for i in range(values.shape[1])]
     if empty.any():
-        print(f"{empty.sum()} samples out of {count} have only zeros or missing values "
-              "and cannot be normalized: they are NaN.")
+        _notify(
+            "zero_total",
+            f"{empty.sum()} samples out of {count} have only zeros or missing values "
+            "and cannot be normalized: they are NaN.",
+            mask=empty,
+        )
     partial = missing.any(axis=1) & ~empty
     if partial.any():
         per_column = missing[partial].sum(axis=0)
         detail = ", ".join(f"{name} (missing in {number})"
                            for name, number in zip(names, per_column) if number > 0)
-        print(f"Warning: {partial.sum()} samples out of {count} were normalized without "
-              f"{detail}. The other components of these samples are overestimated.")
+        _notify(
+            "partial_closure",
+            f"Warning: {partial.sum()} samples out of {count} were normalized without "
+            f"{detail}. The other components of these samples are overestimated.",
+            mask=partial,
+        )
     # A label can be pd.NA, which cannot be compared in a condition
     position = {name: i for i, name in enumerate(names) if isinstance(name, str)}
     if "FeOT" in position:
         iron = [position[name] for name in ("FeO", "Fe2O3") if name in position]
         twice = (values[:, position["FeOT"]] > 0) & (values[:, iron] > 0).any(axis=1)
         if twice.any():
-            print(f"Warning: iron is counted twice in {twice.sum()} samples out of "
-                  f"{count}. Use either FeOT or FeO and Fe2O3, not both.")
+            _notify(
+                "double_iron",
+                f"Warning: iron is counted twice in {twice.sum()} samples out of "
+                f"{count}. Use either FeOT or FeO and Fe2O3, not both.",
+                mask=twice,
+            )
 
 
+@_track
 def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[None, Sequence[np.ndarray]]:
     """
     If FeOT doesn't exist, it calculates the values based on FeO and Fe2O3.
 
     FeOT = FeO + 0.8998 Fe2O3, only in the samples without FeOT, or with zero. A missing
     oxide counts as zero: FeOT is correct if the other one is the total iron, and too low
-    if not. A warning counts these samples if data has both oxides.
+    if not. A warning counts these samples, also if data does not have the column of the
+    other oxide.
 
     Negative and infinite values are taken as missing, and a warning says in which oxides
     and samples. A negative FeOT is then calculated from the oxides, or it is NaN. The
@@ -163,15 +179,16 @@ def calculate_FeOT(data: Union[pd.DataFrame, Sequence[np.ndarray]]) -> Union[Non
         n_rows = df.shape[0]
 
         #Create numpy arrays with FeO and Fe2O3
+        #An oxide without a column is missing in all the samples
         if "FeO" in df.columns:
             FeO = _to_float(df["FeO"])
         else:
-            FeO = np.zeros(n_rows)
+            FeO = np.full(n_rows, np.nan)
 
         if "Fe2O3" in df.columns:
             Fe2O3 = _to_float(df["Fe2O3"])
         else:
-            Fe2O3 = np.zeros(n_rows)
+            Fe2O3 = np.full(n_rows, np.nan)
 
         FeOT = _to_float(df["FeOT"]) if "FeOT" in df.columns else np.full(n_rows, np.nan)
         FeO, Fe2O3, FeOT = _clean_iron(FeO, Fe2O3, FeOT, df.index)
@@ -278,9 +295,11 @@ def _impossible(values: pd.DataFrame, signed: Sequence[str] = (),
 def _discard_impossible(values: pd.DataFrame, signed: Sequence[str] = (),
                         positions: bool = False, *, warn: bool = True) -> pd.DataFrame:
     """Return the table of _impossible; warn=False is for inputs already reported."""
+    original = values
     values, text = _impossible(values, signed, positions)
     if text and warn:
-        print(text)
+        wrong = original.notna() & values.isna() if _collecting() else None
+        _notify("impossible_values", text, mask=wrong)
     return values
 
 
@@ -310,10 +329,13 @@ def _discard_loss(values: pd.DataFrame, effect: str) -> Tuple[pd.DataFrame, np.n
         return values, wrong
     found = [repr(str(name)) for name in values.columns[wrong.any(axis=0)]]
     samples = values.index[wrong.any(axis=1)].tolist()
-    print(f"Warning: {', '.join(found)} has negative values in the samples with index "
-          f"{_some(samples, 10)}. They can be real, since iron takes oxygen when the "
-          "sample is heated, but the loss on ignition is not a component of the "
-          f"composition: they are taken as missing (NaN), {effect}")
+    _notify(
+        "negative_loss",
+        f"Warning: {', '.join(found)} has negative values in the samples with index "
+        f"{_some(samples, 10)}. They can be real, since iron takes oxygen when the "
+        "sample is heated, but the loss on ignition is not a component of the "
+        f"composition: they are taken as missing (NaN), {effect}",
+    )
     return values.mask(wrong), wrong
 
 
@@ -342,7 +364,7 @@ def _report_one_oxide(FeO: np.ndarray, Fe2O3: np.ndarray, FeOT: np.ndarray) -> N
     Print how many samples get FeOT from one oxide because the other one is missing.
 
     A zero is a value, not a missing one. If data does not have the column of an oxide,
-    it must be given as zeros: there is nothing to report.
+    it must be given as NaN.
     """
     calculated = np.isnan(FeOT) | (FeOT == 0)
     only_FeO = calculated & (FeO > 0) & np.isnan(Fe2O3)
@@ -353,9 +375,14 @@ def _report_one_oxide(FeO: np.ndarray, Fe2O3: np.ndarray, FeOT: np.ndarray) -> N
             f"only from {used} in {mask.sum()} (without {missing})"
             for used, missing, mask in (("FeO", "Fe2O3", only_FeO),
                                         ("Fe2O3", "FeO", only_Fe2O3)) if mask.any())
-        print(f"Warning: FeOT was calculated with one oxide in {count} samples out of "
-              f"{len(FeOT)}: {detail}. It is correct if that oxide is the total iron; "
-              "if not, FeOT is too low. Check the source.")
+        _notify(
+            "single_oxide",
+            f"Warning: FeOT was calculated with one oxide in {count} samples out of "
+            f"{len(FeOT)}: {detail}. It is correct if that oxide is the total iron; "
+            "if not, FeOT is too low. Check the source.",
+            mask=only_FeO | only_Fe2O3,
+            columns=["FeO", "Fe2O3"],
+        )
 
 
 def _check_amounts(name: str, values: Any) -> None:
@@ -443,6 +470,7 @@ def _oxide_names(data: Union[pd.DataFrame, np.ndarray],
     return names
 
 
+@_track
 def molar_proportions(data: Union[pd.DataFrame, np.ndarray],
                       oxides: Optional[Sequence[str]] = None
                       ) -> Union[pd.DataFrame, np.ndarray]:
@@ -481,6 +509,7 @@ def molar_proportions(data: Union[pd.DataFrame, np.ndarray],
     return moles
 
 
+@_track
 def cation_percent(data: Union[pd.DataFrame, np.ndarray],
                    oxides: Optional[Sequence[str]] = None
                    ) -> Union[pd.DataFrame, np.ndarray]:

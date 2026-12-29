@@ -10,7 +10,9 @@ from matplotlib import cbook
 from matplotlib.patches import Patch, Polygon
 from typing import Any, Dict, Mapping, Optional, Sequence, Tuple, Union
 
-from ._common import _check_unique, _group_colors, _options
+from .._messages import _collecting, _notify, _samples, _track
+from ._common import (_check_unique, _group_legend, _options, _report_ungrouped,
+                      _set_group_label, _split_groups)
 from ..water import MAJOR_IONS, OPTIONAL_IONS, _exceeds, _major_meq
 
 # Rows from top to bottom, (cation, anion), in the order of Hem (1985, p. 175, fig. 32)
@@ -157,6 +159,7 @@ def _one_sample(data: Any) -> Union[pd.DataFrame, list]:
                     f"{', '.join(MAJOR_IONS)}[, {OPTIONAL_IONS[0]}]")
 
 
+@_track
 def stiff_sample(data: Union[pd.Series, pd.DataFrame, Mapping, Sequence[float]],
                  fmt: Optional[Dict[str, Any]] = None,
                  opt: Optional[Dict[str, Any]] = None,
@@ -232,13 +235,21 @@ def _sample_names(data: Any, label: Any, count: int) -> list:
     """Return the title of each panel: a column, the index, or the position."""
     if not isinstance(data, pd.DataFrame):
         if label is not None:
-            print(f"Warning: Column '{label}' not found. The titles are the positions "
-                  "of the samples.")
+            _notify(
+                "label_missing",
+                f"Warning: Column '{label}' not found. The titles are the positions "
+                "of the samples.",
+                column=label,
+            )
         return [str(i) for i in range(count)]
     if label is None and "Sample" in data.columns:
         label = "Sample"
     if label is not None and label not in data.columns:
-        print(f"Warning: Column '{label}' not found. The titles are the index of data.")
+        _notify(
+            "label_missing",
+            f"Warning: Column '{label}' not found. The titles are the index of data.",
+            column=label,
+        )
         label = None
     if label is None:
         return [str(name) for name in data.index]
@@ -248,6 +259,7 @@ def _sample_names(data: Any, label: Any, count: int) -> list:
             for name, index in zip(data[label], data.index)]
 
 
+@_track
 def stiff(data: Union[pd.DataFrame, Sequence[np.ndarray]],
           fmt: Optional[Dict[str, Any]] = None,
           opt: Optional[Dict[str, Any]] = None) -> plt.Figure:
@@ -270,7 +282,8 @@ def stiff(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             'title': title of the figure ("Stiff diagrams").
             'label': column with the names of the samples, for the title of each panel.
                 By default (None), 'Sample' if it exists, or the index.
-            'groupby': column used to color the samples by group (None).
+            'groupby': column used to color the samples by group (None). Those without a
+                group are in 'Others', in gray.
             'scale': 'common' (default) uses the same scale in all the panels; 'sample',
                 one for each panel, so that the widths cannot be compared; a number is
                 the common scale, in meq/L. The figure says which one was used.
@@ -318,9 +331,16 @@ def stiff(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     widths = _stiff_widths(meq)
     total = len(widths)
     empty = widths.max(axis=1) <= 0
-    if empty.any() and opt["report"]:
-        print(f"{empty.sum()} samples out of {total} have only zeros and are not "
-              "plotted.")
+    if empty.any() and (opt["report"] or _collecting()):
+        _notify(
+            "zero_total",
+            f"{empty.sum()} samples out of {total} have only zeros and are not "
+            "plotted.",
+            mask=empty,
+            reason=True,
+            emit=opt["report"],
+        )
+    _samples(~empty & widths.notna().all(axis=1))
     widths = widths[~empty].dropna()
 
     colors = {}
@@ -328,17 +348,17 @@ def stiff(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     if groupby is not None and not (
         isinstance(data, pd.DataFrame) and groupby in data.columns
     ):
-        print(f"Warning: Grouping column '{groupby}' not found. "
-              "Plotting all data together.")
+        _notify(
+            "group_column_missing",
+            f"Warning: Grouping column '{groupby}' not found. "
+            "Plotting all data together.",
+            column=groupby,
+        )
     elif groupby is not None:
         groups = data[groupby].reset_index(drop=True)
+        _report_ungrouped(groups, groups.index.isin(widths.index))
         # Every group has a color, also those without valid samples
-        colors = _group_colors(groups)
-        ungrouped = groups[widths.index].isnull()
-        if ungrouped.any():
-            print(f"{ungrouped.sum()} samples out of {total} have no '{groupby}' "
-                  "value and are not plotted.")
-            widths = widths[~ungrouped]
+        groups, colors = _split_groups(groups)
     if widths.empty:
         raise ValueError("No sample can be drawn")
     if len(widths) > _MAX_PANELS:
@@ -360,8 +380,11 @@ def stiff(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     if colors:
         for key in ("color", "facecolor"):
             if fmt_plt.pop(key, None) is not None:
-                print(f"The {key} of fmt['fmt_plt'] is not used with 'groupby': each "
-                      "group has its own color.")
+                _notify(
+                    "unused_color",
+                    f"The {key} of fmt['fmt_plt'] is not used with 'groupby': each "
+                    "group has its own color.",
+                )
     for ax, (row, sample) in zip(axes.flat, widths.iterrows()):
         scale = _round_up(sample.max()) if fmt["scale"] == "sample" else common
         stiff_diagram(fmt={"title": names[row], "scale": scale, "labels": _labels(meq),
@@ -384,13 +407,18 @@ def stiff(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     bottom = 0.0
     if colors and fmt["legend"]:
         used = groups[widths.index]
-        handles = [Patch(label=str(name), **_polygon_style(fmt_plt, color))
-                   for name, color in colors.items() if (used == name).any()]
+        handles = []
+        for name, color in colors.items():
+            if (used == name).any():
+                handle = Patch(**_polygon_style(fmt_plt, color))
+                _set_group_label(handle, name)
+                handles.append(handle)
         columns = min(len(handles), max(1, 2 * ncols))
         lines = math.ceil(len(handles) / columns)
         bottom = (0.22 * lines + 0.15) / height
-        fig.legend(handles=handles, loc="lower center", ncol=columns, fontsize=9,
-                   bbox_to_anchor=(0.5, 0.0))
+        _group_legend(fig, handles, [handle.get_label() for handle in handles],
+                      loc="lower center", ncol=columns, fontsize=9,
+                      bbox_to_anchor=(0.5, 0.0))
     fig.tight_layout(rect=(0, bottom, 1, 1 - 0.7 / height))
     # Otherwise, Jupyter would cut it out of the image
     title.set_in_layout(True)

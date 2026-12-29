@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 from typing import Any, Dict, List, Optional, Sequence, Union
 
+from ._messages import _source_columns, _notify, _track
 from .parameters import getvalues_molwt
 from .utils import (_TWO_CATIONS, _discard_impossible, _oxide_names, _to_float,
                     molar_proportions)
@@ -75,6 +76,7 @@ def _to_frame(data: Union[pd.DataFrame, np.ndarray],
 def _valid(data: pd.DataFrame, names: Sequence[str]) -> pd.DataFrame:
     """Return the oxides as floats; negative and infinite values become NaN."""
     names = _oxide_names(data, list(dict.fromkeys(names)))
+    _source_columns(names)
     return _discard_impossible(_to_float(data[names]))
 
 
@@ -88,6 +90,7 @@ def _iron_columns(data: pd.DataFrame, iron: Any) -> List[str]:
     return names
 
 
+@_track
 def split_FeOT(data: Union[pd.DataFrame, np.ndarray],
                iron: Union[str, float, Sequence[float]],
                oxides: Optional[Sequence[str]] = None) -> pd.DataFrame:
@@ -276,6 +279,7 @@ def _norm_moles(moles: Dict[str, np.ndarray]) -> Dict[str, np.ndarray]:
     return n
 
 
+@_track
 def cipw(data: Union[pd.DataFrame, np.ndarray],
          iron: Optional[Union[str, float, Sequence[float]]] = None,
          oxides: Optional[Sequence[str]] = None,
@@ -373,11 +377,21 @@ def cipw(data: Union[pd.DataFrame, np.ndarray],
     solved = (minerals["deficit"] <= _TOLERANCE) & (total > 0).to_numpy()
     norm[~(complete & solved)] = np.nan
     if not complete.all():
-        print(f"{(~complete).sum()} samples out of {len(data)} without norm due to "
-              "missing oxides.")
+        _notify(
+            "missing_oxides",
+            f"{(~complete).sum()} samples out of {len(data)} without norm due to "
+            "missing oxides.",
+            mask=~complete,
+            reason=True,
+        )
     if not solved[complete].all():
-        print(f"{(~solved[complete]).sum()} samples out of {len(data)} without norm "
-              "due to insufficient SiO2.")
+        _notify(
+            "insufficient_silica",
+            f"{(~solved[complete]).sum()} samples out of {len(data)} without norm "
+            "due to insufficient SiO2.",
+            mask=complete & ~solved,
+            reason=True,
+        )
 
     if endmembers:
         return norm

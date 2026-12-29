@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 import numpy as np
 import pandas as pd
 
+from ._messages import _source_columns, _collecting, _notify, _track
 from .parameters import getvalues_ions
 from .preproc import _BELOW_LIMIT, _is_absent, _parse_geochem_value
 from .utils import _check_amounts, _discard_impossible, _to_float
@@ -167,6 +168,7 @@ def _read_water(data: WaterData, required: Sequence[str], optional: Sequence[str
         taken as zero.
     """
     _check_choice("censored", censored, _CENSORED)
+    _source_columns(required)
     columns = _water_columns(data, required, optional)
     count = len(next(iter(columns.values())))
     values = {}
@@ -189,25 +191,51 @@ def _read_water(data: WaterData, required: Sequence[str], optional: Sequence[str
         for problem, mask in found.items():
             problems[problem][name] = int(mask.sum())
             invalid |= mask
-    if report:
+    if (report or _collecting()):
         used = {name: int((mask & (~invalid | (censored == "missing"))).sum())
                 for name, mask in limits.items()}
         if any(used.values()):
             what = ("half of the limit" if censored == "half" else "missing")
-            print(f"Values below the detection limit ('<x') taken as {what}: "
-                  f"{_count_text(used)}.")
+            _notify(
+                "below_limit",
+                f"Values below the detection limit ('<x') taken as {what}: "
+                f"{_count_text(used)}.",
+                emit=report,
+                mask=pd.DataFrame(limits).mul(
+                    ~invalid | (censored == "missing"), axis=0
+                ),
+                treatment=censored,
+            )
         if invalid.any():
             reasons = "; ".join(f"{problem} in {_count_text(counts)}"
                                 for problem, counts in problems.items()
                                 if any(counts.values()))
             sample = f". Text such as {examples[0]!r}" if examples else ""
-            print(f"{invalid.sum()} samples out of {count} are not {action}: "
-                  f"{reasons}{sample}.")
+            _notify(
+                "invalid_water",
+                f"{invalid.sum()} samples out of {count} are not {action}: "
+                f"{reasons}{sample}.",
+                mask=pd.DataFrame(
+                    {
+                        k: texts[k]
+                        | (result[k].isna().to_numpy() if k in required else False)
+                        for k in result
+                    }
+                ),
+                emit=report,
+                reason=True,
+            )
         lacking = {name: int((result[name].isna() & ~invalid).sum())
                    for name in optional if name in result.columns}
         if any(lacking.values()):
-            print("Warning: samples used without a component that they lack: "
-                  f"{_count_text(lacking)}.")
+            _notify(
+                "optional_missing",
+                "Warning: samples used without a component that they lack: "
+                f"{_count_text(lacking)}.",
+                mask=result[list(lacking)].isna().any(axis=1) & ~invalid,
+                columns=[k for k in lacking if lacking[k]],
+                emit=report,
+            )
     return result.mask(pd.Series(invalid, index=result.index))
 
 
@@ -221,6 +249,7 @@ def _to_meq(values: pd.DataFrame, units: str) -> pd.DataFrame:
     return values * factors
 
 
+@_track
 def water_meq(data: WaterData, ions: Optional[Sequence[str]] = None,
               censored: str = "half") -> pd.DataFrame:
     """
@@ -276,11 +305,16 @@ def water_meq(data: WaterData, ions: Optional[Sequence[str]] = None,
     table = _clean_water(values, data)
     if any(below.values()):
         what = "half of the limit" if censored == "half" else "missing"
-        print(f"Values below the detection limit ('<x') taken as {what}: "
-              f"{_count_text(below)}.")
+        _notify(
+            "below_limit",
+            f"Values below the detection limit ('<x') taken as {what}: "
+            f"{_count_text(below)}.",
+        )
     if any(lost.values()):
-        print("Text that is not a number, taken as missing: "
-              f"{_count_text(lost)}.")
+        _notify(
+            "invalid_text",
+            f"Text that is not a number, taken as missing: {_count_text(lost)}.",
+        )
     result = _to_meq(table, "mg/L")
     return result.set_axis(data.index, axis=0) if frame else result
 
@@ -307,17 +341,25 @@ def _check_tolerance(tolerance: Any) -> None:
 
 
 def _report_balance(error: pd.Series, tolerance: Optional[float],
-                    consequence: str) -> None:
+                    consequence: str, emit: bool = True, drop: bool = False) -> None:
     """Print how many samples have a charge balance error larger than tolerance."""
     if tolerance is None:
         return
     large = _exceeds(error.abs(), tolerance).sum()
     if large:
-        print(f"Warning: the charge balance error is larger than {tolerance:g} % in "
-              f"{large} of the {error.notna().sum()} samples with a balance (up to "
-              f"{error.abs().max():.1f} %). {consequence}")
+        _notify(
+            "charge_balance",
+            f"Warning: the charge balance error is larger than {tolerance:g} % in "
+            f"{large} of the {error.notna().sum()} samples with a balance (up to "
+            f"{error.abs().max():.1f} %). {consequence}",
+            mask=_exceeds(error.abs(), tolerance),
+            tolerance=tolerance,
+            emit=emit,
+            reason=drop,
+        )
 
 
+@_track
 def ion_balance(data: WaterData, units: str = "mg/L", extra: Sequence[str] = (),
                 tolerance: Optional[float] = 5, censored: str = "half") -> pd.DataFrame:
     """
@@ -400,10 +442,11 @@ def _major_meq(data: WaterData, opt: Dict[str, Any], action: str) -> pd.DataFram
                          opt["report"])
     meq = _to_meq(values, opt["units"])
     error = _balance(meq)["CBE"]
-    if opt["report"]:
+    if (opt["report"] or _collecting()):
         _report_balance(error, opt["tolerance"],
                         f"They are not {action}." if opt["drop_unbalanced"] else
-                        f"They are {action}: opt['drop_unbalanced'] leaves them out.")
+                        f"They are {action}: opt['drop_unbalanced'] leaves them out.",
+                        emit=opt["report"], drop=opt["drop_unbalanced"])
     if opt["drop_unbalanced"]:
         meq = meq.mask(_exceeds(error.abs(), opt["tolerance"]))
     return meq
@@ -421,9 +464,15 @@ def _piper_percent(meq: pd.DataFrame, action: str, report: bool = True) -> pd.Da
     cations = parts[["Ca", "Mg", "Na+K"]].sum(axis=1)
     anions = parts[["HCO3+CO3", "SO4", "Cl"]].sum(axis=1)
     empty = parts.notna().all(axis=1) & ((cations <= 0) | (anions <= 0))
-    if empty.any() and report:
-        print(f"{empty.sum()} samples out of {len(parts)} have only zeros in the "
-              f"cations or in the anions, and are not {action}.")
+    if empty.any() and (report or _collecting()):
+        _notify(
+            "zero_total",
+            f"{empty.sum()} samples out of {len(parts)} have only zeros in the "
+            f"cations or in the anions, and are not {action}.",
+            mask=empty,
+            reason=True,
+            emit=report,
+        )
     percent = parts.copy()
     for names, total in ((["Ca", "Mg", "Na+K"], cations),
                          (["HCO3+CO3", "SO4", "Cl"], anions)):
@@ -445,6 +494,7 @@ def _piper_xy(percent: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(dict(zip(_XY, columns)))
 
 
+@_track
 def piper_coordinates(data: WaterData, units: str = "mg/L",
                       censored: str = "half") -> pd.DataFrame:
     """
@@ -479,6 +529,7 @@ def piper_coordinates(data: WaterData, units: str = "mg/L",
     return result
 
 
+@_track
 def piper_facies(data: WaterData, units: str = "mg/L",
                  censored: str = "half") -> pd.DataFrame:
     """
@@ -542,11 +593,18 @@ def _positive_na_k_mg(values: pd.DataFrame, what: str) -> pd.DataFrame:
         what: What cannot be done with these samples, for the message; '' to be silent.
     """
     zero = values == 0
-    if zero.any(axis=None) and what:
-        print(f"{zero.any(axis=1).sum()} samples out of {len(values)} {what}: zero in "
-              f"{_count_text(zero.sum().to_dict())}. A zero is usually a value below "
-              "the detection limit, and it has no logarithm. If you know the limit, "
-              "write '<limit'.")
+    if zero.any(axis=None) and (what or _collecting()):
+        _notify(
+            "zero_value",
+            f"{zero.any(axis=1).sum()} samples out of {len(values)} "
+            f"{what or 'are not plotted'}: zero in "
+            f"{_count_text(zero.sum().to_dict())}. A zero is usually a value below "
+            "the detection limit, and it has no logarithm. If you know the limit, "
+            "write '<limit'.",
+            mask=zero,
+            reason=True,
+            emit=bool(what),
+        )
     return values.mask(zero)
 
 
@@ -558,6 +616,7 @@ def _solve_temperature(logarithm: pd.Series, constants: Tuple[float, float]
     return b / difference.where(difference > 0) - _KELVIN
 
 
+@_track
 def geothermometers(data: WaterData, censored: str = "half") -> pd.DataFrame:
     """
     Calculate the K-Na and K-Mg temperatures of Giggenbach (1988).
@@ -594,7 +653,7 @@ def geothermometers(data: WaterData, censored: str = "half") -> pd.DataFrame:
     """
     values = _read_water(data, ("Na", "K"), ("Mg",), censored)
     if "Mg" not in values.columns:
-        print("T(K-Mg) is not calculated: there is no column 'Mg'.")
+        _notify("missing_mg", "T(K-Mg) is not calculated: there is no column 'Mg'.")
         values["Mg"] = np.nan
     values = _positive_na_k_mg(values, "lack one or both temperatures")
     result = pd.DataFrame({
@@ -612,6 +671,7 @@ def _maturity_index(values: pd.DataFrame) -> pd.Series:
             - np.log10(values["K"] / values["Na"]))
 
 
+@_track
 def maturity_index(data: WaterData, censored: str = "half") -> pd.Series:
     """
     Calculate the maturity index (MI) of Giggenbach (1988).
@@ -647,6 +707,7 @@ def maturity_index(data: WaterData, censored: str = "half") -> pd.Series:
     return result.rename("MI")
 
 
+@_track
 def na_k_mg_equilibrium(temperature: Union[float, Sequence[float]]) -> pd.DataFrame:
     """
     Calculate the waters with T(K-Na) = T(K-Mg), the full equilibrium curve.

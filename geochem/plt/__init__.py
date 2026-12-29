@@ -52,6 +52,9 @@ from ..water import maturity_index as maturity_index
 from ..water import na_k_mg_equilibrium as na_k_mg_equilibrium
 from ..parameters import getnames_all, getnames_major, getnames_REE, getnames_trace
 
+from .catalog import catalog as catalog
+from .._messages import collect_messages as collect_messages
+
 #To restric functions imported with *
 #__all__ = []
 

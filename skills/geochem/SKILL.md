@@ -2,11 +2,11 @@
 name: geochem
 description: Plot and analyze whole-rock geochemical data (igneous petrology, volcanology) with the Python package geochem. Use when the user wants a geochemical diagram or calculation, or has a table with SiO2, MgO, La, Zr, and similar columns - TAS, AFM, K2O-SiO2, Harker and other variation diagrams, spider / multi-element / REE patterns normalized to chondrite, primitive mantle, N-MORB or OIB, ternary plots, tectonic discrimination of basalts and granites (Pearce, Wood, Meschede, Shervais, Mullen, Harris), Winchester-Floyd, Jensen, Miyashiro, Shand A/CNK, R1-R2, adakite Sr/Y and La/Yb, CMAS, QAPF-like and normative diagrams, CIPW norm, FeOT, closure to 100 wt%, or log-ratios (clr, alr). Also for water analyses - Piper, Stiff, Cl-SO4-HCO3, Cl-Li-B, Na-K-Mg, geothermometers, charge balance. Also use to customize, combine, or export these figures for publication, or when code imports geochem. Not for geochronology, isotope modeling, or mineral chemistry.
 license: MIT
-compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for and tested with geochem 0.9.1.6; the water diagrams need 0.9.0 or later.
+compatibility: Requires Python 3.9+ and the geochem package (numpy, pandas, matplotlib). Written for and tested with geochem 0.9.2; the water diagrams need 0.9.0 or later.
 metadata:
   author: Jose Luis Palma
-  version: "1.6"
-  geochem-version: "0.9.1.6"
+  version: "1.7"
+  geochem-version: "0.9.2"
 ---
 
 # geochem
@@ -23,9 +23,15 @@ python -m pip install geochem            # add "geochem[excel]" to read .xlsx fi
 python -c "import geochem; print(geochem.__version__)"
 ```
 
-This skill describes version 0.9.1.6. If the
-version is older, propose to update it (`python -m pip install --upgrade geochem`):
+This skill describes version 0.9.2. Use `geochem.plt.catalog()` for diagram requirements
+and `geochem.plt.collect_messages()` for sample counts (see
+[customization](references/customization.md)). If the version is older, propose to update it
+(`python -m pip install --upgrade geochem`):
 
+- **0.9.1.6** has no `catalog` or `collect_messages`; it does not plot the samples with a
+  missing group or those that cannot be normalized to 100 wt% (a blank text is drawn, as one more
+  group), leaves groups such as `_A` out of the
+  legend, and `preproc` does not convert fluorine (`F`).
 - **0.9.1.5** does not calculate `Mg#` in `harker(x_col="Mg#")`: 0.9.1.6 does.
 - **0.9.1** hides the warning about negative and infinite concentrations with
   `report=False`; 0.9.1.5 still prints it. In 0.9.1 `coda` and `gc.closure` use a positive
@@ -195,7 +201,9 @@ major oxides. Seven are mandatory (SiO2 Al2O3 FeOT MgO CaO Na2O K2O) and three a
 tolerated if missing (TiO2 MnO P2O5):
 
 - one of the three is missing: it plots, with a `Warning`: a first approximation;
-- a *sample* lacks one of the seven: it is not plotted;
+- a *sample* lacks one of the seven: **since 0.9.2**, it is plotted with its original values if it has
+  those of the axes, with a `Warning`: tell the user, because the figure mixes normalized and original
+  values. **Up to 0.9.1.6** it is not plotted;
 - a negative oxide is a missing one, with a warning. **In 0.9.0**, one of the ten is enough to leave out the sample;
 - a *column* of the seven does not exist: the values are plotted **without normalizing**;
 - `opt={"closure": False}` plots the values as they are. Samples with a negative oxide in an axis are left
@@ -340,7 +348,7 @@ gcplt.triangle_boundary([(50, 0, 50), (20, 80, 0)], ax=ax,   # placeholder coord
 | `could not convert string to float`, `TypeError` in the plot | Text in the table: run `preproc` |
 | `preproc` warns that values become missing | Often commas, for decimals or for thousands: do not guess ([recipe](references/data-and-utilities.md#load-and-rename)) |
 | `Repeated columns` | Two columns with the same component, also if only the spaces differ: keep one |
-| `FeOT was calculated with one oxide` | `FeO` or `Fe2O3` is missing: check that the other one is the total iron ([details](references/data-and-utilities.md#calculate_feot-total-iron-as-feo)) |
+| `FeOT was calculated with one oxide` | `FeO` or `Fe2O3` is missing, in the sample or in the table (without a message up to 0.9.1.6 if there is no column): check that the other one is the total iron ([details](references/data-and-utilities.md#calculate_feot-total-iron-as-feo)) |
 | `negative values in ... taken as missing`; in 0.9.0, `FeOT is missing (NaN) in`, `have negative values` | A concentration cannot be negative, and -9999 is a code: tell the user which ones ([details](references/data-and-utilities.md#negative-and-infinite-values)) |
 | `FeOT cannot be calculated` | A value of iron is a text such as `3,2`: correct it with the source ([details](references/data-and-utilities.md#calculate_feot-total-iron-as-feo)) |
 | Few or no numbers in a logarithmic axis; a group hides another | See [customization.md](references/customization.md) |
@@ -349,8 +357,11 @@ gcplt.triangle_boundary([(50, 0, 50), (20, 80, 0)], ax=ax,   # placeholder coord
 | Waters `not plotted: missing values in HCO3`, or `zero in Mg` | Missing is not zero, and Mg = 0 is not a measurement: [waters.md](references/waters.md) |
 | `The norm needs 'FeO' and 'Fe2O3'` | Give `iron` (section 4) |
 | Too few points | Read the messages: missing values, or outside fixed axes |
-| Samples invisible in `TAS` | The axes of `"lemaitre"` are fixed (SiO2 40-78, alkalis 0-15): use `ax.set_xlim` |
-| Samples without a group are not drawn | `df["Suite"] = df["Suite"].fillna("Unknown")` |
+| Samples outside `TAS` axes | Since 0.9.2: `TAS` extends the axes, not the fields. Up to 0.9.1.6, `"lemaitre"` uses fixed limits (SiO2 40-78, alkalis 0-15): use `ax.set_xlim` and `ax.set_ylim` |
+| A gray group `Others` | Since 0.9.2: the samples without a group (missing or blank). Tell the user how many |
+| A group such as `_A` is not in the legend | Up to 0.9.1.6, Matplotlib hides the names that start with `_`: rename it in a copy of the table |
+| Samples with a missing group are not drawn | Up to 0.9.1.6: `df["Suite"] = df["Suite"].fillna("Others")`. A blank text is drawn there, as one more group |
+| All the samples disappear in `TAS` after `preproc` | Up to 0.9.1.6, if the table has no iron: `FeOT` is empty. Use `opt={"closure": False}` and say it |
 | `cannot be ...: it is an axis` | `groupby` must not be a plotted variable |
 | `module 'geochem' has no attribute 'plt'` | `import geochem.plt as gcplt` |
 | Titles or symbols missing after `AFM`, `triangle` or `tridata` | In 0.8.2 they add keys to your `fmt` and `opt`: pass a new dictionary, `fmt={**fmt}`, each time |

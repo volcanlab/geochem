@@ -5,6 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Any, Dict, Optional, Sequence, Union
 
+from .._messages import _source_columns, _notify, _track
 from ._common import _arrays_to_frame, _check_unique, _read_amounts, _options
 from .trivar import ternary, triangle, triangle_boundary
 
@@ -48,6 +49,7 @@ def tkp_diagram(fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def tkp(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         fmt: Optional[Dict[str, Any]] = None,
         opt: Optional[Dict[str, Any]] = None,
@@ -67,8 +69,9 @@ def tkp(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             are taken as missing, with a warning. Triplets with a missing value, or
             all zeros, are not drawn. Individual zeros are valid ternary
             coordinates. The input is not modified.
-        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
-            'ms', 'legend' and 'show' (True). It is not modified.
+        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle', 'ms',
+            'legend' and 'show' (True). It is not modified. Samples without a 'groupby'
+            value are in the group 'Others'.
         opt: Overrides for 'dropna' (True). If False, unplottable samples are
             kept as NaN gaps. It is not modified.
         ax: Axes to draw on. A new figure is created if None.
@@ -96,6 +99,7 @@ def tkp(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, oxides + [groupby])
+        _source_columns(oxides)
         values = _read_amounts(data[oxides]).reset_index(drop=True)
     elif isinstance(data, (tuple, list)) and len(data) == 3:
         values = _arrays_to_frame(oxides, data)
@@ -111,7 +115,12 @@ def tkp(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         action = "removed" if opt["dropna"] else "kept as NaN gaps"
         reasons = [(incomplete.sum(), "missing values"), (all_zero.sum(), "only zeros")]
         counts = ", ".join(f"{count} with {reason}" for count, reason in reasons if count)
-        print(f"{unusable.sum()} samples out of {len(values)} {action}: {counts}.")
+        _notify(
+            "invalid_composition",
+            f"{unusable.sum()} samples out of {len(values)} {action}: {counts}.",
+            mask=unusable,
+            columns=oxides,
+        )
     if isinstance(data, pd.DataFrame) and groupby is not None and (
         groupby in data.columns
     ):

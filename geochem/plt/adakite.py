@@ -5,8 +5,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _options,
-                      _report_missing, _widen)
+from .._messages import _source_columns, _track
+from ._common import (_add_groups, _arrays_to_frame, _check_unique, _options,
+                      _read_amounts, _report_missing, _widen)
 from .scatter import scatter
 from ..parameters import getvalues_SM89
 
@@ -153,6 +154,7 @@ def _plot_samples(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, [top, bottom, groupby])
+        _source_columns([top, bottom])
         values = _read_amounts(data[[top, bottom]])
         positive = values.mask(values == 0)
         x = positive[bottom] / reference[bottom]
@@ -171,14 +173,7 @@ def _plot_samples(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
         note = (f"Of these, {zero} have zeros, which are not valid in this diagram.")
     _report_missing(plot_data, plot_data, dropna, note)
 
-    if isinstance(data, pd.DataFrame) and groupby is not None and (
-        groupby in data.columns
-    ):
-        plot_data[groupby] = data[groupby]
-        ungrouped = data[groupby].isnull().sum()
-        if ungrouped > 0:
-            print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
-                  "value and are not plotted.")
+    _add_groups(plot_data, data, groupby)
 
     ax = _draw_diagram(kind, {"title": fmt["title"]} if "title" in fmt else None, ax)
 
@@ -188,8 +183,8 @@ def _plot_samples(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
             opt={"dropna": dropna, "report": False}, ax=ax)
     _set_axis_labels(ax, kind)
 
-    # Only the samples drawn: with both values and, when grouping, with a group
-    points = plot_data.dropna()
+    # Only the samples drawn: with both values
+    points = plot_data.dropna(subset=[x_name, y_name])
     if len(points) > 0:
         ax.set_xlim(_widen(ax.get_xlim(), points[x_name].to_numpy()))
         ax.set_ylim(_widen(ax.get_ylim(), points[y_name].to_numpy()))
@@ -221,6 +216,7 @@ def la_yb_diagram(fmt: Optional[Dict[str, Any]] = None,
     return _draw_diagram("(La/Yb)N-YbN", fmt, ax)
 
 
+@_track
 def la_yb(data: Union[pd.DataFrame, Sequence[np.ndarray]],
           fmt: Optional[Dict[str, Any]] = None,
           opt: Optional[Dict[str, Any]] = None,
@@ -234,8 +230,9 @@ def la_yb(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             is not modified. Negative and infinite values are taken as missing, with a
             warning. Samples in which any of the values is missing or zero are not
             plotted.
-        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
-            'legend' and 'show' (True by default). It is not modified.
+        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms', 'legend' and
+            'show' (True by default). It is not modified. Samples without a 'groupby'
+            value are in the group 'Others'.
         opt: Overrides for the data processing. It is not modified.
             'normalization' ('N74'): chondrite used to normalize a DataFrame: 'N74'
                 (Nakamura, 1974), 'SM89' (Sun and McDonough, 1989), 'MS95'
@@ -286,6 +283,7 @@ def sr_y_diagram(fmt: Optional[Dict[str, Any]] = None,
     return _draw_diagram("Sr/Y-Y", fmt, ax)
 
 
+@_track
 def sr_y(data: Union[pd.DataFrame, Sequence[np.ndarray]],
          fmt: Optional[Dict[str, Any]] = None,
          opt: Optional[Dict[str, Any]] = None,
@@ -298,8 +296,9 @@ def sr_y(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             arrays [Y, Sr/Y], with Y in ppm. It is not modified. Negative and infinite
             values are taken as missing, with a warning. Samples in which any of the
             values is missing or zero are not plotted.
-        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
-            'legend' and 'show' (True by default). It is not modified.
+        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms', 'legend' and
+            'show' (True by default). It is not modified. Samples without a 'groupby'
+            value are in the group 'Others'.
         opt: Overrides for the data processing. It is not modified.
             'dropna' (True): drop samples without a valid x or y.
         ax: Axes to draw on. A new figure is created if None.

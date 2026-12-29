@@ -5,6 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from .._messages import _source_columns, _notify
 from ..parameters import getnames_all, getnames_major, getvalues_ions
 from ..preproc import (_NOT_AMOUNTS, _NUMBER, _WITH_COMMA, _amount_columns,
                        _is_absent)
@@ -22,6 +23,10 @@ _TI_PPM = 5995
 # Columns with labels, in lower case: a text such as '12' is a name there, not a number
 _LABEL_COLUMNS = ("sample", "source", "type", "description")
 
+# Group of the samples without a group. Its gray is lighter than that of 'tab10'
+_OTHERS = "Others"
+_OTHERS_COLOR = (0.7, 0.7, 0.7, 1.0)
+
 # Components of waters that are not in getnames_all
 _WATER_NAMES = ("B", *getvalues_ions())
 
@@ -32,6 +37,17 @@ def _is_number_text(text: str) -> bool:
     return bool(_NUMBER.fullmatch(text.lstrip("<> ")) or _WITH_COMMA.fullmatch(text))
 
 
+def _is_blank(value: Any) -> bool:
+    """Tell if a value is a text without any character except spaces."""
+    return isinstance(value, str) and not value.strip()
+
+
+def _is_ungrouped(groups: pd.Series) -> np.ndarray:
+    """Return a mask of the samples without a group: a missing value or a blank text."""
+    blank = np.array([_is_blank(value) for value in groups], dtype=bool)
+    return groups.isna().to_numpy(dtype=bool) | blank
+
+
 def _group_colors(groups: pd.Series) -> Dict[Any, np.ndarray]:
     """
     Assign one color to each group of a column.
@@ -40,16 +56,137 @@ def _group_colors(groups: pd.Series) -> Dict[Any, np.ndarray]:
     its color in every panel even when it has no data in some of them.
 
     Args:
-        groups: Column with the group of each sample. Missing values are
-            ignored, as in DataFrame.groupby.
+        groups: Column with the group of each sample.
 
     Returns:
         Dictionary {group: RGBA color} in groupby order. The colors come from
-        'tab10' for up to 10 groups and from 'viridis' for more.
+        'tab10' for up to 10 groups and from 'viridis' for more. If there are samples
+        without a group, the last one is 'Others', in gray. Blank group names are
+        excluded from the palette, so colors can differ from versions that treated
+        blank text as a group.
     """
-    names = [name for name, _ in groups.groupby(groups)]
+    names = [name for name, _ in groups.groupby(groups) if not _is_blank(name)]
     cmap = plt.colormaps["tab10" if len(names) <= 10 else "viridis"]
-    return dict(zip(names, cmap(np.linspace(0, 1, len(names)))))
+    colors = dict(zip(names, cmap(np.linspace(0, 1, len(names)))))
+    if _is_ungrouped(groups).any():
+        # A group of the user with this name has now these samples too
+        colors.pop(_OTHERS, None)
+        colors[_OTHERS] = np.array(_OTHERS_COLOR)
+    return colors
+
+
+def _split_groups(groups: pd.Series) -> Tuple[pd.Series, Dict[Any, np.ndarray]]:
+    """
+    Return the group of every sample, and the color of each group.
+
+    Pass the complete column, as in _group_colors. The samples without a group are in
+    'Others', and groupby then gives the groups in the order of the colors.
+
+    Args:
+        groups: Column with the group of each sample. It is not modified.
+
+    Returns:
+        The column, with the same index, and the dictionary of _group_colors.
+    """
+    colors = _group_colors(groups)
+    ungrouped = _is_ungrouped(groups)
+    if ungrouped.any():
+        names = pd.Index(list(colors), dtype=object, tupleize_cols=False)
+        values = groups.astype(object).mask(ungrouped, _OTHERS)
+        groups = pd.Series(pd.Categorical(values, categories=names),
+                           index=groups.index, name=groups.name)
+    return groups, colors
+
+
+def _ungrouped_message(count: int, total: int, groupby: Any) -> str:
+    """Return the message about the samples without a group."""
+    return (f"{count} samples out of {total} have no '{groupby}' value and are plotted "
+            f"in the group '{_OTHERS}'.")
+
+
+def _report_ungrouped(groups: pd.Series, plotted: Any, emit: bool = True) -> None:
+    """
+    Print how many of the plotted samples have no group.
+
+    Args:
+        groups: Column of the user, before _split_groups.
+        plotted: Mask of the samples that are plotted, in the same order.
+    """
+    count = (_is_ungrouped(groups) & np.asarray(plotted, dtype=bool)).sum()
+    if count > 0:
+        _notify(
+            "group_missing",
+            _ungrouped_message(count, len(groups), groups.name),
+            column=groups.name,
+            mask=_is_ungrouped(groups) & np.asarray(plotted, dtype=bool),
+            emit=emit,
+        )
+
+
+def _add_groups(plot_data: pd.DataFrame, data: Any, groupby: Any) -> None:
+    """
+    Add the column of the groups to plot_data, if data has it, for scatter.
+
+    It also reports the samples without a group, because the diagrams call scatter with
+    opt={'report': False}.
+
+    Args:
+        plot_data: Only the variables to plot, NaN where missing, with a row for each
+            sample of data. It is modified.
+        data: As given by the user.
+        groupby: Name of the column, or None.
+    """
+    if groupby is None or not isinstance(data, pd.DataFrame) or (
+        groupby not in data.columns
+    ):
+        return
+    groups = data[groupby].set_axis(plot_data.index)
+    _report_ungrouped(groups, plot_data.notna().all(axis=1))
+    plot_data[groupby] = groups
+
+
+def _group_label(name: Any) -> Any:
+    """
+    Return the label of an artist for a group.
+
+    Matplotlib leaves out of the legends the labels that start with '_'. With a space
+    before, ax.legend() of the user also shows the group. _group_legend removes it.
+    """
+    text = str(name)
+    # Also a name that already has spaces before, to recover each one without doubt
+    return f" {text}" if text.lstrip(" ").startswith("_") else name
+
+
+def _set_group_label(artist: Any, name: Any) -> None:
+    """Set a group label and remember any space added for Matplotlib."""
+    label = _group_label(name)
+    artist.set_label(label)
+    artist._geochem_encoded_label = label if label is not name else None
+
+
+def _legend_label(artist: Any, label: str) -> str:
+    """Restore the name only for an unchanged, encoded geochem label."""
+    if getattr(artist, "_geochem_encoded_label", None) == label:
+        return label[1:]
+    return label
+
+
+def _group_legend(owner: Any, handles: Optional[Sequence[Any]] = None,
+                  labels: Optional[Sequence[str]] = None, **kwargs: Any) -> None:
+    """
+    Draw a legend with the names of the groups as they are in the table.
+
+    Args:
+        owner: Axes or Figure.
+        handles, labels: Artists and their labels. By default, those of the Axes.
+        kwargs: Other arguments of owner.legend.
+    """
+    if handles is None:
+        handles, labels = owner.get_legend_handles_labels()
+    legend = owner.legend(handles, labels, **kwargs)
+    ordered = reversed(list(handles)) if kwargs.get("reverse") else handles
+    for handle, text in zip(ordered, legend.get_texts()):
+        text.set_text(_legend_label(handle, text.get_text()))
 
 
 def _options(name: str, defaults: Dict[str, Any], user: Optional[Dict[str, Any]],
@@ -70,8 +207,13 @@ def _options(name: str, defaults: Dict[str, Any], user: Optional[Dict[str, Any]]
     known = [*defaults, *others]
     unknown = [repr(key) for key in user if key not in known]
     if unknown:
-        print(f"Warning: unknown {name} keys ignored: {', '.join(unknown)}. The keys "
-              f"are {', '.join(known)}.")
+        _notify(
+            "unknown_option",
+            f"Warning: unknown {name} keys ignored: {', '.join(unknown)}. The keys "
+            f"are {', '.join(known)}.",
+            option=name,
+            keys=[k for k in user if k not in known],
+        )
     return {**defaults, **{key: user[key] for key in user if key in known}}
 
 
@@ -103,8 +245,12 @@ def _warn_text(data: pd.DataFrame, columns: Sequence[Any]) -> None:
             advice = ("If they are not labels, convert them to numbers before: "
                       "preproc() does it only for the names in getnames_all()")
         if texts:
-            print(f"Warning: {str(name)!r} has text, such as {texts[0]!r}, which is "
-                  f"plotted as categories and not as numbers. {advice}.")
+            _notify(
+                "numeric_text",
+                f"Warning: {str(name)!r} has text, such as {texts[0]!r}, which is "
+                f"plotted as categories and not as numbers. {advice}.",
+                column=name,
+            )
 
 
 def _read_amounts(data: pd.DataFrame, *, warn: bool = True) -> pd.DataFrame:
@@ -139,6 +285,7 @@ def _read_major(data: pd.DataFrame, columns: Sequence[str],
     Raises:
         ValueError: If a major oxide is repeated in data and has to be normalized.
     """
+    _source_columns(columns)
     missing = [col for col in _CLOSURE_REQUIRED if col not in data.columns]
     used = list(columns)
     if closure and not missing:
@@ -146,8 +293,12 @@ def _read_major(data: pd.DataFrame, columns: Sequence[str],
         used += [col for col in getnames_major() if col in data.columns]
     values = _read_amounts(data[list(dict.fromkeys(used))])
     if closure and missing:
-        print("Plotting without normalizing to 100 wt%. "
-              f"Columns not found: {', '.join(missing)}.")
+        _notify(
+            "closure_unavailable",
+            "Plotting without normalizing to 100 wt%. "
+            f"Columns not found: {', '.join(missing)}.",
+            columns=missing,
+        )
     return values, closure and not missing
 
 
@@ -314,39 +465,63 @@ def _normalize_major(values: pd.DataFrame, columns: Sequence[str]) -> pd.DataFra
 
     Returns:
         New DataFrame with the requested columns and every row of values. Samples that
-        lack any of _CLOSURE_REQUIRED are returned as NaN; report them with
-        _report_missing. Those of _CLOSURE_OPTIONAL are used where present; call
-        _warn_incomplete_closure to report the samples without them.
+        lack any of _CLOSURE_REQUIRED keep their original values, as when the column
+        does not exist. Those of _CLOSURE_OPTIONAL are used where present. Call
+        _warn_incomplete_closure to report both. Samples with only zeros are NaN;
+        _report_missing reports them.
     """
     major = values[[col for col in getnames_major() if col in values.columns]]
     incomplete = major[list(_CLOSURE_REQUIRED)].isnull().any(axis=1)
     # The rows are kept, as NaN, so that scatter still knows every group.
     closed = pd.DataFrame(_close(major.to_numpy(), 100), index=major.index,
                           columns=major.columns)
-    return closed[list(columns)].mask(incomplete)
+    only_zeros = major.sum(axis=1) == 0
+    return closed.mask(incomplete & ~only_zeros, major)[list(columns)]
 
 
 def _warn_incomplete_closure(values: pd.DataFrame, plot_data: pd.DataFrame) -> None:
     """
-    Print a warning if plotted samples were normalized without the ten major oxides.
+    Print a warning if plotted samples were not normalized with the ten major oxides.
 
-    Call it only if the samples were normalized, and before drawing the figure.
+    There is one for the samples that could not be normalized, and another one for those
+    normalized as a first approximation. Call it only if the diagram normalizes, and
+    before drawing the figure.
 
     Args:
         values: DataFrame given to _normalize_major.
-        plot_data: The same rows, with the plotted variables and, when grouping, the
-            group. Samples with any missing value here are not plotted or counted.
+        plot_data: The same rows, only with the plotted variables. Samples with any
+            missing value here are not plotted or counted.
     """
     plotted = plot_data.notna().all(axis=1).to_numpy()
-    minor = values.reindex(columns=_CLOSURE_OPTIONAL)[plotted]
+    lacking = values[list(_CLOSURE_REQUIRED)].isnull()
+    original = plotted & lacking.any(axis=1).to_numpy()
+    if original.any():
+        counts = lacking[original].sum()
+        names = ", ".join(f"{col} (missing in {count})"
+                          for col, count in counts.items() if count > 0)
+        _notify(
+            "not_normalized",
+            f"Warning: {original.sum()} of the {plotted.sum()} plotted samples could "
+            f"not be normalized to 100 wt%, because they lack {names}. They are "
+            "plotted with their original values.",
+            mask=original,
+            columns=counts[counts > 0].index,
+        )
+    minor = values.reindex(columns=_CLOSURE_OPTIONAL)[plotted & ~original]
     missing = minor.isnull()
     incomplete = missing.any(axis=1).sum()
     if incomplete > 0:
         names = ", ".join(f"{col} (missing in {count})"
                           for col, count in missing.sum().items() if count > 0)
-        print(f"Warning: {incomplete} of the {plotted.sum()} plotted samples were "
-              f"normalized to 100 wt% without {names}. The correct normalization "
-              "uses the 10 major oxides: these positions are a first approximation.")
+        _notify(
+            "approximate_closure",
+            f"Warning: {incomplete} of the {plotted.sum()} plotted samples were "
+            f"normalized to 100 wt% without {names}. The correct normalization "
+            "uses the 10 major oxides: these positions are a first approximation.",
+            mask=(plotted & ~original)
+            & values.reindex(columns=_CLOSURE_OPTIONAL).isna().any(axis=1).to_numpy(),
+            columns=missing.columns[missing.any()],
+        )
 
 
 def _missing_message(count: int, total: int, columns: Sequence[str],
@@ -361,12 +536,17 @@ def _missing_message(count: int, total: int, columns: Sequence[str],
             "are being plotted (may cause errors or be ignored by plotting function).")
 
 
-def _report_not_normalized(count: int, total: int) -> None:
+def _report_not_normalized(count: int, total: int, mask: Any = None) -> None:
     """Print how many samples are not plotted because they cannot be normalized."""
     if count > 0:
-        print(f"{count} samples out of {total} cannot be normalized to 100 wt% and are "
-              "not plotted: they lack one or more of "
-              f"{', '.join(_CLOSURE_REQUIRED)}, or have only zeros.")
+        _notify(
+            "zero_total",
+            f"{count} samples out of {total} cannot be normalized to 100 wt% and are "
+            "not plotted: they have only zeros.",
+            count=count,
+            mask=mask,
+            reason=True,
+        )
 
 
 def _report_missing(values: pd.DataFrame, plot_data: pd.DataFrame, dropna: bool,
@@ -388,8 +568,14 @@ def _report_missing(values: pd.DataFrame, plot_data: pd.DataFrame, dropna: bool,
     not_normalized = plot_data[[x_col, y_col]].isnull().any(axis=1) & ~missing
     if missing.any():
         message = _missing_message(missing.sum(), len(values), [x_col, y_col], dropna)
-        print(f"{message} {note}".strip())
-    _report_not_normalized(not_normalized.sum(), len(values))
+        _notify(
+            "missing_value",
+            f"{message} {note}".strip(),
+            mask=missing,
+            columns=values.columns,
+            dropped=dropna,
+        )
+    _report_not_normalized(not_normalized.sum(), len(values), not_normalized)
 
 
 def _widen(limits: Sequence[float], values: np.ndarray) -> Tuple[float, float]:

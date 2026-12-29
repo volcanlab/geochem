@@ -5,8 +5,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence, Tuple
 
-from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _missing_message,
-                      _options, _titanium_ppm, _widen)
+from .._messages import _source_columns, _notify, _track
+from ._common import (_add_groups, _arrays_to_frame, _check_unique, _missing_message,
+                      _options, _read_amounts, _titanium_ppm, _widen)
 from .scatter import scatter
 from .trivar import ternary, triangle, triangle_boundary
 
@@ -121,6 +122,7 @@ def _concentrations(data: pd.DataFrame, kind: str, groupby: Any
     if missing:
         raise ValueError(f"Required columns not found: {', '.join(missing)}")
     _check_unique(data, others + titanium + [groupby])
+    _source_columns(others + titanium)
 
     table = data[others + titanium]
     has_range = all(col in data.columns and not isinstance(data[col], pd.DataFrame)
@@ -202,6 +204,7 @@ def pearce_cann_diagram(kind: str, fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def pearce_cann(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
                 fmt: Optional[Dict[str, Any]] = None,
                 opt: Optional[Dict[str, Any]] = None,
@@ -224,8 +227,9 @@ def pearce_cann(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
             wt%. Negative and infinite values are taken as missing, with a warning.
             Samples in which any of the elements is missing or zero are not plotted.
         kind: 'Ti-Zr-Y', 'Ti-Zr-Sr' or 'Ti-Zr' (see pearce_cann_diagram).
-        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
-            'ms', 'legend' and 'show' (True by default). It is not modified.
+        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle', 'ms',
+            'legend' and 'show' (True by default). It is not modified. Samples without a
+            'groupby' value are in the group 'Others'.
         opt: Overrides for the data processing. It is not modified.
             'basalt_range' (False): plot only the samples with 12 < CaO + MgO < 20
                 wt%, without normalizing. It needs a DataFrame with 'CaO' and 'MgO';
@@ -286,35 +290,52 @@ def pearce_cann(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
         if zero > 0:
             message += (f" Of these, {zero} have zeros, which are not valid in these "
                         "diagrams.")
-        print(message)
+        _notify(
+            "missing_value",
+            message,
+            mask=missing,
+            columns=elements,
+            dropped=opt["dropna"],
+        )
     if in_range is not None and (~in_range & ~missing).any():
         low, high = _BASALT_RANGE
         message = (f"{(~in_range & ~missing).sum()} samples out of {total} do not have "
                    f"CaO + MgO between {low} and {high} wt%, the range of these "
                    "diagrams")
         if opt["basalt_range"]:
-            print(f"{message}, and are not plotted.")
+            _notify(
+                "basalt_range",
+                f"{message}, and are not plotted.",
+                mask=~in_range & ~missing,
+                reason=opt["basalt_range"],
+                columns=["CaO", "MgO"],
+            )
             # The rows are kept, as NaN, so that every group has its color
             values = values.mask(~in_range)
         else:
-            print(f"Warning: {message}. Use opt={{'basalt_range': True}} to leave "
-                  "them out.")
+            _notify(
+                "basalt_range",
+                f"Warning: {message}. Use opt={{'basalt_range': True}} to leave "
+                "them out.",
+                mask=~in_range & ~missing,
+                reason=opt["basalt_range"],
+                columns=["CaO", "MgO"],
+            )
 
     plot_data = values.copy()
-    if isinstance(data, pd.DataFrame) and groupby is not None and (
+    if kind == "Ti-Zr":
+        _add_groups(plot_data, data, groupby)
+    elif isinstance(data, pd.DataFrame) and groupby is not None and (
         groupby in data.columns
     ):
+        # ternary reports the samples without a group
         plot_data[groupby] = data[groupby].reset_index(drop=True)
 
     fmt_diagram = {key: fmt[key] for key in ("title", "vertsize") if key in fmt}
     ax = pearce_cann_diagram(kind, fmt=fmt_diagram, ax=ax)
 
     if kind == "Ti-Zr":
-        complete = plot_data[plot_data[elements].notnull().all(axis=1)]
-        points = complete.dropna()
-        if len(points) < len(complete):
-            print(f"{len(complete) - len(points)} samples out of {total} have no "
-                  f"'{groupby}' value and are not plotted.")
+        points = plot_data.dropna(subset=elements)
         # scatter writes its own title and axis labels
         fmt_samples = {key: fmt[key] for key in fmt if key != "vertsize"}
         scatter(plot_data, *elements,

@@ -7,8 +7,10 @@ from matplotlib import cbook
 from matplotlib.lines import Line2D
 from typing import Union, List, Tuple, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_same_shape, _check_unique, _read_amounts,
-                      _group_colors, _missing_message, _options)
+from .._messages import _source_columns, _collecting, _notify, _samples, _track
+from ._common import (_arrays_to_frame, _check_same_shape, _check_unique,
+                      _group_legend, _missing_message, _options, _read_amounts,
+                      _report_ungrouped, _set_group_label, _split_groups)
 from ..parameters import getvalues_IB71xy
 from ..utils import _check_amounts, _discard_impossible, _to_float
 
@@ -157,7 +159,7 @@ def tridata(x: np.ndarray = None, y: np.ndarray = None, z: np.ndarray = None, fm
     fmt = _options("fmt", fmt_default, fmt)
 
     if x is None or y is None or z is None:
-        print("No data provided to plot")
+        _notify("no_data", "No data provided to plot")
         return ax
 
     for name, values in zip("xyz", (x, y, z)):
@@ -171,8 +173,12 @@ def tridata(x: np.ndarray = None, y: np.ndarray = None, z: np.ndarray = None, fm
     no_position = sum(parts) == 0
     if no_position.any():
         parts = [np.where(no_position, np.nan, part) for part in parts]
-        print(f"{no_position.sum()} samples out of {no_position.size} have only zeros, "
-              "and are not plotted.")
+        _notify(
+            "zero_total",
+            f"{no_position.sum()} samples out of {no_position.size} have only zeros, "
+            "and are not plotted.",
+            mask=no_position,
+        )
 
     if ax is None:
         fig = plt.figure()
@@ -223,11 +229,15 @@ def _afm_style(fmt: Dict[str, Any], given: Sequence[str],
     if grouped:
         style = cbook.normalize_kwargs(style, Line2D)
         if style.pop("color", None) is not None:
-            print("The color of fmt['fmt_plt'] is not used with 'groupby': each group "
-                  "has its own color.")
+            _notify(
+                "unused_color",
+                "The color of fmt['fmt_plt'] is not used with 'groupby': each group "
+                "has its own color.",
+            )
     return [], style
 
 
+@_track
 def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Dict[str, Any]] = None, opt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> plt.Axes:
     """
     Plot samples on the AFM diagram, with the boundary of Irvine and Baragar (1971).
@@ -246,7 +256,8 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
             'title': title of the diagram ("").
             'verts': names of the three vertices (('A', 'F', 'M')), or None.
             'vertsize': font size of the names of the vertices (12).
-            'groupby': column used to color the samples by group (None).
+            'groupby': column used to color the samples by group (None). Those without a
+                group are in 'Others', in gray.
             'marker', 'linestyle', 'ms': symbols of the samples ("o", "", 6).
             'fmt_plt': more properties of the samples for ax.plot (None). Without any
                 of the three keys above, it replaces their defaults, so give 'marker'
@@ -286,6 +297,7 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
         if missing_cols:
             raise ValueError(f"Required columns not found: {', '.join(missing_cols)}")
         _check_unique(data, used + [groupby])
+        _source_columns(used)
         # Without closure: it does not change the proportions of A, F and M
         parts = list(_read_amounts(data[used]).to_numpy().T)
         A, F, M = parts[0] + parts[1], parts[2], parts[3]
@@ -302,7 +314,9 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
     if groupby is not None and data is not None and not (
         isinstance(data, pd.DataFrame) and groupby in data.columns
     ):
-        print(f"No column with the name {groupby}")
+        _notify(
+            "group_column_missing", f"No column with the name {groupby}", column=groupby
+        )
         groupby = None
 
     ax = triangle(fmt={key: fmt[key] for key in ("title", "verts", "vertsize")}, ax=ax)
@@ -318,15 +332,33 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
         missing = np.any([np.isnan(part) for part in parts], axis=0)
         # They have no position in the triangle
         invalid = ~missing & (A + F + M <= 0)
+        _samples(~(invalid | missing))
         if missing.any() and opt['dropna']:
-            print(f"{missing.sum()} samples of a total of {total} have been removed for "
-                  "having missing values.")
+            _notify(
+                "missing_value",
+                f"{missing.sum()} samples of a total of {total} have been removed for "
+                "having missing values.",
+                mask=missing,
+                columns=used if isinstance(data, pd.DataFrame) else ["A", "F", "M"],
+                dropped=opt["dropna"],
+            )
         elif missing.any():
-            print(f"{missing.sum()} samples with missing values have been kept for "
-                  "plotting.")
+            _notify(
+                "missing_value",
+                f"{missing.sum()} samples with missing values have been kept for "
+                "plotting.",
+                mask=missing,
+                columns=used if isinstance(data, pd.DataFrame) else ["A", "F", "M"],
+                dropped=opt["dropna"],
+            )
         if invalid.any():
-            print(f"{invalid.sum()} samples out of {total} have only zeros, and are not "
-                  "plotted.")
+            _notify(
+                "zero_total",
+                f"{invalid.sum()} samples out of {total} have only zeros, and are not "
+                "plotted.",
+                mask=invalid,
+                reason=True,
+            )
         if opt['dropna']:
             keep = ~(missing | invalid)
             A, F, M = A[keep], F[keep], M[keep]
@@ -338,25 +370,23 @@ def AFM(data: Union[pd.DataFrame, Sequence[np.ndarray]] = None, fmt: Optional[Di
             ax.plot(*convert_abc_to_xy(A, F, M), *args, label='All data', **style)
         else:
             groups = data[groupby].reset_index(drop=True)
+            _report_ungrouped(groups, ~(missing | invalid))
             # Every group has a color, also those without valid samples
-            colors = _group_colors(groups)
+            groups, colors = _split_groups(groups)
             if opt['dropna']:
                 groups = groups[keep]
-            ungrouped = groups.isnull().sum()
-            if ungrouped > 0:
-                print(f"{ungrouped} samples out of {total} have no '{groupby}' "
-                      "value and are not plotted.")
             points = pd.DataFrame({"A": A, "F": F, "M": M}, index=groups.index)
             for name, group in points.groupby(groups, observed=True):
                 xy = convert_abc_to_xy(*group.to_numpy().T)
                 if args:
                     # Matplotlib warns if the format string and color are together
-                    line, = ax.plot(*xy, *args, label=name, **style)
+                    line, = ax.plot(*xy, *args, **style)
                     line.set_color(colors[name])
                 else:
-                    ax.plot(*xy, label=name, color=colors[name], **style)
+                    line, = ax.plot(*xy, color=colors[name], **style)
+                _set_group_label(line, name)
             if fmt['legend'] and ax.get_legend_handles_labels()[0]:
-                ax.legend(bbox_to_anchor=(1.02, 1.05), loc='upper left')
+                _group_legend(ax, bbox_to_anchor=(1.02, 1.05), loc='upper left')
 
     if fmt['show']:
         plt.show()
@@ -484,6 +514,7 @@ def _vertex_name(column: Any, factor: float) -> str:
     return f"{column}*{factor:g}"
 
 
+@_track
 def ternary(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             columns: Sequence[str],
             fmt: Optional[Dict[str, Any]] = None,
@@ -512,7 +543,8 @@ def ternary(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             'vertsize': font size of the names of the vertices (12).
             'triangle': draw the triangle, its title and its names (True). Use
                 False to add samples to an ax that already has a triangle.
-            'groupby': column used to color the samples by group (None).
+            'groupby': column used to color the samples by group (None). Those without a
+                group are in 'Others', in gray.
             'marker', 'linestyle', 'ms': symbols of the samples ("o", "", 6).
             'legend': add a legend when using groupby (True).
             'show': call plt.show() at the end (True).
@@ -562,6 +594,7 @@ def ternary(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing_cols:
             raise ValueError(f"Required columns not found: {', '.join(missing_cols)}")
         _check_unique(data, columns + [fmt["groupby"]])
+        _source_columns(columns)
         values = _read_amounts(data[columns]).reset_index(drop=True)
     elif isinstance(data, (list, tuple)) and len(data) == 3:
         values = _arrays_to_frame(columns, data)
@@ -572,19 +605,37 @@ def ternary(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     missing = values.isnull().any(axis=1)
     # Otherwise they would be divided by zero
     invalid = ~missing & (values.sum(axis=1) <= 0)
-    if missing.any() and opt["report"]:
-        print(_missing_message(missing.sum(), total, columns, opt["dropna"]))
-    if invalid.any() and opt["report"]:
-        print(f"{invalid.sum()} samples out of {total} have only zeros, and are not "
-              "plotted.")
+    _samples(~(invalid | missing))
+    if missing.any() and (opt["report"] or _collecting("ternary")):
+        _notify(
+            "missing_value",
+            _missing_message(missing.sum(), total, columns, opt["dropna"]),
+            mask=missing,
+            columns=columns,
+            emit=opt["report"],
+            dropped=opt["dropna"],
+        )
+    if invalid.any() and (opt["report"] or _collecting("ternary")):
+        _notify(
+            "zero_total",
+            f"{invalid.sum()} samples out of {total} have only zeros, and are not "
+            "plotted.",
+            mask=invalid,
+            reason=True,
+            emit=opt["report"],
+        )
     values = values[~(invalid | missing) if opt["dropna"] else ~invalid] * factors
 
     groupby = fmt["groupby"]
     if groupby is not None and not (
         isinstance(data, pd.DataFrame) and groupby in data.columns
     ):
-        print(f"Warning: Grouping column '{groupby}' not found. "
-              "Plotting all data together.")
+        _notify(
+            "group_column_missing",
+            f"Warning: Grouping column '{groupby}' not found. "
+            "Plotting all data together.",
+            column=groupby,
+        )
         groupby = None
 
     if ax is None or fmt["triangle"]:
@@ -597,20 +648,18 @@ def ternary(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         tridata(*values.to_numpy().T, fmt={"fmt_plt": fmt_plt, "show": False}, ax=ax)
     else:
         groups = data[groupby].reset_index(drop=True)
+        _report_ungrouped(groups, ~(missing | invalid))
         # Every group has a color, also those without valid samples
-        colors = _group_colors(groups)
+        groups, colors = _split_groups(groups)
         groups = groups[values.index]
-        ungrouped = groups.isnull().sum()
-        if ungrouped > 0:
-            print(f"{ungrouped} samples out of {total} have no '{groupby}' "
-                  "value and are not plotted.")
         for name, group in values.groupby(groups, observed=True):
-            tridata(*group.to_numpy().T,
-                    fmt={"label": name, "show": False,
-                         "fmt_plt": {**fmt_plt, "color": colors[name]}}, ax=ax)
+            tridata(*group.to_numpy().T, fmt={"show": False,
+                    "fmt_plt": {**fmt_plt, "color": colors[name]}}, ax=ax)
+            _set_group_label(ax.lines[-1], name)
         if fmt["legend"] and ax.get_legend_handles_labels()[0]:
             # In the empty corner to the right of the top vertex
-            ax.legend(bbox_to_anchor=(0.8, 1.0), loc="upper left", borderaxespad=0.)
+            _group_legend(ax, bbox_to_anchor=(0.8, 1.0), loc="upper left",
+                          borderaxespad=0.)
 
     if fmt["show"]:
         plt.show()

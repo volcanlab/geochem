@@ -5,9 +5,10 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _normalize_major, _options,
-                      _read_major, _report_missing, _warn_incomplete_closure, _widen,
-                      _widen_log)
+from .._messages import _track
+from ._common import (_add_groups, _arrays_to_frame, _check_unique,
+                      _normalize_major, _options, _read_major, _report_missing,
+                      _warn_incomplete_closure, _widen, _widen_log)
 from .scatter import scatter
 
 # All points are (x, y): Nb/Y, Zr/TiO2 (both in ppm, that is, Zr / (10000 TiO2 wt%))
@@ -205,6 +206,7 @@ def winchester_floyd_diagram(kind: str, fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def winchester_floyd(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
                      fmt: Optional[Dict[str, Any]] = None,
                      opt: Optional[Dict[str, Any]] = None,
@@ -221,17 +223,19 @@ def winchester_floyd(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
             of the components is missing or zero are not plotted.
         kind: 'Zr/TiO2-Nb/Y', 'SiO2-Nb/Y' or 'SiO2-Zr/TiO2' (see
             winchester_floyd_diagram).
-        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
-            'legend' and 'show' (True by default). It is not modified.
+        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms', 'legend' and
+            'show' (True by default). It is not modified. Samples without a 'groupby'
+            value are in the group 'Others'.
         opt: Overrides for the data processing. It is not modified.
             'closure' (True): normalize the major oxides of a DataFrame to 100 wt%,
                 only to plot SiO2. The ratios always use the original values. The
                 correct way is to use the ten of getnames_major(). Samples without
                 TiO2, MnO or P2O5 are normalized with the others, as a first
                 approximation, and a warning is printed ('SiO2-Zr/TiO2' always
-                needs TiO2). Samples that lack SiO2, Al2O3, FeOT, MgO, CaO, Na2O or
-                K2O are not plotted; if one of these columns does not exist, SiO2
-                is plotted without normalizing. Arrays are never normalized.
+                needs TiO2). Samples that lack Al2O3, FeOT, MgO, CaO, Na2O or K2O
+                cannot be normalized: their original SiO2 is plotted, also with a
+                warning. If one of these columns does not exist, no sample is
+                normalized. Arrays are never normalized.
             'dropna' (True): drop samples without a valid x or y.
         ax: Axes to draw on. A new figure is created if None.
 
@@ -290,16 +294,9 @@ def winchester_floyd(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
                 "diagrams.")
     _report_missing(values, plot_data, opt["dropna"], note)
 
-    if isinstance(data, pd.DataFrame) and groupby is not None and (
-        groupby in data.columns
-    ):
-        plot_data[groupby] = data[groupby]
-        ungrouped = data[groupby].isnull().sum()
-        if ungrouped > 0:
-            print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
-                  "value and are not plotted.")
     if normalize:
         _warn_incomplete_closure(amounts, plot_data)
+    _add_groups(plot_data, data, groupby)
 
     fmt_diagram = {"title": fmt["title"]} if "title" in fmt else {}
     ax = winchester_floyd_diagram(kind, fmt=fmt_diagram, ax=ax)
@@ -310,8 +307,8 @@ def winchester_floyd(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
             opt={"dropna": opt["dropna"], "report": False}, ax=ax)
     _set_axis_labels(ax, kind)
 
-    # Only the samples drawn: with both values and, when grouping, with a group
-    points = plot_data.dropna()
+    # Only the samples drawn: with both values
+    points = plot_data.dropna(subset=[x_name, y_name])
     if len(points) > 0:
         widen_y = _widen if y_name == "SiO2" else _widen_log
         ax.set_xlim(_widen_log(ax.get_xlim(), points[x_name].to_numpy()))

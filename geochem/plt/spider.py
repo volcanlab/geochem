@@ -13,9 +13,14 @@ from matplotlib.colors import to_rgba
 from matplotlib.gridspec import GridSpec
 from matplotlib.layout_engine import LayoutEngine, PlaceHolderLayoutEngine
 from matplotlib.lines import Line2D
-from typing import Union, List, Optional, Any, Dict, Sequence, Tuple
+from typing import Union, Iterable, List, Optional, Any, Dict, Sequence, Tuple
 
-from ._common import _TI_PPM, _check_unique, _group_colors, _options
+from .._messages import (_collecting, _defer, _notify, _samples, _source_columns,
+                         _track)
+from ._common import (_TI_PPM, _check_unique, _group_colors, _group_label,
+                      _group_legend, _is_ungrouped, _options, _set_group_label,
+                      _split_groups,
+                      _ungrouped_message)
 from ..parameters import getvalues_SM89
 from ..utils import _discard_impossible, _impossible, _to_float
 
@@ -71,20 +76,35 @@ def _spider_options(opt: Optional[Dict[str, Any]]) -> Tuple[Dict[str, Any], List
     messages = []
     if not opt["as_reported"]:
         if max_gap is not None and not opt["bridge_gaps"]:
-            messages.append("Option ignored because of 'bridge_gaps': False: max_gap.")
+            messages.append(
+                _defer(
+                    "ignored_gap",
+                    "Option ignored because of 'bridge_gaps': False: max_gap.",
+                )
+            )
         return opt, messages
-    messages.append("Data plotted as reported, without the adjustments of this "
-                    "function: zeros are kept, nothing is calculated or joined across "
-                    "gaps, and no element is left out for being empty. Only negative "
-                    "and infinite values are taken as missing. Changes made before are "
-                    "part of the data, for example those of preproc(), which replaces "
-                    "'<x' with x/2.")
+    messages.append(
+        _defer(
+            "as_reported",
+            "Data plotted as reported, without the adjustments of this "
+            "function: zeros are kept, nothing is calculated or joined across "
+            "gaps, and no element is left out for being empty. Only negative "
+            "and infinite values are taken as missing. Changes made before are "
+            "part of the data, for example those of preproc(), which replaces "
+            "'<x' with x/2.",
+        )
+    )
     ignored = [name for name in _ADJUSTMENTS if user.get(name)]
     if max_gap is not None:
         ignored.append("max_gap")
     if ignored:
-        messages.append(f"Options ignored because of 'as_reported': "
-                        f"{', '.join(ignored)}.")
+        messages.append(
+            _defer(
+                "ignored_options",
+                f"Options ignored because of 'as_reported': {', '.join(ignored)}.",
+                keys=ignored,
+            )
+        )
     return {**opt, **{name: False for name in _ADJUSTMENTS}}, messages
 
 
@@ -188,19 +208,27 @@ def _concentrations(data: pd.DataFrame, elements: Sequence[str],
                  if name in elements]
     spaced = _spaced_names(data, used)
     if spaced:
-        messages.append(spaced)
+        messages.append(_defer("spaced_names", spaced))
 
     # An oxide can be plotted and also used to estimate an element. Check it once.
     oxide_names = list(sources.values()) if opt["calc_from_oxides"] else []
     extra_oxides = [name for name in oxide_names if name not in present]
     _check_unique(data, extra_oxides)
+    _source_columns(present + extra_oxides,
+                    estimates=sources if opt["calc_from_oxides"] else None)
     table = pd.concat([raw, _numeric(data, extra_oxides)], axis=1) if extra_oxides else raw
+    unclean = table
     table, text = _impossible(table, positions=positions)
     if text:
+        wrong = unclean.notna() & table.isna()
         if opt["report"]:
-            messages.append(f"{text} No option turns this off.")
+            messages.append(
+                _defer(
+                    "impossible_values", f"{text} No option turns this off.", mask=wrong
+                )
+            )
         else:
-            print(text)
+            _notify("impossible_values", text, mask=wrong)
     values, oxides = table[present], table[oxide_names]
 
     zero = values == 0
@@ -208,12 +236,24 @@ def _concentrations(data: pd.DataFrame, elements: Sequence[str],
         if opt["drop_nonpositive"]:
             values = values.mask(zero)
             messages.append(
-                "Zeros taken as missing, because a logarithmic axis cannot show them: "
-                f"{_counts(zero)}. {_off('drop_nonpositive')}")
+                _defer(
+                    "zero_removed",
+                    "Zeros taken as missing, because a logarithmic "
+                    "axis cannot show them: "
+                    f"{_counts(zero)}. {_off('drop_nonpositive')}",
+                    mask=zero,
+                )
+            )
         else:
             messages.append(
-                f"Zeros kept: {_counts(zero)}. A logarithmic axis cannot show them, so "
-                "their lines go down to the edge of the plot.")
+                _defer(
+                    "zero_kept",
+                    f"Zeros kept: {_counts(zero)}. A logarithmic "
+                    "axis cannot show them, so "
+                    "their lines go down to the edge of the plot.",
+                    mask=zero,
+                )
+            )
 
     calculated = pd.DataFrame(False, index=values.index, columns=values.columns)
     if opt["calc_from_oxides"]:
@@ -223,9 +263,15 @@ def _concentrations(data: pd.DataFrame, elements: Sequence[str],
         # Values that are in the data, but were not valid
         discarded = calculated[present] & raw.notna()
         if discarded.any(axis=None):
-            messages.append("Some of these estimates take the place of a zero, "
-                            "negative or infinite value in the data: "
-                            f"{_counts(discarded)}.")
+            messages.append(
+                _defer(
+                    "estimate_replaced",
+                    "Some of these estimates take the place of a zero, "
+                    "negative or infinite value in the data: "
+                    f"{_counts(discarded)}.",
+                    mask=discarded,
+                )
+            )
         absent = [name for name in absent if name not in values.columns]
     if absent:
         text = f"Not in the data, so not plotted: {', '.join(absent)}."
@@ -235,7 +281,7 @@ def _concentrations(data: pd.DataFrame, elements: Sequence[str],
                      f"{', '.join(sources[name] for name in available)} with "
                      "opt={'calc_from_oxides': True}, but the result can be "
                      "unrealistic.")
-        messages.append(text)
+        messages.append(_defer("element_missing", text, columns=absent))
     return values, calculated, messages
 
 
@@ -280,7 +326,8 @@ def _calculate_from_oxides(oxides: pd.DataFrame, elements: Sequence[str],
     else:
         text = ("Nothing was calculated from oxides: there are no missing K, Ti or P "
                 "values with K2O, TiO2 or P2O5 columns to estimate them.")
-    return table, calculated, [text]
+    code = "oxide_estimate" if done else "no_estimate"
+    return table, calculated, [_defer(code, text, mask=calculated, sources=sources)]
 
 
 def _merge_order(current: List[str], new: Sequence[str]) -> List[str]:
@@ -559,13 +606,15 @@ def _update_area(area: Dict[str, Any], on_axis: List[str]) -> None:
                           label="_nolegend_", zorder=2.1, gid="spider_calculated")
 
     area["artists"] = areas + bars + others
-    if area["label"] is not None:
+    if area["grouped"]:
+        _set_group_label(area["artists"][0], area["label"])
+    elif area["label"] is not None:
         area["artists"][0].set_label(str(area["label"]))
 
 
 def _draw_area(ax: plt.Axes, on_axis: List[str], values: pd.DataFrame,
                calculated: pd.DataFrame, color: Any, label: Any, zorder: float,
-               opt: Dict[str, Any], mark: bool) -> Dict[str, Any]:
+               opt: Dict[str, Any], mark: bool, grouped: bool) -> Dict[str, Any]:
     """
     Draw the area from the minimum to the maximum of each element in some samples.
 
@@ -579,6 +628,7 @@ def _draw_area(ax: plt.Axes, on_axis: List[str], values: pd.DataFrame,
         zorder: Order of drawing, below the lines of the samples (2).
         opt: Complete options, from _spider_options.
         mark: Whether to put a hollow marker on the limits that are calculated values.
+        grouped: Whether the label is a group name rather than a user label.
 
     Returns:
         Record of the area, which lets a later call insert more elements: 'ax',
@@ -601,7 +651,7 @@ def _draw_area(ax: plt.Axes, on_axis: List[str], values: pd.DataFrame,
             if calculated[name].any() and not limits[name]:
                 inside.append(name)
     area = {"ax": ax, "artists": [], "color": color, "label": label, "zorder": zorder,
-            "low": low.to_dict(), "high": high.to_dict(),
+            "grouped": grouped, "low": low.to_dict(), "high": high.to_dict(),
             "calculated": {name: found for name, found in limits.items() if found},
             "inside": inside, "bridge": opt["bridge_gaps"], "max_gap": opt["max_gap"]}
     _update_area(area, on_axis)
@@ -799,9 +849,12 @@ def _make_room(ax: plt.Axes, note: plt.Annotation) -> None:
             return
         if not _raise_bottom(ax, missing / fig.bbox.height):
             note.remove()
-            print("The axes are too small for the note about the dashed lines and "
-                  "hollow markers. Use a larger figure or a layout engine, for example "
-                  "plt.subplots(layout='constrained').")
+            _notify(
+                "note_size",
+                "The axes are too small for the note about the dashed lines and "
+                "hollow markers. Use a larger figure or a layout engine, for example "
+                "plt.subplots(layout='constrained').",
+            )
             return
 
 
@@ -817,25 +870,45 @@ def _area_messages(areas: List[Dict[str, Any]], opt: Dict[str, Any]) -> List[str
         elif flat:
             how += f" ({flat} with only a dashed line, since they have no thickness)"
         messages.append(
-            f"{joined} gaps in the areas joined with {how}, "
-            "because no sample of the area has a value for the elements in between. "
-            f"They are not data. {_off('bridge_gaps')}")
+            _defer(
+                "area_gaps",
+                f"{joined} gaps in the areas joined with {how}, "
+                "because no sample of the area has a value for the "
+                "elements in between. "
+                f"They are not data. {_off('bridge_gaps')}",
+            )
+        )
     cut = sum(len(area["cut"]) for area in areas)
     if cut:
         messages.append(
-            f"{cut} gaps in the areas left open, because they have more than "
-            f"{opt['max_gap']} consecutive elements of the axis without a value. To "
-            "join all the gaps: opt={'max_gap': None}.")
+            _defer(
+                "area_limits",
+                f"{cut} gaps in the areas left open, because they have more than "
+                f"{opt['max_gap']} consecutive elements of the axis "
+                "without a value. To "
+                "join all the gaps: opt={'max_gap': None}.",
+            )
+        )
     names = [name for name in _OXIDE_FACTORS
              if any(name in area["calculated"] for area in areas)]
     if names:
-        messages.append("Limits of the areas that are values calculated from oxides, "
-                        f"with hollow markers: {', '.join(names)}.")
+        messages.append(
+            _defer(
+                "area_estimates",
+                "Limits of the areas that are values calculated from oxides, "
+                f"with hollow markers: {', '.join(names)}.",
+            )
+        )
     inside = [name for name in _OXIDE_FACTORS if name not in names
               and any(name in area["inside"] for area in areas)]
     if inside:
-        messages.append(f"No markers in the areas for {', '.join(inside)}, because the "
-                        "calculated values are not limits of the areas.")
+        messages.append(
+            _defer(
+                "area_inside",
+                f"No markers in the areas for {', '.join(inside)}, because the "
+                "calculated values are not limits of the areas.",
+            )
+        )
     return messages
 
 
@@ -867,38 +940,70 @@ def _draw_patterns(values: pd.DataFrame, calculated: pd.DataFrame,
         present = getattr(ax.xaxis.get_units(), "_mapping", {})
         left_out = [name for name in empty if name not in present]
         if left_out:
-            messages.append("Elements without any valid value, left out of the axis: "
-                            f"{', '.join(left_out)}. The line joins their neighbors "
-                            f"directly. {_off('drop_empty')}")
+            messages.append(
+                _defer(
+                    "empty_elements",
+                    "Elements without any valid value, left out of the axis: "
+                    f"{', '.join(left_out)}. The line joins their neighbors "
+                    f"directly. {_off('drop_empty')}",
+                    columns=left_out,
+                )
+            )
         if len(left_out) < len(empty):
-            messages.append("Elements without any valid value in this call, but on the "
-                            "axis because of previous plots: "
-                            f"{', '.join(n for n in empty if n in present)}.")
+            messages.append(
+                _defer(
+                    "previous_elements",
+                    "Elements without any valid value in this call, but on the "
+                    "axis because of previous plots: "
+                    f"{', '.join(n for n in empty if n in present)}.",
+                )
+            )
     elif empty:
-        messages.append(f"Elements without any valid value, kept on the axis: "
-                        f"{', '.join(empty)}.")
+        messages.append(
+            _defer(
+                "empty_kept",
+                f"Elements without any valid value, kept on the axis: "
+                f"{', '.join(empty)}.",
+                columns=empty,
+            )
+        )
 
     keep = values[shown].notna().any(axis=1)
     if not keep.all():
-        messages.append(f"{(~keep).sum()} samples out of {len(values)} have no valid "
-                        "value in these elements, so there is nothing to plot.")
+        messages.append(
+            _defer(
+                "no_valid_elements",
+                f"{(~keep).sum()} samples out of {len(values)} have no valid "
+                "value in these elements, so there is nothing to plot.",
+                mask=~keep,
+                reason=True,
+            )
+        )
     if opt["dropna"] and shown:
         incomplete = keep & values[shown].isna().any(axis=1)
         if incomplete.any():
             keep &= ~incomplete
-            messages.append(f"{incomplete.sum()} samples out of {len(values)} removed "
-                            "because they lack at least one element of the axis. "
-                            f"{_off('dropna')}")
+            messages.append(
+                _defer(
+                    "incomplete_pattern",
+                    f"{incomplete.sum()} samples out of {len(values)} removed "
+                    "because they lack at least one element of the axis. "
+                    f"{_off('dropna')}",
+                    mask=incomplete,
+                    reason=True,
+                )
+            )
+    _samples(keep, values=(values, shown))
+    colors = {}
+    ungrouped_count = 0
     if groups is not None:
-        ungrouped = keep & groups.isna().to_numpy()
-        if ungrouped.any():
-            keep &= ~ungrouped
-            messages.append(f"{ungrouped.sum()} samples out of {len(values)} have no "
-                            f"'{fmt['groupby']}' value and are not plotted.")
+        ungrouped_mask = keep & _is_ungrouped(groups)
+        ungrouped_count = (keep & _is_ungrouped(groups)).sum()
+        groups, colors = _split_groups(groups)
 
     # By position: the index can have repeated labels
     keep = np.flatnonzero(keep.to_numpy())
-    modes = _group_modes(fmt, groups)
+    modes = _group_modes(fmt, None if groups is None else colors)
     markers = _MARKERS if fmt["markers"] is None else fmt["markers"]
     size = 6 if fmt["markersize"] is None else fmt["markersize"]
     # In 'both', thin lines with small dots, only to see the values without neighbors.
@@ -908,11 +1013,9 @@ def _draw_patterns(values: pd.DataFrame, calculated: pd.DataFrame,
             "markersize": 4 if fmt["markersize"] is None else fmt["markersize"]}
     styles = {}
     by_group = {}
-    colors = {}
     if groups is not None:
         for i in keep:
             by_group.setdefault(groups.iloc[i], []).append(i)
-        colors = _group_colors(groups)
         for k, (name, automatic) in enumerate(colors.items()):
             colors[name], color = _color_pair(fmt, name, automatic, modes[name])
             for i in by_group.get(name, []):
@@ -922,8 +1025,7 @@ def _draw_patterns(values: pd.DataFrame, calculated: pd.DataFrame,
                     styles[i]["alpha"] *= to_rgba(color)[3]
                     continue
                 styles[i] = {"marker": markers[k % len(markers)], "color": color,
-                             "linestyle": "-", "ms": size,
-                             "label": name if i == by_group[name][0] else None}
+                             "linestyle": "-", "ms": size}
                 if "both" in modes.values():
                     styles[i]["zorder"] = 2.06  # over the thin lines
         # The thin lines of the groups with fewer samples go on top of the others
@@ -1006,7 +1108,7 @@ def _draw_patterns(values: pd.DataFrame, calculated: pd.DataFrame,
                 text += (f" {new_area_cuts} gaps in the areas drawn before are now "
                          "left open, because they are longer than the 'max_gap' of "
                          "their call.")
-            messages.append(text)
+            messages.append(_defer("area_adjustment", text))
         area_of = {}
         if with_area:
             order = _area_order(values, [by_group[name] for name in with_area])
@@ -1017,15 +1119,21 @@ def _draw_patterns(values: pd.DataFrame, calculated: pd.DataFrame,
                     label = (fmt["fmt_plt"] or {}).get("label", fmt["label"])
                 area_of[name] = _draw_area(
                     ax, on_axis, values.iloc[members], calculated.iloc[members],
-                    colors[name], label, zorder, opt, mark=modes[name] == "area")
+                    colors[name], label, zorder, opt, mark=modes[name] == "area",
+                    grouped=groups is not None)
             areas = list(area_of.values())
             state["areas"].extend(areas)
             symbol_axes.append(ax)
             messages.extend(_area_messages(areas, opt))
-        drawn = [_draw_sample(ax, on_axis, values.iloc[i], calculated.iloc[i], opt,
-                              style, area_of.get(lines_of.get(i)))
-                 for i, style in styles.items()
-                 if modes.get(lines_of.get(i)) != "area"]
+        for i, style in styles.items():
+            name = lines_of.get(i)
+            if modes.get(name) == "area":
+                continue
+            record = _draw_sample(ax, on_axis, values.iloc[i], calculated.iloc[i],
+                                  opt, style, area_of.get(name))
+            if groups is not None and modes[name] == "samples" and i == by_group[name][0]:
+                _set_group_label(record["line"], name)
+            drawn.append(record)
         records.extend(drawn)
         # Show the complete axis, also if the elements at its ends have no value
         ends = [(0, 1), (len(on_axis) - 1, 1)]
@@ -1034,29 +1142,39 @@ def _draw_patterns(values: pd.DataFrame, calculated: pd.DataFrame,
         joined = [len(record["joined"]) for record in drawn if record["joined"]]
         if joined:
             messages.append(
-                f"{sum(joined)} gaps joined with dashed (or dotted) lines, in "
-                f"{len(joined)} samples. The lines are not data. "
-                f"{_off('bridge_gaps')}")
+                _defer(
+                    "bridged_gaps",
+                    f"{sum(joined)} gaps joined with dashed (or dotted) lines, in "
+                    f"{len(joined)} samples. The lines are not data. "
+                    f"{_off('bridge_gaps')}",
+                )
+            )
         cut = [len(record["cut"]) for record in drawn if record["cut"]]
         if cut:
             messages.append(
-                f"{sum(cut)} gaps left open, in {len(cut)} samples, because they have "
-                f"more than {opt['max_gap']} consecutive elements of the axis without a "
-                "value. To join all the gaps: opt={'max_gap': None}.")
+                _defer(
+                    "gap_too_large",
+                    f"{sum(cut)} gaps left open, in {len(cut)} "
+                    "samples, because they have "
+                    f"more than {opt['max_gap']} consecutive "
+                    "elements of the axis without a "
+                    "value. To join all the gaps: opt={'max_gap': None}.",
+                )
+            )
         if any(record["calculated"] or record["joined"] for record in drawn):
             symbol_axes.append(ax)
     else:
-        messages.append("Warning: no sample was plotted.")
+        messages.append(_defer("no_samples", "Warning: no sample was plotted."))
 
     if groups is not None and styles:
-        entries = []
+        entries = ax.get_legend_handles_labels()
         if isinstance(fmt["mode"], dict):
             # In the order of the groups. Otherwise the lines go before the areas
-            order = {str(name): k for k, name in enumerate(colors)}
-            pairs = sorted(zip(*ax.get_legend_handles_labels()),
+            order = {str(_group_label(name)): k for k, name in enumerate(colors)}
+            pairs = sorted(zip(*entries),
                            key=lambda pair: order.get(pair[1], -1))
             entries = [list(column) for column in zip(*pairs)]
-        ax.legend(*entries, bbox_to_anchor=(1.02, 1.05), loc="upper left")
+        _group_legend(ax, *entries, bbox_to_anchor=(1.02, 1.05), loc="upper left")
     ax.set_yscale("log")
     ax.set_title(fmt["title"])
     _update_notes(ax, fmt["note"], shared=bool(added))
@@ -1068,6 +1186,7 @@ def _draw_patterns(values: pd.DataFrame, calculated: pd.DataFrame,
         if any(modes[name] == "area" for name in with_area):
             # Those of the areas have their own message
             hollow = " (hollow markers in the lines of the samples)"
+    originals = messages.copy()
     messages = [message.replace(_HOLLOW, hollow) for message in messages]
     # After the notes, to say only what was really written
     noted = [any(text.get_gid() == _NOTE_GID for text in target.texts)
@@ -1075,32 +1194,71 @@ def _draw_patterns(values: pd.DataFrame, calculated: pd.DataFrame,
     if noted:
         remove = "To remove it: fmt={'note': False}."
         if all(noted):
-            messages.append(f"The note under the axes explains these symbols. {remove}")
+            messages.append(
+                _defer(
+                    "note_shown",
+                    f"The note under the axes explains these symbols. {remove}",
+                )
+            )
         elif any(noted):
-            messages.append("Some of the axes with these symbols have no note about "
-                            "them, because of fmt={'note': False}.")
+            messages.append(
+                _defer(
+                    "note_partial",
+                    "Some of the axes with these symbols have no note about "
+                    "them, because of fmt={'note': False}.",
+                )
+            )
         else:
-            messages.append("These axes have no note about the symbols, because of "
-                            "fmt={'note': False}.")
+            messages.append(
+                _defer(
+                    "note_hidden",
+                    "These axes have no note about the symbols, because of "
+                    "fmt={'note': False}.",
+                )
+            )
 
-    if opt["report"]:
+    if opt["report"] or _collecting():
         action = "plotted"
         if "area" in modes.values():
             action = "used for the areas"
             if len(set(modes.values())) > 1:
                 action = "plotted or used for the areas"
-        print(f"Spider diagram: {len(styles)} of {len(values)} samples {action}.")
+        _notify(
+            "spider_summary",
+            f"Spider diagram: {len(styles)} of {len(values)} samples {action}.",
+            count=len(styles),
+            total=len(values),
+            level="info",
+            emit=opt["report"],
+        )
+        if ungrouped_count:
+            _notify(
+                "group_missing",
+                f"- {_ungrouped_message(ungrouped_count, len(values), fmt['groupby'])}",
+                mask=ungrouped_mask,
+                column=fmt["groupby"],
+                emit=opt["report"],
+            )
         if isinstance(fmt["mode"], dict):
             drawn_as = [f"{name} '{mode}'" for name, mode in modes.items()
                         if name in by_group]
             if drawn_as:
-                print(f"- Mode of each group: {', '.join(drawn_as)}.")
+                _notify(
+                    "group_modes",
+                    f"- Mode of each group: {', '.join(drawn_as)}.",
+                    emit=opt["report"],
+                )
         for key in ("mode", "colors"):
             named = fmt[key] if isinstance(fmt[key], dict) else {}
             nothing = [str(name) for name in named if name not in by_group]
             if nothing:
-                print(f"- Groups of '{key}' without samples to plot, so not drawn: "
-                      f"{', '.join(nothing)}.")
+                _notify(
+                    "unused_groups",
+                    f"- Groups of '{key}' without samples to plot, so not drawn: "
+                    f"{', '.join(nothing)}.",
+                    groups=nothing,
+                    emit=opt["report"],
+                )
         # An area has no lines, and the samples have no area
         other = {"samples": "area", "area": "line"}
         unused = [f"'{other[modes[name]]}' of {name}"
@@ -1108,28 +1266,50 @@ def _draw_patterns(values: pd.DataFrame, calculated: pd.DataFrame,
                   if name in by_group and isinstance(chosen, dict)
                   and other.get(modes[name]) in chosen]
         if unused:
-            print("- Colors without effect, because of the mode of the group: "
-                  f"{', '.join(unused)}.")
+            _notify(
+                "unused_colors",
+                "- Colors without effect, because of the mode of the group: "
+                f"{', '.join(unused)}.",
+                colors=unused,
+                emit=opt["report"],
+            )
         if areas:
-            sizes = ", ".join(f"{area['label']} {len(by_group[name])}"
+            sizes = ", ".join(f"{area['label'] if groups is None else name} "
+                              f"{len(by_group[name])}"
                               for name, area in zip(with_area, areas)
                               if area["label"] is not None)
-            print(f"- {len(areas)} areas, from the minimum to the maximum of each "
-                  f"element{f' (samples: {sizes})' if sizes else ''}. They are not "
-                  "statistical intervals: one anomalous sample makes its area wider.")
-        for message in messages:
-            print(f"- {message}")
+            _notify(
+                "areas",
+                f"- {len(areas)} areas, from the minimum to the maximum of each "
+                f"element{f' (samples: {sizes})' if sizes else ''}. They are not "
+                "statistical intervals: one anomalous sample makes its area wider.",
+                count=len(areas),
+                emit=opt["report"],
+            )
+        originals.extend(messages[len(originals):])
+        for original, message in zip(originals, messages):
+            _notify(
+                "spider_adjustment",
+                f"- {message}",
+                deferred=original,
+                emit=opt["report"],
+            )
         if not opt["as_reported"]:
-            print("- To plot the data without any adjustment: opt={'as_reported': "
-                  "True}." if adjusted else "- The data needed no adjustments.")
+            _notify(
+                "adjustments" if adjusted else "no_adjustments",
+                "- To plot the data without any adjustment: opt={'as_reported': True}."
+                if adjusted
+                else "- The data needed no adjustments.",
+                emit=opt["report"],
+            )
 
 
-def _group_modes(fmt: Dict[str, Any], groups: Optional[pd.Series]) -> Dict[Any, str]:
+def _group_modes(fmt: Dict[str, Any], names: Optional[Iterable[Any]]
+                 ) -> Dict[Any, str]:
     """Return the mode of each group, in order, or {None: mode} without groups."""
     mode = fmt["mode"]
-    if groups is None:
+    if names is None:
         return {None: mode}
-    names = [name for name, _ in groups.groupby(groups)]
     if isinstance(mode, dict):
         return {name: mode.get(name, "samples") for name in names}
     return {name: mode for name in names}
@@ -1156,7 +1336,7 @@ def _check_groups(data: Union[pd.DataFrame, np.ndarray], fmt: Dict[str, Any],
         raise ValueError(f"fmt['{key}'] with a dictionary cannot be used with "
                          "fmt['fmt_plt'], which replaces the groups")
     _check_unique(data, [groupby])
-    names = [name for name, _ in data[groupby].groupby(data[groupby])]
+    names = list(_group_colors(data[groupby]))
     # With a set, because pd.NA cannot be compared with the items of a list
     unknown = [name for name in fmt[key] if name not in set(names)]
     if unknown:
@@ -1267,13 +1447,18 @@ def _spider_formats(data: Union[pd.DataFrame, np.ndarray],
     ):
         return fmt, None
     if groupby not in data.columns:
-        print(f"No column with the name {groupby}. The samples are plotted without "
-              "groups.")
+        _notify(
+            "group_column_missing",
+            f"No column with the name {groupby}. The samples are plotted without "
+            "groups.",
+            column=groupby,
+        )
         return fmt, None
     _check_unique(data, [groupby])
     return fmt, data[groupby]
 
 
+@_track
 def spiderplot(data: Union[pd.DataFrame, np.ndarray],
                elements: Optional[List[str]] = None,
                fmt: Optional[Dict[str, Any]] = None,
@@ -1310,7 +1495,8 @@ def spiderplot(data: Union[pd.DataFrame, np.ndarray],
                 open. An element between two open gaps is a vertical bar.
             'title': title of the axes ('').
             'groupby': column of the DataFrame used to color the samples and to
-                separate the areas (None).
+                separate the areas (None). The samples without a group are in 'Others',
+                in gray, which 'mode' and 'colors' can also name.
             'colors': dictionary with the colors of some groups of 'groupby' (None).
                 The others keep the automatic color. For example, {'Quizapu': 'gray',
                 'Mondaca': {'area': 'gold', 'line': 'darkorange'}}. With one color, the
@@ -1386,7 +1572,12 @@ def spiderplot(data: Union[pd.DataFrame, np.ndarray],
                 f"{', '.join(map(str, elements))}. {_spaced_names(table, elements)}")
         raise ValueError(text.strip())
     if calculated.any(axis=None):
-        done.append("The estimates are in ppm: do not mix them with normalized values.")
+        done.append(
+            _defer(
+                "estimate_units",
+                "The estimates are in ppm: do not mix them with normalized values.",
+            )
+        )
 
     if ax is None:
         ax = _new_axes(legend=groups is not None)
@@ -1397,6 +1588,7 @@ def spiderplot(data: Union[pd.DataFrame, np.ndarray],
     return ax
 
 
+@_track
 def spider_norm(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = None, values: Dict[str, float] = None) -> Union[pd.DataFrame, np.ndarray, None]:
     """
     spider_norm(data, elements=None, values=None):
@@ -1425,7 +1617,11 @@ def spider_norm(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = Non
             df = df / np.array(found_values)
             return df
         else:
-            print('No normalization values for the elements selected, or the elements are not in the data.')
+            _notify(
+                "no_normalization",
+                "No normalization values for the elements selected, "
+                "or the elements are not in the data.",
+            )
             return None
     elif isinstance(data, np.ndarray):
         arr = np.atleast_2d(data)
@@ -1446,6 +1642,7 @@ def spider_norm(data: Union[pd.DataFrame, np.ndarray], elements: List[str] = Non
     return None
 
 
+@_track
 def spider(data: Union[pd.DataFrame, np.ndarray],
            elements: Optional[List[str]] = None,
            norm: str = "chondrite",
@@ -1501,8 +1698,14 @@ def spider(data: Union[pd.DataFrame, np.ndarray],
     opt, messages = _spider_options(opt)
     unknown = [name for name in elements if name not in references]
     if unknown:
-        messages.append("Without a normalization value, so not plotted: "
-                        f"{', '.join(map(str, unknown))}.")
+        messages.append(
+            _defer(
+                "normalization_missing",
+                "Without a normalization value, so not plotted: "
+                f"{', '.join(map(str, unknown))}.",
+                columns=unknown,
+            )
+        )
     table = _as_table(data, list(elements))
     fmt, groups = _spider_formats(data, fmt)
     known = [name for name in elements if name in references]

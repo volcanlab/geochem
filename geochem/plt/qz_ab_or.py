@@ -6,7 +6,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import _arrays_to_frame, _check_unique, _read_amounts, _options, _widen
+from .._messages import _notify, _track
+from ._common import (_add_groups, _arrays_to_frame, _check_unique, _options,
+                      _read_amounts, _widen)
 from .scatter import scatter
 from .trivar import convert_abc_to_xy, ternary, triangle, triangle_boundary
 from ..norms import cipw
@@ -117,11 +119,16 @@ def _norm(data: pd.DataFrame, opt: Dict[str, Any], units: str) -> pd.DataFrame:
     if iron is None:
         # cipw has already reported the negative and infinite values
         measured = _read_amounts(data[["FeO", "Fe2O3"]], warn=False)
-        no_iron = measured.isnull().any(axis=1).sum()
+        missing_iron = measured.isna()
+        no_iron = missing_iron.any(axis=1).sum()
         if no_iron > 0:
-            print(f"{no_iron} samples out of {len(norm)} lack FeO or Fe2O3. To use "
-                  "their total iron ('FeOT'), choose how to divide it with "
-                  "opt['iron'].")
+            _notify(
+                "missing_iron",
+                f"{no_iron} samples out of {len(norm)} lack FeO or Fe2O3. To use "
+                "their total iron ('FeOT'), choose how to divide it with "
+                "opt['iron'].",
+                mask=missing_iron,
+            )
     return norm.reset_index(drop=True)
 
 
@@ -137,14 +144,24 @@ def _granite_components(data: pd.DataFrame, opt: Dict[str, Any]) -> pd.DataFrame
 
     foids = norm[["ne", "lc", "kp"]].sum(axis=1) > 0
     if foids.any():
-        print(f"{foids.sum()} samples out of {count} have normative feldspathoids (ne, "
-              "lc or kp), which are outside of this diagram, and are not plotted.")
+        _notify(
+            "feldspathoids",
+            f"{foids.sum()} samples out of {count} have normative feldspathoids (ne, "
+            "lc or kp), which are outside of this diagram, and are not plotted.",
+            mask=foids,
+            reason=True,
+        )
     values = values.mask(foids)
     total = values.sum(axis=1, skipna=False)
     empty = total <= 0
     if empty.any():
-        print(f"{empty.sum()} samples out of {count} have no normative ab, or and Q, "
-              "and are not plotted.")
+        _notify(
+            "empty_norm",
+            f"{empty.sum()} samples out of {count} have no normative ab, or and Q, "
+            "and are not plotted.",
+            mask=empty,
+            reason=True,
+        )
     values = values.mask(empty)
 
     percentage = 100 * total / norm.sum(axis=1).mask(empty)
@@ -154,11 +171,21 @@ def _granite_components(data: pd.DataFrame, opt: Dict[str, Any]) -> pd.DataFrame
         message = (f"{other.sum()} samples out of {count} do not have more than "
                    f"{_MIN_GRANITIC} wt% of normative ab + or + Q")
         if opt["granitic"]:
-            print(f"{message}, and are not plotted.")
+            _notify(
+                "low_granitic",
+                f"{message}, and are not plotted.",
+                mask=other,
+                reason=opt["granitic"],
+            )
             values = values.mask(other)
         else:
-            print(f"Warning: {message}, so the minima of the granite system may not "
-                  "apply to them. Use opt={'granitic': True} to leave them out.")
+            _notify(
+                "low_granitic",
+                f"Warning: {message}, so the minima of the granite system may not "
+                "apply to them. Use opt={'granitic': True} to leave them out.",
+                mask=other,
+                reason=opt["granitic"],
+            )
     return values
 
 
@@ -234,6 +261,7 @@ def qz_ab_or_diagram(fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def qz_ab_or(data: Union[pd.DataFrame, Sequence[np.ndarray]],
              fmt: Optional[Dict[str, Any]] = None,
              opt: Optional[Dict[str, Any]] = None,
@@ -256,7 +284,8 @@ def qz_ab_or(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             normative feldspathoids, or without the three minerals, are not plotted.
         fmt: Overrides for 'title', 'vertsize', 'minima' (see qz_ab_or_diagram),
             'groupby', 'marker', 'linestyle', 'ms', 'legend' and 'show' (True by
-            default). It is not modified.
+            default). It is not modified. Samples without a 'groupby' value are in the
+            group 'Others'.
         opt: Overrides for the data processing. It is not modified. All except
             'dropna' are only for a DataFrame.
             'iron' (None): oxidation state of iron, as in cipw. None uses the measured
@@ -380,8 +409,13 @@ def _anor_components(data: pd.DataFrame, opt: Dict[str, Any]) -> pd.DataFrame:
     foids = norm["ne"] + norm["lc"] + norm["kp"]
     undefined = orthoclase + anorthite <= 0
     if undefined.any():
-        print(f"{undefined.sum()} samples out of {len(norm)} have no normative or and "
-              "an, so ANOR is not defined, and are not plotted.")
+        _notify(
+            "undefined_anor",
+            f"{undefined.sum()} samples out of {len(norm)} have no normative or and "
+            "an, so ANOR is not defined, and are not plotted.",
+            mask=undefined,
+            reason=True,
+        )
     x = 100 * anorthite / (orthoclase + anorthite).mask(undefined)
     # A norm never has Q and feldspathoids, so this is Q' or -F'
     y = 100 * (norm["Q"] - foids) / (norm["Q"] + foids + orthoclase + norm["ab"]
@@ -389,6 +423,7 @@ def _anor_components(data: pd.DataFrame, opt: Dict[str, Any]) -> pd.DataFrame:
     return pd.DataFrame(dict(zip(_AXES, (x, y)))).mask(undefined)
 
 
+@_track
 def streckeisen_lemaitre(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                          fmt: Optional[Dict[str, Any]] = None,
                          opt: Optional[Dict[str, Any]] = None,
@@ -415,7 +450,8 @@ def streckeisen_lemaitre(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             with a warning. Samples with missing oxides, without or and an, or with
             values that are not possible in the arrays, are not plotted.
         fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms', 'legend',
-            'grid' (False) and 'show' (True by default). It is not modified.
+            'grid' (False) and 'show' (True by default). It is not modified. Samples
+            without a 'groupby' value are in the group 'Others'.
         opt: Overrides for the data processing. It is not modified. 'iron' and
             'minor_as_zero' are only for a DataFrame.
             'iron' (None): oxidation state of iron, as in cipw. None uses the measured
@@ -453,8 +489,13 @@ def streckeisen_lemaitre(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         impossible = ((x < -_ROUNDING) | (x > 100 + _ROUNDING)
                       | (y.abs() > 100 + _ROUNDING))
         if impossible.any():
-            print(f"{impossible.sum()} samples out of {len(values)} are not plotted: "
-                  "ANOR must be between 0 and 100, and Q' (F') between -100 and 100.")
+            _notify(
+                "invalid_norm",
+                f"{impossible.sum()} samples out of {len(values)} are not plotted: "
+                "ANOR must be between 0 and 100, and Q' (F') between -100 and 100.",
+                mask=impossible,
+                reason=True,
+            )
         values = values[~impossible]
     else:
         raise TypeError("data must be a DataFrame or a sequence [ANOR, Q' or -F']")
@@ -463,12 +504,7 @@ def streckeisen_lemaitre(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     prefix = groupby if is_frame else "normative"
     columns = [f"{prefix} {name}" for name in _AXES]
     plot_data = values.set_axis(columns, axis=1)
-    if is_frame and groupby is not None and groupby in data.columns:
-        plot_data[groupby] = data[groupby].reset_index(drop=True)
-        ungrouped = plot_data[groupby].isnull().sum()
-        if ungrouped > 0:
-            print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' value "
-                  "and are not plotted.")
+    _add_groups(plot_data, data, groupby)
 
     fmt_diagram = {"title": fmt["title"]} if "title" in fmt else None
     ax = streckeisen_lemaitre_diagram(fmt=fmt_diagram, ax=ax)
@@ -477,8 +513,8 @@ def streckeisen_lemaitre(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             opt={"dropna": opt["dropna"], "report": not is_frame}, ax=ax)
     _set_axis_labels(ax)
 
-    # Only the samples drawn: with both values and, when grouping, with a group
-    drawn = plot_data.dropna()[columns[1]].to_numpy(dtype=float)
+    # Only the samples drawn: with both values
+    drawn = plot_data[columns].dropna()[columns[1]].to_numpy(dtype=float)
     if len(drawn) > 0:
         ax.set_ylim(_widen(ax.get_ylim(), drawn))
 

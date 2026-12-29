@@ -83,7 +83,7 @@ ax = gcplt.spider(df, elements, norm="mantle", fmt={
 | `fmt` | Default | Meaning |
 |---|---|---|
 | `title` | `""` | title |
-| `groupby` | None | column for the colors and the areas |
+| `groupby` | None | column for the colors and the areas. Since 0.9.2, samples without a group are in `Others`, a valid key of `mode` and `colors` |
 | `mode` | `"samples"` | see above |
 | `colors` | None | `{group: color}` or `{group: {"area": color, "line": color}}`. Needs `groupby` |
 | `markers` | None | list of markers, one for each group, or for each sample without groups |

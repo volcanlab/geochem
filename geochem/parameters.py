@@ -11,7 +11,7 @@ def getnames_all():
                     'Ag', 'Bi', 'Cd', 'Ge', 'In', 'Sn', 'Tl', 'Ti',\
                     'Os', 'Pd', 'Pt', 'Ru', 'Be', 'Li', 'Mn', \
                     'Al', 'Ca', 'Mg', 'Na', 'K', 'Fe', 'P', 'S',\
-                    'Cr2O3', 'SO3', 'SO4', 'SO2', 'HCl', 'HF', 'Cl', 'CO2', 'H2O', 'Br','Mg#',\
+                    'Cr2O3', 'SO3', 'SO4', 'SO2', 'HCl', 'HF', 'F', 'Cl', 'CO2', 'H2O', 'Br','Mg#',\
                     'X', 'Y', 'Z'
                     ] 
     return COLUMN_NAMES

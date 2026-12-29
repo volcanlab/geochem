@@ -22,6 +22,7 @@ from typing import Any, Callable, List, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 
+from .._messages import _notify, _track
 from ..parameters import getnames_all
 from ..utils import _discard_impossible, _is_loss
 
@@ -79,8 +80,11 @@ def _find_loss(data: Composition, name: str = "c1") -> Optional[np.ndarray]:
 def _warn_loss(*names: Any) -> None:
     """Print the warning about the labels of loss on ignition that are left out."""
     labels = ", ".join(dict.fromkeys(repr(str(name)) for name in names))
-    print(f"Warning: {labels} left out: the loss on ignition is not a component of the "
-          "composition. The other components are calculated without it.")
+    _notify(
+        "loss_ignored",
+        f"Warning: {labels} left out: the loss on ignition is not a component of the "
+        "composition. The other components are calculated without it.",
+    )
 
 
 def _leave_out_loss(data: Composition, name: str = "c1") -> Optional[np.ndarray]:
@@ -273,6 +277,7 @@ def _like(result: np.ndarray, data: Composition, drop: Optional[int] = None) -> 
     return pd.Series(result, index=labels, name=data.name)
 
 
+@_track
 def closure1(cn: Union[List[float], np.ndarray], k: float = 1.0) -> np.ndarray:
     """
     Close one composition, a list or a 1D array.
@@ -306,6 +311,7 @@ def _close_logarithms(logarithms: np.ndarray, k: float) -> np.ndarray:
     return closure1(np.exp(logarithms - largest), k)
 
 
+@_track
 def closure(c1: Composition, k: float = 1.0) -> Result:
     """
     Apply a closure constant to compositions: each one sums to k.
@@ -333,6 +339,7 @@ def closure(c1: Composition, k: float = 1.0) -> Result:
     return _like(_by_sample(lambda cn: closure1(cn, k), values, loss), c1)
 
 
+@_track
 def geom(x: Union[List[float], np.ndarray, pd.Series]) -> float:
     """
     Calculate the geometric mean of a vector.
@@ -376,6 +383,7 @@ def geom(x: Union[List[float], np.ndarray, pd.Series]) -> float:
     return np.exp(np.mean(np.log(values)))
 
 
+@_track
 def centrec(X: Union[List[List[float]], np.ndarray, pd.DataFrame]
             ) -> Union[np.ndarray, pd.DataFrame]:
     """
@@ -407,9 +415,12 @@ def centrec(X: Union[List[List[float]], np.ndarray, pd.DataFrame]
     keep = slice(None) if loss is None else ~loss
     totals = np.array([_total(row) for row in values[:, keep]])
     if totals.max() - totals.min() > 1e-3 * totals.max():
-        print(f"Warning: the samples have different totals ({totals.min():g} to "
-              f"{totals.max():g}). The center has the total of the first one, "
-              f"{totals[0]:g}; use closure before to choose another.")
+        _notify(
+            "different_totals",
+            f"Warning: the samples have different totals ({totals.min():g} to "
+            f"{totals.max():g}). The center has the total of the first one, "
+            f"{totals[0]:g}; use closure before to choose another.",
+        )
     center = np.full((1, values.shape[1]), np.nan)
     center[0, keep] = closure1([geom(component) for component in values[:, keep].T],
                                totals[0])
@@ -478,6 +489,7 @@ def _match(a2: np.ndarray, c1: Composition, c2: Composition,
                      f"{labels.tolist()} and {others.tolist()}")
 
 
+@_track
 def pertur(c1: Composition, c2: Composition, k: Optional[float] = None) -> Result:
     """
     Perturb the compositions of c1 by the composition c2.
@@ -526,6 +538,7 @@ def pertur(c1: Composition, c2: Composition, k: Optional[float] = None) -> Resul
     return _like(_by_sample(pertur1, values, loss1), c1)
 
 
+@_track
 def power(c1: Composition, p: float = 1.0, k: Optional[float] = None) -> Result:
     """
     Apply the power operation to compositions.
@@ -584,6 +597,7 @@ def _denominator(c1: Composition, ind: Union[int, str], size: int) -> int:
     return position % size
 
 
+@_track
 def alr(c1: Composition, ind: Union[int, str] = 0) -> Result:
     """
     Calculate the additive log-ratio transform, ln(x / denominator).
@@ -625,6 +639,7 @@ def alr(c1: Composition, ind: Union[int, str] = 0) -> Result:
     return _like(result, c1, drop=position)
 
 
+@_track
 def clr(c1: Composition) -> Result:
     """
     Calculate the centered log-ratio transform, ln(x / geometric mean of the sample).

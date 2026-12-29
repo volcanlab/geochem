@@ -8,6 +8,7 @@ from typing import Any, List, Sequence
 import numpy as np
 import pandas as pd
 
+from ._messages import _collecting, _notify, _track
 from .parameters import getnames_all
 from .utils import _impossible, _some, calculate_FeOT
 
@@ -125,17 +126,28 @@ def _check_iron(df: pd.DataFrame) -> None:
             "measured. The DataFrame was not modified")
 
 
-def _report_lost(cname: str, lost: pd.Series) -> None:
+def _report_lost(cname: str, lost: pd.Series, positions: np.ndarray) -> None:
     """Print how many values of a column are lost, with some examples."""
     texts = list(dict.fromkeys(str(value) for value in lost))
-    print(f">  Warning: {cname}: {len(lost)} values are not numbers and become missing "
-          f"(NaN): {_some(texts, 5)}")
+    _notify(
+        "invalid_text",
+        f">  Warning: {cname}: {len(lost)} values are not numbers and become missing "
+        f"(NaN): {_some(texts, 5)}",
+        column=cname,
+        mask=positions,
+    )
     if any(_WITH_COMMA.fullmatch(text.strip()) for text in texts):
-        print(f"   {cname}: the commas can be decimals (1,5 is 1.5) or thousands "
-              "(1,500 is 1500). They are not converted: check the source, and correct "
-              "them before the preprocessing")
+        _notify(
+            "comma_text",
+            f"   {cname}: the commas can be decimals (1,5 is 1.5) or thousands "
+            "(1,500 is 1500). They are not converted: check the source, and correct "
+            "them before the preprocessing",
+            column=cname,
+            mask=positions,
+        )
 
 
+@_track
 def preproc_strip_whitespace(df: pd.DataFrame) -> None:
     """
     Removes leading/trailing whitespace from column names in the DataFrame.
@@ -153,14 +165,27 @@ def preproc_strip_whitespace(df: pd.DataFrame) -> None:
     _check_repeated(list(columns))
 
     # Strip whitespaces from the column names
-    print("Strip whitespaces from column names")
-    print(">  column names before:\n", df.columns.to_list())
+    _notify("strip_whitespace", "Strip whitespaces from column names", level="info")
+    _notify(
+        "columns_before",
+        ">  column names before:\n",
+        df.columns.to_list(),
+        columns=df.columns,
+        level="info",
+    )
 
     df.columns = columns
-    print(">  column names after:\n", df.columns.to_list())
-    print("")
+    _notify(
+        "columns_after",
+        ">  column names after:\n",
+        df.columns.to_list(),
+        columns=df.columns,
+        level="info",
+    )
+    print()
 
 
+@_track
 def preproc_make_numeric_columns(df: pd.DataFrame) -> None:
     """
     Convert the columns with geochemical data, those of getnames_all(), to float.
@@ -187,7 +212,9 @@ def preproc_make_numeric_columns(df: pd.DataFrame) -> None:
     """
     _check_repeated(list(df.columns))
     _check_iron(df)
-    print("Ensuring geochemical data columns are numeric")
+    _notify(
+        "make_numeric", "Ensuring geochemical data columns are numeric", level="info"
+    )
     relevant_cols = [cname for cname in dict.fromkeys(getnames_all())
                      if cname in df.columns]
     processed = []
@@ -204,11 +231,29 @@ def preproc_make_numeric_columns(df: pd.DataFrame) -> None:
             continue
 
         values = np.array([_parse_geochem_value(item) for item in column], dtype=float)
+        if _collecting():
+            below = np.array(
+                [
+                    isinstance(item, str) and bool(_BELOW_LIMIT.fullmatch(item.strip()))
+                    for item in column
+                ],
+                dtype=bool,
+            )
+            if below.any():
+                _notify(
+                    "below_limit",
+                    f"{cname}: values below detection taken as half the limit.",
+                    emit=False,
+                    level="info",
+                    mask=below,
+                    columns=[cname],
+                    treatment="half",
+                )
         empty = np.array([isinstance(item, str) and item.strip().lower() in ("", "nan")
                           for item in column], dtype=bool)
         lost = np.isnan(values) & column.notna().to_numpy(dtype=bool) & ~empty
         if lost.any():
-            _report_lost(cname, column[lost])
+            _report_lost(cname, column[lost], lost)
         if cname in _IRON:
             lost_iron |= lost
         df[cname] = values
@@ -219,33 +264,58 @@ def preproc_make_numeric_columns(df: pd.DataFrame) -> None:
     if amounts:
         clean, text = _impossible(df[amounts])
         if text:
-            print(f">  {text}")
+            _notify(
+                "impossible_values",
+                f">  {text}",
+                mask=df[amounts].notna() & clean.isna(),
+            )
             for cname in amounts:
                 if not clean[cname].equals(df[cname]):
                     df[cname] = clean[cname].to_numpy()
     if "Y" in relevant_cols and "Y" not in amounts and (df["Y"] < 0).any():
-        print(">  Y has negative values, which were not changed: with a column X, they "
-              "can be coordinates. If Y is yttrium, rename X")
+        _notify(
+            "coordinate_y",
+            ">  Y has negative values, which were not changed: with a column X, they "
+            "can be coordinates. If Y is yttrium, rename X",
+            mask=df["Y"] < 0,
+            column="Y",
+        )
 
     if lost_iron.any():
         labels = df.index[lost_iron].tolist()
-        print(f">  Warning: {len(labels)} samples have a text in FeO, Fe2O3 or FeOT, "
-              "which is missing now. Check the samples with index "
-              f"{_some(labels, 10)}")
+        _notify(
+            "iron_text",
+            f">  Warning: {len(labels)} samples have a text in FeO, Fe2O3 or FeOT, "
+            "which is missing now. Check the samples with index "
+            f"{_some(labels, 10)}",
+            mask=lost_iron,
+            columns=_IRON,
+        )
     if processed:
-        print(f">  Processed/verified numeric columns: {'; '.join(processed)}")
+        _notify(
+            "processed_columns",
+            f">  Processed/verified numeric columns: {'; '.join(processed)}",
+            columns=relevant_cols,
+            level="info",
+        )
     elif not text:
-        print(">  No relevant columns found or required processing.")
-    print("")
+        _notify(
+            "no_columns",
+            ">  No relevant columns found or required processing.",
+            level="info",
+        )
+    print()
 
 
+@_track
 def preproc_calculate_feot(df: pd.DataFrame) -> None:
     """
     Checks for FeO and Fe2O3 columns and calculates FeOT (Total Fe as FeO).
 
     Uses the `calculate_FeOT` utility function. If 'FeOT' column doesn't
     exist, it will be created. Warnings count the samples where only one of the two
-    oxides has a value, and the negative or infinite values, taken as missing.
+    oxides has a value, also if the other one has no column, and the negative or
+    infinite values, taken as missing.
     Modifies the DataFrame in place.
 
     Args:
@@ -257,24 +327,31 @@ def preproc_calculate_feot(df: pd.DataFrame) -> None:
     """
     _check_repeated(list(df.columns))
     # Check columns with Fe oxides
-    print("Check columns with Fe oxides and calculate FeOT")
+    _notify(
+        "check_iron", "Check columns with Fe oxides and calculate FeOT", level="info"
+    )
     if "FeO" in df.columns:
-        print(".. FeO column in database")
+        _notify("iron_present", ".. FeO column in database", level="info", column="FeO")
     else:
-        print(".. FeO column missing")
+        _notify("iron_absent", ".. FeO column missing", level="info", column="FeO")
     if "Fe2O3" in df.columns:
-        print(".. Fe2O3 column in database")
+        _notify(
+            "iron_present", ".. Fe2O3 column in database", level="info", column="Fe2O3"
+        )
     else:
-        print(".. Fe2O3 column missing")
+        _notify("iron_absent", ".. Fe2O3 column missing", level="info", column="Fe2O3")
     if "FeOT" in df.columns:
-        print(".. FeOT column in database")
+        _notify(
+            "iron_present", ".. FeOT column in database", level="info", column="FeOT"
+        )
     else:
-        print(".. FeOT column created")
+        _notify("iron_created", ".. FeOT column created", level="info", column="FeOT")
 
-    print('.. Calculating FeOT where necessary')
+    _notify("calculate_feot", ".. Calculating FeOT where necessary", level="info")
     calculate_FeOT(df)
 
 
+@_track
 def preproc(df: pd.DataFrame) -> None:
     """
     Applies a sequence of preprocessing steps to the DataFrame.

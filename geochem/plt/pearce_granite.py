@@ -5,8 +5,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence, Tuple
 
-from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _options,
-                      _report_missing, _widen_log)
+from .._messages import _source_columns, _track
+from ._common import (_add_groups, _arrays_to_frame, _check_unique, _options,
+                      _read_amounts, _report_missing, _widen_log)
 from .scatter import scatter
 
 # All points are (x, y) in ppm, and the lines are straight on logarithmic axes. They
@@ -150,6 +151,7 @@ def pearce_granite_diagram(kind: str, fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def pearce_granite(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
                    fmt: Optional[Dict[str, Any]] = None,
                    opt: Optional[Dict[str, Any]] = None,
@@ -166,8 +168,9 @@ def pearce_granite(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
             analytical metadata to interpret zero and negative values.
         kind: 'Nb-Y', 'Ta-Yb', 'Rb-(Y+Nb)' or 'Rb-(Yb+Ta)' (see
             pearce_granite_diagram).
-        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
-            'legend' and 'show' (True by default). It is not modified.
+        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms', 'legend' and
+            'show' (True by default). It is not modified. Samples without a 'groupby'
+            value are in the group 'Others'.
         opt: Overrides for the data processing. It is not modified.
             'dropna' (True): drop samples without a valid x or y.
         ax: Axes to draw on. A new figure is created if None.
@@ -202,6 +205,7 @@ def pearce_granite(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, required + [groupby])
+        _source_columns(required)
         values = _read_amounts(data[required])
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         x_elements, y_elements = [x_name], [y_name]
@@ -220,14 +224,7 @@ def pearce_granite(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
                 "axes.")
     _report_missing(plot_data, plot_data, opt["dropna"], note)
 
-    if isinstance(data, pd.DataFrame) and groupby is not None and (
-        groupby in data.columns
-    ):
-        plot_data[groupby] = data[groupby]
-        ungrouped = data[groupby].isnull().sum()
-        if ungrouped > 0:
-            print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
-                  "value and are not plotted.")
+    _add_groups(plot_data, data, groupby)
 
     fmt_diagram = {"title": fmt["title"]} if "title" in fmt else {}
     ax = pearce_granite_diagram(kind, fmt=fmt_diagram, ax=ax)
@@ -238,8 +235,8 @@ def pearce_granite(data: Union[pd.DataFrame, Sequence[np.ndarray]], kind: str,
             opt={"dropna": opt["dropna"], "report": False}, ax=ax)
     _set_axis_labels(ax, kind)
 
-    # Only the samples drawn: with both values and, when grouping, with a group
-    points = plot_data.dropna()
+    # Only the samples drawn: with both values
+    points = plot_data.dropna(subset=[x_name, y_name])
     if len(points) > 0:
         ax.set_xlim(_widen_log(ax.get_xlim(), points[x_name].to_numpy()))
         ax.set_ylim(_widen_log(ax.get_ylim(), points[y_name].to_numpy()))

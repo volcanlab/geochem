@@ -5,8 +5,10 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _normalize_major, _options,
-                      _read_major, _report_missing, _warn_incomplete_closure, _widen)
+from .._messages import _track
+from ._common import (_add_groups, _arrays_to_frame, _check_unique,
+                      _normalize_major, _options, _read_major, _report_missing,
+                      _warn_incomplete_closure, _widen)
 from .scatter import scatter
 
 # All points are (SiO2 in wt%, FeO*/MgO). Miyashiro (1974, p. 325) defines the
@@ -87,6 +89,7 @@ def miyashiro_diagram(fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def miyashiro(data: Union[pd.DataFrame, Sequence[np.ndarray]],
               fmt: Optional[Dict[str, Any]] = None,
               opt: Optional[Dict[str, Any]] = None,
@@ -99,17 +102,18 @@ def miyashiro(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             a sequence of two 1D arrays [SiO2, FeOT/MgO]. It is not modified.
             Negative and infinite values are taken as missing, with a warning.
             Samples with MgO missing or zero have no ratio and are not plotted.
-        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
-            'legend' and 'show' (True by default). It is not modified.
+        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms', 'legend' and
+            'show' (True by default). It is not modified. Samples without a 'groupby'
+            value are in the group 'Others'.
         opt: Overrides for the data processing. It is not modified.
             'closure' (True): normalize the major oxides of a DataFrame to 100
                 wt%. This changes SiO2 but not FeOT/MgO. The correct way is to
                 use the ten of getnames_major(). Samples without TiO2, MnO or
                 P2O5 are normalized with the others, as a first approximation,
-                and a warning is printed. Samples that lack SiO2, Al2O3, FeOT,
-                MgO, CaO, Na2O or K2O are not plotted; if one of these columns
-                does not exist, SiO2 is plotted without normalizing. Arrays are
-                never normalized.
+                and a warning is printed. Samples that lack Al2O3, CaO, Na2O or
+                K2O cannot be normalized: their original SiO2 is plotted, also
+                with a warning. If one of these columns does not exist, no sample
+                is normalized. Arrays are never normalized.
             'dropna' (True): drop samples without SiO2 or FeOT/MgO.
         ax: Axes to draw on. A new figure is created if None.
 
@@ -151,14 +155,9 @@ def miyashiro(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             note = (f"Of these, {zero} samples out of {len(data)} have "
                     f"MgO = 0: {_RATIO} cannot be calculated.")
         _report_missing(values, plot_data, opt["dropna"], note)
-        if groupby is not None and groupby in data.columns:
-            plot_data[groupby] = data[groupby]
-            ungrouped = data[groupby].isnull().sum()
-            if ungrouped > 0:
-                print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
-                      "value and are not plotted.")
         if normalize:
             _warn_incomplete_closure(oxides, plot_data)
+        _add_groups(plot_data, data, groupby)
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         # A ratio calculated by the user with MgO = 0 is infinite
         values = _arrays_to_frame(["SiO2", _RATIO], data)
@@ -176,8 +175,8 @@ def miyashiro(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             opt={"dropna": opt["dropna"], "report": False}, ax=ax)
     _set_axis_labels(ax)
 
-    # Only the samples drawn: with both values and, when grouping, with a group
-    points = plot_data.dropna()
+    # Only the samples drawn: with both values
+    points = plot_data.dropna(subset=["SiO2", _RATIO])
     if len(points) > 0:
         ax.set_xlim(_widen(ax.get_xlim(), points["SiO2"].to_numpy()))
         ax.set_ylim(_widen(ax.get_ylim(), points[_RATIO].to_numpy()))

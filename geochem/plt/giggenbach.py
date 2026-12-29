@@ -6,6 +6,7 @@ import pandas as pd
 import re
 from typing import Any, Dict, Optional, Sequence, Tuple, Union
 
+from .._messages import _collecting, _notify, _track
 from ._common import _check_unique, _options
 from .trivar import (_align_names, convert_abc_to_xy, ternary, triangle,
                      triangle_boundary)
@@ -116,9 +117,15 @@ def _plot_samples(data: WaterData, vertices: pd.DataFrame, factors: Sequence[flo
 def _mask_only_zeros(vertices: pd.DataFrame, report: bool) -> pd.DataFrame:
     """Return the samples in which everything is zero as NaN, and report them."""
     empty = (vertices == 0).all(axis=1)
-    if empty.any() and report:
-        print(f"{empty.sum()} samples out of {len(vertices)} have only zeros and are "
-              "not plotted.")
+    if empty.any() and (report or _collecting()):
+        _notify(
+            "zero_total",
+            f"{empty.sum()} samples out of {len(vertices)} have only zeros and are "
+            "not plotted.",
+            mask=empty,
+            reason=True,
+            emit=report,
+        )
     return vertices.mask(empty)
 
 
@@ -160,7 +167,7 @@ def cl_so4_hco3_diagram(fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
-def _warn_alkalinity(data: WaterData, values: pd.DataFrame) -> None:
+def _warn_alkalinity(data: WaterData, values: pd.DataFrame, emit: bool = True) -> None:
     """
     Print a warning if HCO3 can be an alkalinity with much CO3 in it, by the pH.
 
@@ -180,12 +187,18 @@ def _warn_alkalinity(data: WaterData, values: pd.DataFrame) -> None:
     if "CO3" in values.columns:
         suspicious &= values["CO3"].isna().to_numpy()
     if suspicious.any():
-        print(f"Warning: {suspicious.sum()} samples have a pH over {_PH_CARBONATE} and "
-              "no CO3. If their HCO3 is the total alkalinity, it is larger than the "
-              "carbon as HCO3 (up to twice), and they plot too close to HCO3. Use "
-              "HCO3 and CO3 measured or calculated by speciation.")
+        _notify(
+            "alkalinity",
+            f"Warning: {suspicious.sum()} samples have a pH over {_PH_CARBONATE} and "
+            "no CO3. If their HCO3 is the total alkalinity, it is larger than the "
+            "carbon as HCO3 (up to twice), and they plot too close to HCO3. Use "
+            "HCO3 and CO3 measured or calculated by speciation.",
+            mask=suspicious,
+            emit=emit,
+        )
 
 
+@_track
 def cl_so4_hco3(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
                 opt: Optional[Dict[str, Any]] = None,
                 ax: Optional[plt.Axes] = None) -> plt.Axes:
@@ -213,7 +226,8 @@ def cl_so4_hco3(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
             plotted: a missing anion is not zero. A zero is plotted as it is.
         fmt: Overrides for these keys. It is not modified.
             'title', 'verts', 'vertsize', 'labels': as in cl_so4_hco3_diagram.
-            'groupby': column used to color the samples by group (None).
+            'groupby': column used to color the samples by group (None). Those without a
+                group are in 'Others', in gray.
             'marker', 'linestyle', 'ms': symbols of the samples ("o", "", 6).
             'legend': add a legend when using groupby (True).
             'show': call plt.show() at the end (True).
@@ -250,8 +264,8 @@ def cl_so4_hco3(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
         # _read_water has already reported the samples without CO3
         values["HCO3"] += values["CO3"].fillna(0) * same_carbon
         fmt_diagram.setdefault("verts", (*_ANION_VERTS[:2], "HCO$_3$ + CO$_3$"))
-    if opt["report"]:
-        _warn_alkalinity(data, values)
+    if (opt["report"] or _collecting()):
+        _warn_alkalinity(data, values, emit=opt["report"])
     vertices = _mask_only_zeros(values[["SO4", "Cl", "HCO3"]], opt["report"])
     ax = cl_so4_hco3_diagram(fmt=fmt_diagram, ax=ax)
     return _plot_samples(data, vertices, (1, 1, 1), fmt, opt, ax)
@@ -288,6 +302,7 @@ def cl_li_b_diagram(fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def cl_li_b(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
             opt: Optional[Dict[str, Any]] = None,
             ax: Optional[plt.Axes] = None) -> plt.Axes:
@@ -305,7 +320,8 @@ def cl_li_b(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
             missing component is not zero. A zero is plotted as it is.
         fmt: Overrides for these keys. It is not modified.
             'title', 'verts', 'vertsize': as in cl_li_b_diagram.
-            'groupby': column used to color the samples by group (None).
+            'groupby': column used to color the samples by group (None). Those without a
+                group are in 'Others', in gray.
             'marker', 'linestyle', 'ms': symbols of the samples ("o", "", 6).
             'legend': add a legend when using groupby (True).
             'show': call plt.show() at the end (True).
@@ -338,11 +354,16 @@ def cl_li_b(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
                          opt["report"])
     values[["Li", "B"]] *= _TRACE_UNITS[opt["trace_units"]]
     strange = (values[["Li", "B"]].max(axis=1) > values["Cl"]).sum()
-    if strange and opt["report"]:
-        print(f"Warning: Li or B is larger than Cl in {strange} samples. It can be "
-              "real in waters poor in Cl, or come from wrong units: check them in the "
-              f"source. Li and B were read in {opt['trace_units']} "
-              "(opt['trace_units']), and Cl in mg/L.")
+    if strange and (opt["report"] or _collecting()):
+        _notify(
+            "trace_units",
+            f"Warning: Li or B is larger than Cl in {strange} samples. It can be "
+            "real in waters poor in Cl, or come from wrong units: check them in the "
+            f"source. Li and B were read in {opt['trace_units']} "
+            "(opt['trace_units']), and Cl in mg/L.",
+            mask=values[["Li", "B"]].max(axis=1) > values["Cl"],
+            emit=opt["report"],
+        )
     vertices = _mask_only_zeros(values[["Li", "Cl", "B"]], opt["report"])
     ax = cl_li_b_diagram(fmt={key: fmt[key] for key in template if key in fmt}, ax=ax)
     return _plot_samples(data, vertices, (1, 1 / 100, 1 / 4), fmt, opt, ax)
@@ -444,6 +465,7 @@ def na_k_mg_diagram(fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def na_k_mg(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
             opt: Optional[Dict[str, Any]] = None,
             ax: Optional[plt.Axes] = None) -> plt.Axes:
@@ -468,7 +490,8 @@ def na_k_mg(data: WaterData, fmt: Optional[Dict[str, Any]] = None,
         fmt: Overrides for these keys. It is not modified.
             'title', 'verts', 'vertsize', 'temperatures', 'labels', 'isotherms': as in
                 na_k_mg_diagram. Isotherms are off by default.
-            'groupby': column used to color the samples by group (None).
+            'groupby': column used to color the samples by group (None). Those without a
+                group are in 'Others', in gray.
             'marker', 'linestyle', 'ms': symbols of the samples ("o", "", 6).
             'legend': add a legend when using groupby (True).
             'show': call plt.show() at the end (True).

@@ -5,6 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
+from .._messages import _notify, _track
 from ._common import _arrays_to_frame, _check_unique, _read_amounts, _options
 from .trivar import ternary, triangle, triangle_boundary
 from ..norms import cipw
@@ -64,16 +65,26 @@ def _normative_feldspars(data: pd.DataFrame, opt: Dict[str, Any]) -> pd.DataFram
     if iron is None:
         # cipw has already reported the negative and infinite values
         measured = _read_amounts(data[["FeO", "Fe2O3"]], warn=False)
-        no_iron = measured.isnull().any(axis=1).sum()
+        missing_iron = measured.isna()
+        no_iron = missing_iron.any(axis=1).sum()
         if no_iron > 0:
-            print(f"{no_iron} samples out of {total} lack FeO or Fe2O3. To use their "
-                  "total iron ('FeOT'), choose how to divide it with opt['iron'].")
+            _notify(
+                "missing_iron",
+                f"{no_iron} samples out of {total} lack FeO or Fe2O3. To use their "
+                "total iron ('FeOT'), choose how to divide it with opt['iron'].",
+                mask=missing_iron,
+            )
 
     values = norm[["ab", "an", "or"]].set_axis(list(_VERTICES), axis=1)
     no_feldspar = values.sum(axis=1, skipna=False) <= 0
     if no_feldspar.any():
-        print(f"{no_feldspar.sum()} samples out of {total} have no normative feldspars "
-              "and are not plotted.")
+        _notify(
+            "no_feldspar",
+            f"{no_feldspar.sum()} samples out of {total} have no normative feldspars "
+            "and are not plotted.",
+            mask=no_feldspar,
+            reason=True,
+        )
     values = values.mask(no_feldspar)
 
     # Rounding must not include a sample with exactly the minimum
@@ -83,11 +94,21 @@ def _normative_feldspars(data: pd.DataFrame, opt: Dict[str, Any]) -> pd.DataFram
                    f"{_MIN_QUARTZ} % of normative quartz, which this classification "
                    "needs")
         if opt["quartz_rich"]:
-            print(f"{message}, and are not plotted.")
+            _notify(
+                "low_quartz",
+                f"{message}, and are not plotted.",
+                mask=low_quartz,
+                reason=opt["quartz_rich"],
+            )
             values = values.mask(low_quartz)
         else:
-            print(f"Warning: {message}. Use opt={{'quartz_rich': True}} to leave them "
-                  "out.")
+            _notify(
+                "low_quartz",
+                f"Warning: {message}. Use opt={{'quartz_rich': True}} to leave them "
+                "out.",
+                mask=low_quartz,
+                reason=opt["quartz_rich"],
+            )
     return values
 
 
@@ -131,6 +152,7 @@ def barker_diagram(fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def barker(data: Union[pd.DataFrame, Sequence[np.ndarray]],
            fmt: Optional[Dict[str, Any]] = None,
            opt: Optional[Dict[str, Any]] = None,
@@ -155,8 +177,9 @@ def barker(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             rocks with calcite is too high. Negative and infinite values are taken as
             missing, with a warning. Samples with missing values, or without
             feldspars, are not plotted.
-        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
-            'ms', 'legend' and 'show' (True by default). It is not modified.
+        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle', 'ms',
+            'legend' and 'show' (True by default). It is not modified. Samples without a
+            'groupby' value are in the group 'Others'.
         opt: Overrides for the data processing. It is not modified. All except
             'dropna' are only for a DataFrame.
             'iron' (None): oxidation state of iron, as in cipw. None uses the measured

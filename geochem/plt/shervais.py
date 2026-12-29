@@ -5,8 +5,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _options,
-                      _report_missing, _titanium_ppm, _widen)
+from .._messages import _source_columns, _track
+from ._common import (_add_groups, _arrays_to_frame, _check_unique, _options,
+                      _read_amounts, _report_missing, _titanium_ppm, _widen)
 from .scatter import scatter
 
 # Ti/V ratios of the lines that divide the diagram, with both elements in ppm
@@ -132,6 +133,7 @@ def shervais_diagram(fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def shervais(data: Union[pd.DataFrame, Sequence[np.ndarray]],
              fmt: Optional[Dict[str, Any]] = None,
              opt: Optional[Dict[str, Any]] = None,
@@ -147,8 +149,9 @@ def shervais(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             1000 here. It is not modified, and the values are not normalized to 100 wt%.
             Negative and infinite values are taken as missing, with a warning. Samples
             in which any of the elements is missing or zero are not plotted.
-        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms', 'legend'
-            and 'show' (True by default). It is not modified.
+        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms', 'legend' and
+            'show' (True by default). It is not modified. Samples without a 'groupby'
+            value are in the group 'Others'.
         opt: Overrides for 'dropna' (True): drop samples without a valid value of each
             element. It is not modified.
         ax: Axes to draw on. A new figure is created if None.
@@ -181,6 +184,7 @@ def shervais(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, titanium + ["V", groupby])
+        _source_columns(titanium + ["V"])
         values = _read_amounts(data[titanium + ["V"]])
         values = pd.DataFrame({"Ti": _titanium_ppm(values), "V": values["V"]})
     elif isinstance(data, (list, tuple)) and len(data) == 2:
@@ -196,14 +200,7 @@ def shervais(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     _report_missing(values, values, opt["dropna"], note)
 
     plot_data = pd.DataFrame({_X: values["Ti"] / 1000, _Y: values["V"]})
-    if isinstance(data, pd.DataFrame) and groupby is not None and (
-        groupby in data.columns
-    ):
-        plot_data[groupby] = data[groupby]
-        ungrouped = data[groupby].isnull().sum()
-        if ungrouped > 0:
-            print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
-                  "value and are not plotted.")
+    _add_groups(plot_data, data, groupby)
 
     ax = shervais_diagram({"title": fmt["title"]} if "title" in fmt else None, ax)
 
@@ -212,8 +209,8 @@ def shervais(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             opt={"dropna": opt["dropna"], "report": False}, ax=ax)
     _set_axis_labels(ax)
 
-    # Only the samples drawn: with both values and, when grouping, with a group
-    points = plot_data.dropna()
+    # Only the samples drawn: with both values
+    points = plot_data.dropna(subset=[_X, _Y])
     if len(points) > 0:
         ax.set_xlim(_widen(ax.get_xlim(), points[_X].to_numpy()))
         ax.set_ylim(_widen(ax.get_ylim(), points[_Y].to_numpy()))

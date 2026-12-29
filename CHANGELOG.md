@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.9.2
+
+### Added
+
+- `geochem.plt.catalog()` describes the 35 high-level table diagrams, their input rules,
+  references and options as independent JSON-compatible dictionaries (schema 1.0).
+- `geochem.plt.collect_messages()` optionally records diagnostic codes and sample positions
+  without redirecting output or changing plot return values. Harker reports each panel.
+
+**Behavior change: the diagrams plot samples that they left out before.** The figures of tables
+with samples without a group, or without some of the major oxides, can have more points.
+
+### Changed
+
+- Every diagram with `fmt["groupby"]`: the samples without a group (a missing value or a blank
+  text) are plotted in the group `Others`, in gray and at the end of the legend, and one message
+  counts them. If the column already has a group `Others`, they are added to it. The other groups
+  keep their relative order, but their colors may change if the table had groups with blank names:
+  those names no longer take a color from the palette. The table is not modified. In 0.9.1.6, samples
+  with a missing group were not plotted, in `scatter` and `harker` without a message, and blank text
+  was one more group. In `spider`, `Others` is also a valid key of `mode` and `colors`.
+- `TAS`, `K2O_SiO2`, `miyashiro` and `winchester_floyd` (SiO2) with `closure`: a sample that cannot
+  be normalized to 100 wt%, because it lacks Al2O3, FeOT, MgO, CaO, Na2O or K2O, is plotted with
+  its original values if it has those of the axes. A warning says how many samples and which
+  oxides they lack. It was not plotted in 0.9.1.6, so a table without iron gave an empty figure
+  after `preproc`, which creates an empty `FeOT`. Samples with only zeros are still left out.
+  `R1R2` does not change, since it needs all these oxides for its axes.
+
+### Fixed
+
+- `TAS` extends the Le Maitre axes when needed to show all plottable samples, without
+  extending the classification fields or changing the limits when all samples fit.
+- `spider` and `spiderplot` no longer recommend `as_reported=True` just because samples
+  belong to `Others`.
+- `preproc` converts fluorine (`F`), which is now in `getnames_all()`: `<x` becomes x/2, and
+  negative values are missing, as in the other elements. `spider` could not plot a column `F` with
+  text, and recommended `preproc`, which did not convert it.
+- `calculate_FeOT`, also through `preproc`, warns too when the table does not have the column of
+  one of the two iron oxides: `FeOT` was calculated from `FeO` or `Fe2O3` alone, without a message.
+  It is too low if that oxide is not the total iron. The numbers do not change, and neither do the
+  values of `FeOT` in the table, which are not counted. `collect_messages()` records it as
+  `single_oxide`.
+- Every diagram with `fmt["groupby"]`: the groups whose name starts with `_` are in the legend, with
+  their name. Matplotlib leaves out these labels, so the samples were plotted without identifying
+  them, and without a message. The table, the colors and the order do not change. The label of the
+  artists of these groups has now a space before (`" _A"`), so that `ax.legend()` shows them too.
+- `collect_messages()` with `spider` and `spiderplot`: the reasons of each excluded sample are the
+  real ones (`impossible_values`, `zero_removed`), also of the oxide used to estimate an element, and
+  not always `missing_value`.
+
 ## 0.9.1.6
 
 ### Added

@@ -5,8 +5,10 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence, Tuple
 
-from ._common import (_arrays_to_frame, _check_unique, _normalize_major, _options,
-                      _read_major, _report_missing, _warn_incomplete_closure, _widen)
+from .._messages import _track
+from ._common import (_add_groups, _arrays_to_frame, _check_unique, _group_legend,
+                      _normalize_major, _options, _read_major, _report_missing,
+                      _warn_incomplete_closure, _widen)
 from .scatter import scatter
 from ..utils import _TWO_CATIONS, molar_proportions
 
@@ -248,6 +250,7 @@ def R1R2_diagram(scheme: str = "volcanic",
     return ax
 
 
+@_track
 def R1R2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
          scheme: str = "volcanic",
          fmt: Optional[Dict[str, Any]] = None,
@@ -268,8 +271,9 @@ def R1R2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             arrays, are taken as missing, with a warning. Samples with a missing
             oxide are not plotted. R1 can be negative.
         scheme: Names of the fields, 'volcanic' or 'plutonic' (see R1R2_diagram).
-        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms',
-            'legend', 'grid' and 'show' (True by default). It is not modified.
+        fmt: Overrides for 'title', 'groupby', 'marker', 'linestyle', 'ms', 'legend',
+            'grid' and 'show' (True by default). It is not modified. Samples without a
+            'groupby' value are in the group 'Others'.
         opt: Overrides for the data processing. It is not modified.
             'closure' (False): normalize the major oxides of a DataFrame to 100 wt%
                 before calculating R1 and R2, which are proportional to the total of
@@ -308,14 +312,9 @@ def R1R2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     if isinstance(data, pd.DataFrame):
         _check_unique(data, [groupby])
         plot_data, amounts = _prepare_oxides(data, opt["closure"], opt["dropna"])
-        if groupby is not None and groupby in data.columns:
-            plot_data[groupby] = data[groupby]
-            ungrouped = data[groupby].isnull().sum()
-            if ungrouped > 0:
-                print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
-                      "value and are not plotted.")
         if opt["closure"]:
             _warn_incomplete_closure(amounts, plot_data)
+        _add_groups(plot_data, data, groupby)
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         # R2 is a sum of concentrations, but R1 can be negative
         plot_data = _arrays_to_frame([_X, _Y], data, signed=(_X,))
@@ -333,10 +332,11 @@ def R1R2(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     _set_axis_labels(ax)
     if fmt["legend"] and len(plot_data.columns) > 2 \
             and ax.get_legend_handles_labels()[0]:
-        ax.legend(bbox_to_anchor=(1.02, 1.0), loc="upper left", borderaxespad=0.)
+        _group_legend(ax, bbox_to_anchor=(1.02, 1.0), loc="upper left",
+                      borderaxespad=0.)
 
-    # Only the samples drawn: with both values and, when grouping, with a group
-    points = plot_data.dropna()
+    # Only the samples drawn: with both values
+    points = plot_data.dropna(subset=[_X, _Y])
     if len(points) > 0:
         ax.set_xlim(_widen(ax.get_xlim(), points[_X].to_numpy()))
         ax.set_ylim(_widen(ax.get_ylim(), points[_Y].to_numpy()))

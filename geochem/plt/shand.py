@@ -5,7 +5,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence, Tuple
 
-from ._common import _arrays_to_frame, _check_unique, _options, _report_missing, _widen
+from .._messages import _source_columns, _track
+from ._common import (_add_groups, _arrays_to_frame, _check_unique, _options,
+                      _report_missing, _widen)
 from .scatter import scatter
 from ..utils import molar_proportions
 
@@ -149,6 +151,7 @@ def shand_diagram(fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def shand(data: Union[pd.DataFrame, Sequence[np.ndarray]],
           fmt: Optional[Dict[str, Any]] = None,
           opt: Optional[Dict[str, Any]] = None,
@@ -163,9 +166,9 @@ def shand(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             missing, with a warning. Samples with a missing oxide, or without
             alkalis, have no ratios and are not plotted. The normalization to 100 wt% is not
             necessary, because it does not change the ratios.
-        fmt: Overrides for 'title', 'is_line', 'groupby', 'marker', 'linestyle',
-            'ms', 'legend' and 'show' (True by default). It is not modified. See
-            'is_line' in shand_diagram.
+        fmt: Overrides for 'title', 'is_line', 'groupby', 'marker', 'linestyle', 'ms',
+            'legend' and 'show' (True by default). It is not modified. See 'is_line' in
+            shand_diagram. Samples without a 'groupby' value are in the group 'Others'.
         opt: Overrides for the data processing. It is not modified.
             'apatite' (False): subtract from CaO the part contained in apatite,
                 10/3 of the moles of P2O5, only in A/CNK. In atoms, the result is
@@ -206,17 +209,13 @@ def shand(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing:
             raise ValueError(f"Required columns not found: {', '.join(missing)}")
         _check_unique(data, required + [groupby])
+        _source_columns(required)
         plot_data, causes = _shand_ratios(data, opt["apatite"])
         counts = [f"{mask.sum()} {cause}" for cause, mask in causes.items()
                   if mask.any()]
         note = f"Of these, {'; '.join(counts)}." if counts else ""
         _report_missing(plot_data, plot_data, opt["dropna"], note)
-        if groupby is not None and groupby in data.columns:
-            plot_data[groupby] = data[groupby]
-            ungrouped = data[groupby].isnull().sum()
-            if ungrouped > 0:
-                print(f"{ungrouped} samples out of {len(data)} have no '{groupby}' "
-                      "value and are not plotted.")
+        _add_groups(plot_data, data, groupby)
     elif isinstance(data, (list, tuple)) and len(data) == 2:
         if opt["apatite"]:
             raise ValueError("opt['apatite'] needs a DataFrame with the oxides: the "
@@ -228,8 +227,8 @@ def shand(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     else:
         raise TypeError("data must be a DataFrame or a sequence [A/CNK, A/NK]")
 
-    # Only the samples drawn: with both values and, when grouping, with a group
-    points = plot_data.dropna()[[_X, _Y]].to_numpy(dtype=float)
+    # Only the samples drawn: with both values
+    points = plot_data[[_X, _Y]].dropna().to_numpy(dtype=float)
     # The lines must also reach the axes extended for these samples
     far = max(_FAR, 2 * np.abs(points).max()) if len(points) > 0 else _FAR
     fmt_diagram = {key: fmt[key] for key in ("title", "is_line") if key in fmt}

@@ -5,7 +5,9 @@ import numpy as np
 import pandas as pd
 from typing import Any, Dict, Optional, Sequence, Tuple, Union
 
-from ._common import _check_unique, _group_colors, _options
+from .._messages import _notify, _samples, _track
+from ._common import (_check_unique, _group_legend, _options, _report_ungrouped,
+                      _set_group_label, _split_groups)
 from ..water import PIPER_GAP, _major_meq, _piper_percent, _piper_xy
 
 _HEIGHT = np.sqrt(3) / 2
@@ -187,6 +189,7 @@ def piper_diagram(fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def piper(data: Union[pd.DataFrame, Sequence[np.ndarray]],
           fmt: Optional[Dict[str, Any]] = None,
           opt: Optional[Dict[str, Any]] = None,
@@ -208,7 +211,8 @@ def piper(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             plotted: a missing ion is not zero.
         fmt: Overrides for these keys. It is not modified.
             'title', 'vertsize', 'grid', 'facies': as in piper_diagram.
-            'groupby': column used to color the samples by group (None).
+            'groupby': column used to color the samples by group (None). Those without a
+                group are in 'Others', in gray.
             'marker', 'linestyle', 'ms': symbols of the samples ("o", "", 6).
             'legend': add a legend when using groupby (True).
             'show': call plt.show() at the end (True).
@@ -248,15 +252,20 @@ def piper(data: Union[pd.DataFrame, Sequence[np.ndarray]],
 
     meq = _major_meq(data, opt, "plotted")
     points = _piper_xy(_piper_percent(meq, "plotted", opt["report"]))
-    total = len(points)
+    valid = points.notna().all(axis=1)
+    _samples(valid)
     if opt["dropna"]:
         points = points.dropna()
 
     if groupby is not None and not (
         isinstance(data, pd.DataFrame) and groupby in data.columns
     ):
-        print(f"Warning: Grouping column '{groupby}' not found. "
-              "Plotting all data together.")
+        _notify(
+            "group_column_missing",
+            f"Warning: Grouping column '{groupby}' not found. "
+            "Plotting all data together.",
+            column=groupby,
+        )
         groupby = None
 
     ax = piper_diagram(fmt={key: fmt[key] for key in template if key in fmt}, ax=ax)
@@ -267,22 +276,21 @@ def piper(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             ax.plot(points[x], points[y], color="tab:blue", **style)
     else:
         groups = data[groupby].reset_index(drop=True)
+        _report_ungrouped(groups, valid)
         # Every group has a color, also those without valid samples
-        colors = _group_colors(groups)
+        groups, colors = _split_groups(groups)
         groups = groups[points.index]
-        ungrouped = groups.isnull().sum()
-        if ungrouped > 0:
-            print(f"{ungrouped} samples out of {total} have no '{groupby}' "
-                  "value and are not plotted.")
         for name, group in points.groupby(groups, observed=True):
             for i, (x, y) in enumerate(_FIELDS):
                 # Only one of the three has a name, for the legend
-                ax.plot(group[x], group[y], color=colors[name],
-                        label=name if i == 0 else "_nolegend_", **style)
+                line, = ax.plot(group[x], group[y], color=colors[name],
+                                label="_nolegend_", **style)
+                if i == 0:
+                    _set_group_label(line, name)
         if fmt["legend"] and ax.get_legend_handles_labels()[0]:
             # In the empty corner to the right of the diamond
-            ax.legend(bbox_to_anchor=(1.0, 1.0), loc="upper right", borderaxespad=0.,
-                      fontsize=9)
+            _group_legend(ax, bbox_to_anchor=(1.0, 1.0), loc="upper right",
+                          borderaxespad=0., fontsize=9)
 
     if fmt["show"]:
         plt.show()

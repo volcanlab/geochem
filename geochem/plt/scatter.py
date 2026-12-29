@@ -4,11 +4,13 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Dict, Any, Sequence
 
+from .._messages import _source_columns, _collecting, _notify, _samples, _track
 from ._common import (_check_same_shape, _check_unique, _clean_arrays,
-                      _clean_components, _group_colors, _missing_message, _options,
-                      _warn_text)
+                      _clean_components, _group_legend, _missing_message, _options,
+                      _report_ungrouped, _set_group_label, _split_groups, _warn_text)
 from ..utils import _to_float
 
+@_track
 def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y_col: str = 'Y', fmt: Optional[Dict[str, Any]] = None, opt: Optional[Dict[str, Any]] = None, ax: Optional[plt.Axes] = None) -> plt.Axes:
     """
     scatter(data, x_col, y_col, fmt=None, opt=None, ax=None)
@@ -25,6 +27,10 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
     Other variables, such as 'LOI', 'Eh', 'd18O' or 'Rb/Sr', can be negative and are not
     changed. 'Y' is yttrium unless the DataFrame has an 'X' column or an array is
     labeled 'X'.
+
+    With 'groupby', the samples without a group (missing value or blank text) are plotted
+    in the group 'Others', in gray and at the end of the legend. If the column already has
+    a group with this name, they are added to it.
 
     Args:
         data: The input DataFrame containing the data OR sequence of two numpy arrays.
@@ -43,7 +49,7 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
         opt (dict, optional): Dictionary to override default behavior/options.
             Defaults:
                 'dropna': True,   # Drop rows with NaN in x_col or y_col
-                'report': True    # Print how many rows have NaN in x_col or y_col.
+                'report': True    # Print how many rows have NaN in x_col or y_col, or no group.
         ax (matplotlib.axes.Axes, optional): An existing Axes object to plot on.
                                             If None, a new figure and axes are created.
 
@@ -79,7 +85,7 @@ def scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'X', y
 
 def _draw_scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str,
                   y_col: str, fmt: Dict[str, Any], opt: Dict[str, Any],
-                  ax: Optional[plt.Axes]) -> plt.Axes:
+                  ax: Optional[plt.Axes], report_groups: bool = True) -> plt.Axes:
     """
     Draw the plot of scatter, without the warnings about fmt, opt and the values.
 
@@ -89,6 +95,7 @@ def _draw_scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str,
         data, x_col, y_col, ax: As in scatter.
         fmt: Complete formats of scatter. 'groupby' becomes None if it is not a column.
         opt: Complete options of scatter.
+        report_groups: Whether opt['report'] also reports the samples without a group.
     """
     if isinstance(data, pd.DataFrame):
         _check_unique(data, [x_col, y_col, fmt['groupby']])
@@ -111,7 +118,12 @@ def _draw_scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str,
                 if fmt['groupby'] not in required_cols:
                     required_cols.append(fmt['groupby'])
             else:
-                print(f"Warning: Grouping column '{fmt['groupby']}' not found. Plotting all data together.")
+                _notify(
+                    "group_column_missing",
+                    f"Warning: Grouping column '{fmt['groupby']}' "
+                    "not found. Plotting all data together.",
+                    column=fmt["groupby"],
+                )
                 fmt['groupby'] = None # Reset groupby if column not found
 
         missing_cols = [col for col in required_cols if col not in data.columns]
@@ -124,37 +136,60 @@ def _draw_scatter(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str,
 
         # Define columns to check for NaNs based on plotting requirements
         nan_check_cols = [x_col, y_col]
-        if Nrows_orig > 0:
-            Nrows_nan = plot_data[nan_check_cols].isnull().any(axis=1).sum()
-        else:
-            Nrows_nan = 0
+        complete = plot_data[nan_check_cols].notna().all(axis=1).to_numpy(dtype=bool)
+        if _collecting("scatter", "harker"):
+            _source_columns(nan_check_cols, panel=True)
+        _samples(complete, xy=(ax, data[x_col], data[y_col]), panel=y_col)
+        Nrows_nan = (~complete).sum()
 
         if Nrows_nan > 0 and opt['dropna']:
-            plot_data = plot_data.dropna(subset=nan_check_cols)
-        if Nrows_nan > 0 and opt['report']:
-            print(_missing_message(Nrows_nan, Nrows_orig, nan_check_cols, opt['dropna']))
+            plot_data = plot_data[complete]
+        if Nrows_nan > 0 and (opt['report'] or _collecting('scatter', 'harker')):
+            _notify(
+                "missing_value",
+                _missing_message(Nrows_nan, Nrows_orig, nan_check_cols, opt["dropna"]),
+                mask=~complete,
+                columns=nan_check_cols,
+                emit=opt["report"],
+                dropped=opt["dropna"],
+            )
 
         # Plotting logic
         if fmt['groupby'] is not None:
+            groups = data[fmt['groupby']]
+            if (opt['report'] or _collecting('scatter', 'harker')) and report_groups:
+                _report_ungrouped(groups, complete, emit=opt["report"])
             # Use every group in data, not only those left after dropping samples
-            colors = _group_colors(data[fmt['groupby']])
+            groups, colors = _split_groups(groups)
+            if len(plot_data) < len(groups):
+                groups = groups[complete]
 
             try:
-                for name, group in plot_data.groupby(fmt['groupby']):
+                for name, group in plot_data.groupby(groups, observed=True):
                     color = colors[name]
-                    ax.plot(group[x_col], group[y_col], label=name,
-                            marker=fmt['marker'], linestyle=fmt['linestyle'], ms=fmt['ms'], color=color)
+                    line, = ax.plot(group[x_col], group[y_col], marker=fmt['marker'],
+                                    linestyle=fmt['linestyle'], ms=fmt['ms'], color=color)
+                    _set_group_label(line, name)
                 # Without samples there is nothing to put in the legend
                 if fmt['legend'] and ax.get_legend_handles_labels()[0]:
                     # Place legend outside plot area if possible, adjust as needed
-                    ax.legend(bbox_to_anchor=(1.02, 1.0), loc='upper left', borderaxespad=0.)
+                    _group_legend(ax, bbox_to_anchor=(1.02, 1.0), loc='upper left',
+                                  borderaxespad=0.)
                     # Adjust layout to prevent legend overlap
                     fig.tight_layout(rect=[0, 0, 0.85, 1]) # Adjust right boundary to make space for legend
             except Exception as e:
-                 print(f"An error occurred during grouped plotting: {e}")
-                 # Fallback or re-raise depending on desired robustness
-                 ax.plot(plot_data[x_col], plot_data[y_col], label='All data (grouped plot failed)',
-                        marker=fmt['marker'], linestyle=fmt['linestyle'], ms=fmt['ms'])
+                _notify(
+                    "group_fallback", f"An error occurred during grouped plotting: {e}"
+                )
+                # Fallback or re-raise depending on desired robustness
+                ax.plot(
+                    plot_data[x_col],
+                    plot_data[y_col],
+                    label="All data (grouped plot failed)",
+                    marker=fmt["marker"],
+                    linestyle=fmt["linestyle"],
+                    ms=fmt["ms"],
+                )
         else:
             ax.plot(plot_data[x_col], plot_data[y_col],
                     marker=fmt['marker'], linestyle=fmt['linestyle'], ms=fmt['ms'])

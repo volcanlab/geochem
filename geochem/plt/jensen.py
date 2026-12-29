@@ -5,8 +5,10 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
-from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _group_colors,
-                      _missing_message, _options)
+from .._messages import _source_columns, _notify, _samples, _track
+from ._common import (_arrays_to_frame, _check_unique, _group_legend,
+                      _missing_message, _options, _read_amounts, _report_ungrouped,
+                      _set_group_label, _split_groups)
 from .trivar import convert_abc_to_xy, triangle, tridata
 from ..utils import cation_percent
 
@@ -122,6 +124,7 @@ def jensen_diagram(fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def jensen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
            fmt: Optional[Dict[str, Any]] = None,
            opt: Optional[Dict[str, Any]] = None,
@@ -137,8 +140,9 @@ def jensen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             preproc or calculate_FeOT if the table has FeO and Fe2O3. Negative and
             infinite values are taken as missing, with a warning. The normalization
             to 100 wt% is not necessary, because it does not change the proportions.
-        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
-            'ms', 'legend' and 'show' (True by default). It is not modified.
+        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle', 'ms',
+            'legend' and 'show' (True by default). It is not modified. Samples without a
+            'groupby' value are in the group 'Others'.
         opt: Overrides for 'dropna' (True): drop samples with missing values. It
             is not modified. Samples with the three components equal to zero are
             never plotted.
@@ -168,6 +172,7 @@ def jensen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
                 f"Required columns not found: {', '.join(missing_cols)}{hint}"
             )
         _check_unique(data, _OXIDES + [fmt["groupby"]])
+        _source_columns(_OXIDES)
         source = _read_amounts(data[_OXIDES]).reset_index(drop=True)
         cations = cation_percent(source)
         values = pd.DataFrame({"A": cations["Al2O3"],
@@ -183,19 +188,35 @@ def jensen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
     missing = source.isnull().any(axis=1)
     # Otherwise they would be divided by zero
     invalid = ~missing & (source.sum(axis=1) <= 0)
+    _samples(~(invalid | missing))
     if missing.any():
-        print(_missing_message(missing.sum(), total, source.columns, opt["dropna"]))
+        _notify(
+            "missing_value",
+            _missing_message(missing.sum(), total, source.columns, opt["dropna"]),
+            mask=missing,
+            columns=source.columns,
+            dropped=opt["dropna"],
+        )
     if invalid.any():
-        print(f"{invalid.sum()} samples out of {total} have only zeros, and are not "
-              "plotted.")
+        _notify(
+            "zero_total",
+            f"{invalid.sum()} samples out of {total} have only zeros, and are not "
+            "plotted.",
+            mask=invalid,
+            reason=True,
+        )
     values = values[~(invalid | missing) if opt["dropna"] else ~invalid]
 
     groupby = fmt["groupby"]
     if groupby is not None and not (
         isinstance(data, pd.DataFrame) and groupby in data.columns
     ):
-        print(f"Warning: Grouping column '{groupby}' not found. "
-              "Plotting all data together.")
+        _notify(
+            "group_column_missing",
+            f"Warning: Grouping column '{groupby}' not found. "
+            "Plotting all data together.",
+            column=groupby,
+        )
         groupby = None
 
     fmt_diagram = {key: fmt[key] for key in ("title", "vertsize") if key in fmt}
@@ -206,19 +227,17 @@ def jensen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         tridata(*values.to_numpy().T, fmt={"fmt_plt": fmt_plt, "show": False}, ax=ax)
     else:
         groups = data[groupby].reset_index(drop=True)
-        ungrouped = groups.isnull().sum()
-        if ungrouped > 0:
-            print(f"{ungrouped} samples out of {total} have no '{groupby}' "
-                  "value and are not plotted.")
+        _report_ungrouped(groups, ~(missing | invalid))
         # Every group has a color, also those without valid samples
-        colors = _group_colors(groups)
+        groups, colors = _split_groups(groups)
         for name, group in values.groupby(groups[values.index], observed=True):
-            tridata(*group.to_numpy().T,
-                    fmt={"label": name, "show": False,
-                         "fmt_plt": {**fmt_plt, "color": colors[name]}}, ax=ax)
+            tridata(*group.to_numpy().T, fmt={"show": False,
+                    "fmt_plt": {**fmt_plt, "color": colors[name]}}, ax=ax)
+            _set_group_label(ax.lines[-1], name)
         if fmt["legend"] and ax.get_legend_handles_labels()[0]:
             # In the empty corner to the right of the top vertex
-            ax.legend(bbox_to_anchor=(0.8, 1.0), loc="upper left", borderaxespad=0.)
+            _group_legend(ax, bbox_to_anchor=(0.8, 1.0), loc="upper left",
+                          borderaxespad=0.)
 
     if fmt["show"]:
         plt.show()

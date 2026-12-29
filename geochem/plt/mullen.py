@@ -5,6 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, Optional, Any, Dict, Sequence
 
+from .._messages import _source_columns, _notify, _track
 from ._common import (_arrays_to_frame, _check_unique, _read_amounts, _missing_message,
                       _options)
 from .trivar import ternary, triangle, triangle_boundary
@@ -103,6 +104,7 @@ def mullen_diagram(fmt: Optional[Dict[str, Any]] = None,
     return ax
 
 
+@_track
 def mullen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
            fmt: Optional[Dict[str, Any]] = None,
            opt: Optional[Dict[str, Any]] = None,
@@ -122,8 +124,9 @@ def mullen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
             arrays. It is not modified. Negative and infinite values are taken as
             missing, with a warning. Samples in which any of the three oxides is missing
             or zero are not plotted.
-        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle',
-            'ms', 'legend' and 'show' (True by default). It is not modified.
+        fmt: Overrides for 'title', 'vertsize', 'groupby', 'marker', 'linestyle', 'ms',
+            'legend' and 'show' (True by default). It is not modified. Samples without a
+            'groupby' value are in the group 'Others'.
         opt: Overrides for 'dropna' (True): drop samples without a valid value of each
             oxide. It is not modified.
         ax: Axes to draw on. A new figure is created if None.
@@ -155,6 +158,7 @@ def mullen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if missing_cols:
             raise ValueError(f"Required columns not found: {', '.join(missing_cols)}")
         _check_unique(data, oxides + ["SiO2", groupby])
+        _source_columns(oxides)
         table = data[oxides]
         if "SiO2" in data.columns:
             # Text that is not a number does not stop the diagram: SiO2 is not plotted
@@ -176,20 +180,40 @@ def mullen(data: Union[pd.DataFrame, Sequence[np.ndarray]],
         if zero > 0:
             message += (f" Of these, {zero} have zeros, which are not valid in this "
                         "diagram.")
-        print(message)
+        _notify(
+            "missing_value",
+            message,
+            mask=missing,
+            columns=oxides,
+            dropped=opt["dropna"],
+        )
     low, high = _SILICA_RANGE
     if silica is not None:
         outside = (silica.notnull() & ~silica.between(low, high) & ~missing).sum()
         unknown = (silica.isnull() & ~missing).sum()
         if outside > 0:
-            print(f"Warning: {outside} samples out of {len(values)} do not have SiO2 "
-                  f"between {low} and {high} wt%, the range of this diagram.")
+            _notify(
+                "silica_range",
+                f"Warning: {outside} samples out of {len(values)} do not have SiO2 "
+                f"between {low} and {high} wt%, the range of this diagram.",
+                mask=silica.notnull() & ~silica.between(low, high) & ~missing,
+                column="SiO2",
+            )
         if unknown > 0:
-            print(f"Warning: {unknown} samples out of {len(values)} have no SiO2 value "
-                  f"to check the range of this diagram ({low}-{high} wt%).")
+            _notify(
+                "silica_missing",
+                f"Warning: {unknown} samples out of {len(values)} have no SiO2 value "
+                f"to check the range of this diagram ({low}-{high} wt%).",
+                mask=silica.isnull() & ~missing,
+                column="SiO2",
+            )
     elif isinstance(data, pd.DataFrame):
-        print("Warning: without the column 'SiO2', the range of this diagram "
-              f"({low}-{high} wt%) is not checked.")
+        _notify(
+            "silica_column_missing",
+            "Warning: without the column 'SiO2', the range of this diagram "
+            f"({low}-{high} wt%) is not checked.",
+            column="SiO2",
+        )
     if isinstance(data, pd.DataFrame) and groupby is not None and (
         groupby in data.columns
     ):

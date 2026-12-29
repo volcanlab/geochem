@@ -4,7 +4,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from typing import Union, List, Optional, Any, Dict, Sequence
 
-from ._common import (_clean_arrays, _clean_components, _options,
+from .._messages import _collecting, _notify, _source_columns, _track
+from ._common import (_OTHERS, _clean_arrays, _clean_components, _group_legend,
+                      _is_ungrouped, _legend_label, _options, _report_ungrouped,
                       _warn_text)
 from .scatter import _draw_scatter
 from ..parameters import getnames_major, getvalues_molwt
@@ -38,13 +40,20 @@ def _add_mg_number(data: pd.DataFrame, fe2_fraction: float,
     mg = data['MgO'] / molwt['MgO']
     iron = data['FeOT']
     fe2 = fe2_fraction * iron.where(iron > 0) / molwt['FeO']
-    if report:
-        print(f"Mg# calculated as 100 MgO / (MgO + FeO) in moles, with "
-              f"{100 * fe2_fraction:g}% of FeOT as FeO (opt['fe2_fraction']). "
-              "The table is not modified.")
+    if (report or _collecting()):
+        _notify(
+            "mg_number",
+            f"Mg# calculated as 100 MgO / (MgO + FeO) in moles, with "
+            f"{100 * fe2_fraction:g}% of FeOT as FeO (opt['fe2_fraction']). "
+            "The table is not modified.",
+            level="info",
+            emit=report,
+            fraction=fe2_fraction,
+        )
     return data.assign(**{'Mg#': 100 * mg / (mg + fe2)})
 
 
+@_track
 def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2', y_cols: Optional[List[str]] = None, fmt: Optional[Dict[str, Any]] = None, opt: Optional[Dict[str, Any]] = None) -> plt.Figure:
     """
     Creates a Harker diagram (grid of scatter plots) for geochemical data.
@@ -60,7 +69,8 @@ def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2',
             the Harker figure shows a single shared legend. Optional
             figure-level legend keys are:
             `legend_loc`, `legend_bbox_to_anchor`, and `legend_ncol`.
-            `legend` has no effect.
+            `legend` has no effect. The samples without a group are in 'Others', as
+            in scatter.
         opt: Options dictionary (see scatter function), and 'fe2_fraction' (default
             1): fraction of FeOT taken as FeO to calculate Mg#. With 1, all the iron
             is Fe2+, which gives the lowest Mg#.
@@ -88,6 +98,7 @@ def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2',
     if (x_col == 'Mg#' and isinstance(data, pd.DataFrame)
             and x_col not in data.columns):
         data = _add_mg_number(data, opt['fe2_fraction'], opt['report'])
+        _source_columns(["MgO", "FeOT"])
 
     if y_cols is None:
         if isinstance(data, pd.DataFrame):
@@ -133,26 +144,45 @@ def harker(data: Union[pd.DataFrame, Sequence[np.ndarray]], x_col: str = 'SiO2',
             fmt_sub['legend'] = False
         
         if isinstance(data, pd.DataFrame):
-            _draw_scatter(data, x_col, y_col, fmt_sub, opt, ax)
+            _draw_scatter(data, x_col, y_col, fmt_sub, opt, ax, report_groups=False)
         elif isinstance(data, (list, tuple)):
             _draw_scatter([data[0], data[i+1]], x_col, y_col, fmt_sub, opt, ax)
+
+    if grouped and fmt['groupby'] in data.columns:
+        groups = data[fmt['groupby']]
+        if (opt['report'] or _collecting()):
+            # Only once, and not in every panel
+            _report_ungrouped(
+                groups,
+                data[x_col].notna() & data[list(y_cols)].notna().any(axis=1),
+                emit=opt["report"],
+            )
+        others_last = _is_ungrouped(groups).any()
+    else:
+        others_last = False
 
     if grouped:
         handles_by_label = {}
         for ax in axes[:num_plots]:
             handles, labels = ax.get_legend_handles_labels()
             for handle, label in zip(handles, labels):
-                handles_by_label.setdefault(label, handle)
+                key = (label, _legend_label(handle, label))
+                handles_by_label.setdefault(key, handle)
             legend = ax.get_legend()
             if legend is not None:
                 legend.remove()
 
+        others_key = (_OTHERS, _OTHERS)
+        if others_last and others_key in handles_by_label:
+            # A group can be missing in the first panels
+            handles_by_label[others_key] = handles_by_label.pop(others_key)
         if handles_by_label:
             if legend_ncol is None:
                 legend_ncol = min(len(handles_by_label), 4)
-            fig.legend(
+            _group_legend(
+                fig,
                 handles_by_label.values(),
-                handles_by_label.keys(),
+                [label for label, _ in handles_by_label],
                 loc=legend_loc,
                 bbox_to_anchor=legend_bbox_to_anchor,
                 ncol=legend_ncol,

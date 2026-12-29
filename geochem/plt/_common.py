@@ -93,7 +93,8 @@ def _split_groups(groups: pd.Series) -> Tuple[pd.Series, Dict[Any, np.ndarray]]:
     if ungrouped.any():
         names = pd.Index(list(colors), dtype=object, tupleize_cols=False)
         values = groups.astype(object).mask(ungrouped, _OTHERS)
-        groups = pd.Series(pd.Categorical(values, categories=names),
+        # ordered: with pandas 1, groupby follows the order of the categories only then
+        groups = pd.Series(pd.Categorical(values, categories=names, ordered=True),
                            index=groups.index, name=groups.name)
     return groups, colors
 
